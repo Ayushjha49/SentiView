@@ -59,16 +59,46 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 
 ## Stage 1a — Critical fixes, no retrain (`stage-1a-fixes`)
 **Goal:** fix bugs that make current outputs wrong, unsafe or misleading, without touching trained models. **Why now:** cheap and high impact; keeping the retrain out of 1a means any change in smoke-test output comes from the code fixes alone.
-- [ ] 1a.1 SC-01 + SC-02: key via `X-Goog-Api-Key` header; typed errors; never return `str(exc)`; log scrubbing filter (`youtube_fetcher.py`, `app.py`).
-- [ ] 1a.2 MC-01: per-model cleaners in ensemble (`predictor.py:predict`).
-- [ ] 1a.3 MC-03: filter empty-after-clean; `skipped` counts by reason (including comments the API returns with empty text, e.g. 88 of 500 for Rick Astley); narrow spam regex (`preprocess.py`, `predictor.py`). Note: narrowing the spam regex changes only serving-time filtering; the ML model is retrained in 1b.
-- [ ] 1a.4 MC-04 + FE-06: replace `overall_confidence` with `net_score`, `agreement` (share of majority) and `mean_model_confidence`; honest wording in `ResultsDashboard.jsx`; fix tie handling.
-- [ ] 1a.5 BE-01: make `/api/analyze` a sync `def` (threadpool) as an interim fix.
-- [ ] 1a.6 BE-02: mock only when `DEMO_MODE=true`; `is_demo` flag; copy metadata.
-- [ ] 1a.7 BE-03: `order=COMMENT_ORDER` ('relevance').
-- [ ] 1a.8 FE-05: show each percentage once in the bar chart (`SentimentChart.jsx`).
+- [x] 1a.1 SC-01 + SC-02: key via `X-Goog-Api-Key` header; typed errors; never return `str(exc)`; log scrubbing filter (`youtube_fetcher.py`, `app.py`).
+- [x] 1a.2 MC-01: per-model cleaners in ensemble (`predictor.py:predict`).
+- [x] 1a.3 MC-03 (+ DA-08 interim): count Devanagari-only (and other non-Latin-only) comments as `skipped: unsupported script` instead of classifying empty strings; filter empty-after-clean; `skipped` counts by reason (including comments the API returns with empty text, e.g. 88 of 500 for Rick Astley); narrow spam regex (`preprocess.py`, `predictor.py`). Note: narrowing the spam regex changes only serving-time filtering; the ML model is retrained in 1b.
+- [x] 1a.4 MC-04 + FE-06: replace `overall_confidence` with `net_score`, `agreement` (share of majority) and `mean_model_confidence`; honest wording in `ResultsDashboard.jsx`; fix tie handling.
+- [x] 1a.5 BE-01: make `/api/analyze` a sync `def` (threadpool) as an interim fix.
+- [x] 1a.6 BE-02: mock only when `DEMO_MODE=true`; `is_demo` flag; copy metadata.
+- [x] 1a.7 BE-03: `order=COMMENT_ORDER` ('relevance').
+- [x] 1a.8 FE-05: show each percentage once in the bar chart (`SentimentChart.jsx`).
+- [x] 1a.9 BE-07 + BE-08 (pulled forward from S5, because 1a rewrote aggregation anyway): one aggregation path for both analyse functions; no second cleaning pass.
 
 **Acceptance:** (a) a forced error (bad key/ID) returns no `key=` in the body: `curl … | grep -c key=` → 0; (b) `/api/health` answers in <1 s while an analysis runs (tested with a run long enough to probe, e.g. 3,000 comments); (c) DL in ensemble receives DL-cleaned text (assert in a test); (d) the response no longer contains `overall_confidence`; empty/spam comments are reported as skipped, not counted; (e) smoke tests rerun and diffed against Stage 0. **Verify:** `scripts/smoke_test.py --out baselines/stage1a && scripts/compare_smoke.py baselines/stage0 baselines/stage1a`; `curl -m 2 localhost:8000/api/health` during an analysis. **Risks:** low; no model files change. **Effort:** S–M (½–1 day).
+
+### Stage 1a — done
+- **Branch:** `stage-1a-fixes` (from `stage-0-baseline`). Commits: `6fa6819` fetcher (key in header, safe errors, relevance) · `023062f` skip reasons + spam narrowing · `3ef36b8` predictor (per-model cleaners, single aggregation, new metrics) · `c53c445` API (sync endpoint, demo/no-key, safe errors, log scrubbing) · `506f9eb` UI · `bb51a60` tests · `10dc861` smoke scripts · plus this docs commit.
+- **Tests:** `venv/bin/python -m pytest -q tests` → 35 passed (no real models or network). `npm run build` → compiled successfully.
+- **Acceptance:**
+  - (a) Server started with a fake key; `POST /api/analyze` → HTTP 502 `{"error":"YouTube API returned HTTP 400."}`. `key=` in body: 0; key in body: 0; key in server log: 0 (a deliberate `GET /api/health?key=…` is logged as `key=<redacted>`). 0 quota.
+  - (b) BE-01: 3 of 3 health probes answered during analysis, max 0.004 s (1,200 comments, relevance, 6.2 s run) and max 0.066 s (1,800 comments, `COMMENT_ORDER=time`, 7.9 s run). In v0 the probes took ≈ wall − 2 s (0.30–0.60 s), so they had been waiting for the analysis to finish.
+  - (c) `tests/test_predictor.py::test_ensemble_gives_each_model_its_own_cleaned_text` passes.
+  - (d) `overall_confidence` removed from API, schema and UI. Response now has `fetched_count`, `skipped` (by reason), `verdict_strength`, `net_score`, `agreement`, `margin_pp`, `mean_model_confidence`, `comment_order`, `is_demo`.
+  - (e) `baselines/stage1a` vs `baselines/stage0`: see the table below.
+- **Smoke comparison (500 comments; pos / neg / neu %):**
+
+  | Video | Mode | Stage 0 (order=time) | Stage 1a (order=relevance) |
+  |---|---|---|---|
+  | Rick Astley | ml | 412 classified · 10.0 / 10.2 / 79.9 · neutral | 500 fetched, 464 classified, 36 skipped · 15.3 / 11.4 / 73.3 · neutral (clear, net +0.04) |
+  | Rick Astley | dl | 26.7 / 11.7 / 61.7 · neutral | 22.2 / 15.1 / 62.7 · neutral (clear, net +0.07) |
+  | Rick Astley | ensemble | 21.6 / 14.6 / 63.8 · neutral | 20.5 / 14.2 / 65.3 · neutral (clear, net +0.06) |
+  | Sandip podcast | ml | 355 classified · 39.4 / 7.9 / 52.7 · **neutral** | 336 fetched, 256 classified, **66 Devanagari** + 13 no text + 1 empty skipped · 50.8 / 9.4 / 39.8 · **positive** (clear, margin 10.9 pp) |
+  | Sandip podcast | dl | 73.2 / 11.0 / 15.8 · positive | 67.6 / 12.1 / 20.3 · positive (clear, net +0.56) |
+  | Sandip podcast | ensemble | 71.8 / 10.4 / 17.7 · positive | 66.0 / 12.5 / 21.5 · positive (clear, net +0.54) |
+
+  - Rick Astley isn't a clean comparison: a different sample (newest vs most relevant comments).
+  - The podcast is mostly a control (all its comments are fetched either way), but relevance returned 336 threads vs 356 with time order.
+  - The ML verdict on the podcast flipped from neutral to positive. The 66 Devanagari comments had been cleaned to empty strings and classified, and they inflated "neutral". That is direct evidence for MC-03/DA-08.
+  - Ensemble differences mix two effects (MC-01 and skipping); the smoke test can't separate them, and it can't say which output is more correct (needs gold, Stage 2).
+  - Wall times are 1.5–2.8 s in both runs. No speed claim is made.
+- **New finding (BE-15):** with `order=relevance` the API stops paging early. On Rick Astley it returned 1,200 comments when 3,000 were requested, with no timeout (the API returned no next page). Requests above ~1,200 now silently get fewer comments; `fetched_count` shows it, but the UI doesn't explain it yet. Added to Stage 1b as 1b.4b, which needs your decision.
+- **Behaviour changes to know:** a missing API key now gives 503 (it used to silently analyse mock data); mock data only with `DEMO_MODE=true`, with a banner. Emoji-only comments whose emoji the cleaner maps to a word (e.g. 😂 → "funny") are still classified; unmapped emoji-only comments are skipped as `no_usable_text`.
+- **Quota used in 1a:** (a) 0 · (b) 13 + 19 = 32 · (e) 33 → **65 units**.
 
 ## Stage 1b — Retrain-dependent and robustness fixes (`stage-1b-retrain`)
 **Goal:** fix the preprocessing bug that needs a retrain, plus fetcher robustness and config consistency.
@@ -76,13 +106,14 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 1b.2 EV-05: prefit soft-voting wrapper (no refit) in `ml_models.py`, used by the retrain.
 - [ ] 1b.3 MC-06 + PF-02: deterministic display filter (script + lexicon), applied only to the top-N after sorting; bounded LRU.
 - [ ] 1b.4 BE-04 + BE-05: reason-based 403 handling, capped retries with backoff, producer stop event, `partial`/`stop_reason` in the response.
+- [ ] 1b.4b BE-15 (found in 1a): `order=relevance` stops early (1,200 of 3,000 requested on Rick Astley). **Needs your decision:** (A) after relevance runs out, continue with `order=time` and dedupe by comment ID; or (B) stop and report `partial: true, stop_reason: relevance_exhausted`. I recommend B plus showing it in the UI: simpler, and the sample stays one kind.
 - [ ] 1b.5 BE-06, BE-11, BE-12, MC-07, MC-09: single settings source; resilient health; URL patterns + ID validation; persist TF-IDF weights + write `model_meta.json` describing the trained DL model (seq_len read from the loaded model at startup and logged).
 
 **Acceptance:** (a) unit check: `clean("yo video ramro xaina")` keeps `xaina`; (b) retrained ML val metrics logged next to v0's (val only; real comparison happens on gold in Stage 2); (c) Nepali samples appear for the Nepali smoke video; (d) a simulated quota-exceeded 403 returns HTTP 429/503 with a clear message, and a consumer error leaves no blocked fetch thread; (e) smoke tests rerun and diffed against Stage 1a. **Verify:** `scripts/smoke_test.py --out baselines/stage1b && scripts/compare_smoke.py baselines/stage1a baselines/stage1b`. **Risks:** ML retrain changes outputs (expected; v0 kept for rollback). **Effort:** M (1 day + 20 min retrain).
 
 ## Stage 2 — Evaluation foundation (`stage-2-eval`)
 **Goal:** trustworthy numbers. **Why here:** every later model/data decision depends on them.
-- [ ] 2.1 EV-01 + DA-07: build a **gold set of ~500 real comments**: ~40 videos across categories (music, trailers, vlogs, news, tutorials, comedy, product reviews); target strata ≈ EN 150 / Romanized NE 150 / Romanized HI 100 / code-mixed 100; deliberately include slang, sarcasm, negation, emojis, Devanagari and mixed. Fetch with `order=relevance` (~80–150 quota units). Labels: positive/negative/neutral/**mixed** + language tag + flags (sarcasm, negation). A labelling guide goes in `docs/LABELING_GUIDE.md`. **Mandatory double-labelling, in this order:** (1) I sample a stratified 100-row subset and give it to you **without my labels**; (2) you label it blind; (3) I label the same 100 independently, and only then do we compare; (4) compute Cohen's κ (overall and per language) and discuss disagreements, refining the guide; (5) only after that do I propose labels for the remaining ~400 rows, which you review (est. 3–5 h of your time in total).
+- [ ] 2.1 EV-01 + DA-07: build a **gold set of ~500 real comments**: ~40 videos across categories (music, trailers, vlogs, news, tutorials, comedy, product reviews); target strata ≈ EN 150 / Romanized NE 150 / Romanized HI 100 / code-mixed 100; deliberately include slang, sarcasm, negation, emojis and mixed. **Devanagari is a required stratum (≥50 rows; DA-08)**: Stage 0 showed ~20% of comments on Nepali videos are Devanagari, so gold metrics must report it separately. Fetch with `order=relevance` (~80–150 quota units). Labels: positive/negative/neutral/**mixed** + language tag + flags (sarcasm, negation). A labelling guide goes in `docs/LABELING_GUIDE.md`. **Mandatory double-labelling, in this order:** (1) I sample a stratified 100-row subset and give it to you **without my labels**; (2) you label it blind; (3) I label the same 100 independently, and only then do we compare; (4) compute Cohen's κ (overall and per language) and discuss disagreements, refining the guide; (5) only after that do I propose labels for the remaining ~400 rows, which you review (est. 3–5 h of your time in total).
   - ToS-friendly storage (approved): commit only `comment_id, video_id, label, lang, flags` (`data/gold/gold_v1_labels.csv`); comment text lives in gitignored `data/gold/gold_v1_text.csv` and can be re-fetched by ID.
 - [ ] 2.2 EV-06: `eval/evaluate.py` reporting accuracy, macro-F1, per-class P/R/F1, per-language metrics, confusion matrix, bootstrap 95% CI, calibration (ECE), latency per 1k comments; mixed rows reported separately. Output: `reports/eval_<model>_<date>.json` + markdown summary.
 - [ ] 2.3 Baselines: v0 ML, v0 DL, v0 ensemble (buggy), Stage-1b ML, DL, ensemble (fixed).
@@ -109,6 +140,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 4.2 Fine-tune on Colab GPU: XLM-R base, MuRIL, IndicBERT (and DistilmBERT for speed) on Stage-3 data; 5-fold or a dev split; save configs, metrics and seeds. **Needs Colab (free or Pro)**.
 - [ ] 4.3 EV-04 + MC-11: decide ML ensemble members (likely drop XGB) and any blend weights on the dev split; keep the blend only if it beats the best single model by more than the CI.
 - [ ] 4.4 MC-08 + EV-07: if BiLSTM stays, fix masking/attention/recurrent_dropout and make training a reproducible script; otherwise retire it (decision by numbers).
+- [ ] 4.5b DA-08: proper Devanagari support. Compare (a) multilingual models on raw Devanagari, (b) transliteration to Roman script + the romanized model, on the gold Devanagari stratum; adopt the better one if it meets the latency/RAM goals, and stop skipping Devanagari comments.
 - [ ] 4.5 DA-05: using gold "mixed" rows, decide between a 4th output class, a margin-based "mixed" flag, or nothing.
 - [ ] 4.6 PF-04: export the chosen model to ONNX + int8 quantization; benchmark latency per 1k comments and RAM on your M2 and on a target free tier; save without optimizer state. **Local install of onnxruntime (~30–50 MB) needs OK; torch/transformers stay on Colab unless you approve ~2–3 GB locally.**
 
@@ -184,7 +216,7 @@ S0 ─▶ S1a ─▶ S1b ─▶ S2 ─▶ S3 ─▶ S4 ─┐
 SC-01 key header + no `str(exc)` · MC-01 per-model cleaners · BE-03 relevance order · BE-02 honest mock · BE-01 `def` instead of `async def` · MC-04/FE-06 rename and recompute confidence · FE-05 remove repeated % · PF-03 remove threading · MC-06 seed langdetect (interim) · DO-05 `.env.example` · FE-11 next.config cleanup · BE-06 one MAX_COMMENTS.
 
 ## ID → stage index
-S0: DC-03, DO-02, DO-04, DO-05 · S1a: SC-01, SC-02, MC-01, MC-03, MC-04, FE-06, BE-01, BE-02, BE-03, FE-05 · S1b: MC-02, EV-05, MC-06, PF-02, BE-04, BE-05, BE-06, BE-11, BE-12, MC-07, MC-09 · S2: EV-01, EV-02, EV-03, EV-06, DA-07, CQ-05 · S3: DA-01, DA-02, DA-03, DA-04, DA-06, EV-08 · S4: MC-08, MC-11, EV-04, EV-07, DA-05, PF-04 · S5: MC-10, BE-07, BE-08, BE-09, BE-14, PF-01, PF-03, SC-03, SC-05, CQ-01, CQ-03, CQ-04, DO-06 · S6: MC-05, BE-10, BE-13, FE-13, FE-14 · S7: FE-01, FE-02, FE-03, FE-04, FE-07, FE-08, FE-09, FE-10, FE-11, FE-12 · S8: TS-01, TS-02, TS-03, CQ-02, CQ-06, CQ-07 · S9: DO-01, DO-03, SC-04, SC-06, DC-01, DC-02, DC-04, FE-15. Won't fix: none.
+S0: DC-03, DO-02, DO-04, DO-05 · S1a: SC-01, SC-02, MC-01, MC-03, MC-04, FE-06, BE-01, BE-02, BE-03, FE-05, BE-07, BE-08 · S1b: MC-02, EV-05, MC-06, PF-02, BE-04, BE-05, BE-15, BE-06, BE-11, BE-12, MC-07, MC-09 · S2: EV-01, EV-02, EV-03, EV-06, DA-07, CQ-05 · S3: DA-01, DA-02, DA-03, DA-04, DA-06, EV-08 · S4: MC-08, MC-11, EV-04, EV-07, DA-05, DA-08, PF-04 · S5: MC-10, BE-09, BE-14, PF-01, PF-03, SC-03, SC-05, CQ-01, CQ-03, CQ-04, DO-06 · S6: MC-05, BE-10, BE-13, FE-13, FE-14 · S7: FE-01, FE-02, FE-03, FE-04, FE-07, FE-08, FE-09, FE-10, FE-11, FE-12 · S8: TS-01, TS-02, TS-03, CQ-02, CQ-06, CQ-07 · S9: DO-01, DO-03, SC-04, SC-06, DC-01, DC-02, DC-04, FE-15. Won't fix: none.
 
 ## Decisions (answered 2026-12-10)
 - **Hardware:** Colab free tier only; you'll free ~10 GB of disk before Stage 4.
