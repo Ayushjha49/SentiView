@@ -21,4 +21,3 @@ python-dotenv==1.2.2
 requests==2.32.5
 
 # ── Text ──────────────────────────────────────────────────────────────────
-langdetect==1.0.9       # sample-comment display filter (to be replaced, audit MC-06)
