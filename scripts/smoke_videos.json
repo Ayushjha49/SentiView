@@ -1,6 +1,7 @@
 {
-  "approved": false,
-  "note": "Set approved=true only after the user has confirmed this list. Each analyze call costs about 1 + ceil(max_comments/100) quota units.",
+  "approved": true,
+  "approved_on": "2026-12-10",
+  "note": "Approved by the user. Each analyze call costs about 1 + ceil(max_comments/100) quota units.",
   "videos": [
     {
       "key": "en_rick_astley",
@@ -9,10 +10,10 @@
       "why": "Stable, comments enabled (2.46M), music video outside the trailer-heavy training domain; lots of humour/nostalgia."
     },
     {
-      "key": "ne_kale_keta_le",
-      "id": "_N3dIaiXOsU",
+      "key": "ne_sandip_podcast",
+      "id": "zj-KQgEnRB0",
       "language": "Nepali",
-      "why": "Nepali film song (Aincho Paincho, 2023), 3,052 comments, likely Romanized Nepali + Devanagari + English mix."
+      "why": "Buwa Chora Podcast (Sandip Chhetri comedy), 374 comments. Highest Romanized-Nepali share (~18% of top-100 by relevance) of 3 candidates; Kale Keta Le ~11%, Man Magan ~14%."
     }
   ]
 }
