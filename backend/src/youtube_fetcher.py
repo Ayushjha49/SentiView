@@ -46,6 +46,24 @@ logger = logging.getLogger(__name__)
 
 YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3'
 
+
+class YouTubeAPIError(RuntimeError):
+    """
+    A YouTube API / network failure with a message that is safe to show to
+    clients. The API key is sent in a header (never in the URL), and the
+    message never includes the request URL or raw exception text (audit SC-01).
+    """
+
+    def __init__(self, message: str, status_code: int = 502):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _auth_headers(api_key: str) -> Dict[str, str]:
+    # Header auth keeps the key out of URLs, so it can't leak via exception
+    # messages, proxies or access logs.
+    return {'X-Goog-Api-Key': api_key}
+
 # Delay between page requests. Default 0.0 — no delay.
 # The original 0.1s sleep wasted ~19s per 190-page fetch for no benefit.
 # Only increase if you are hitting 429 rate-limit errors from the API.
@@ -107,10 +125,12 @@ def get_video_metadata(video_id: str, api_key: str) -> Dict:
     params = {
         'part': 'snippet,statistics',
         'id'  : video_id,
-        'key' : api_key,
     }
-    resp = requests.get(url, params=params, timeout=10)
-    resp.raise_for_status()
+    try:
+        resp = requests.get(url, params=params, headers=_auth_headers(api_key), timeout=10)
+    except requests.exceptions.RequestException as e:
+        raise YouTubeAPIError(f'Could not reach the YouTube API ({type(e).__name__}).')
+    _handle_error_response(resp, video_id)
     data = resp.json()
 
     if not data.get('items'):
@@ -147,13 +167,17 @@ def _parse_comment_item(item: Dict) -> Dict:
 def _handle_error_response(resp: requests.Response, video_id: str) -> None:
     """Raise appropriate exception for non-2xx API responses."""
     if resp.status_code == 403:
-        msg = resp.json().get('error', {}).get('message', '')
+        try:
+            msg = resp.json().get('error', {}).get('message', '')
+        except ValueError:
+            msg = ''
         if 'commentsDisabled' in msg or 'disabled' in msg.lower():
             raise ValueError('Comments are disabled for this video.')
         raise ValueError(f'API quota exceeded or forbidden: {msg}')
     if resp.status_code == 404:
         raise ValueError(f'Video not found: {video_id}')
-    resp.raise_for_status()
+    if not resp.ok:
+        raise YouTubeAPIError(f'YouTube API returned HTTP {resp.status_code}.')
 
 
 # =============================================================================
@@ -164,7 +188,7 @@ def fetch_comments(
     video_id      : str,
     api_key       : str,
     max_comments  : int = 500,
-    order         : str = 'time',
+    order         : str = 'relevance',
     include_replies: bool = False,
     fetch_timeout : int = 0,
 ) -> Tuple[List[Dict], Dict]:
@@ -199,6 +223,7 @@ def fetch_comments(
     fetch_start = time.time()
 
     with requests.Session() as session:
+        session.headers.update(_auth_headers(api_key))
         while len(comments) < max_comments:
 
             # Time-limit check
@@ -212,7 +237,6 @@ def fetch_comments(
             params = {
                 'part'      : 'snippet',
                 'videoId'   : video_id,
-                'key'       : api_key,
                 'maxResults': min(100, max_comments - len(comments)),
                 'order'     : order,
                 'textFormat': 'plainText',
@@ -236,7 +260,7 @@ def fetch_comments(
                 time.sleep(2)
                 continue
             except requests.exceptions.RequestException as e:
-                raise RuntimeError(f'YouTube API request failed: {e}')
+                raise YouTubeAPIError(f'YouTube API request failed ({type(e).__name__}).')
 
             for item in data.get('items', []):
                 comments.append(_parse_comment_item(item))
@@ -261,7 +285,7 @@ def fetch_comments_pipelined(
     video_id     : str,
     api_key      : str,
     max_comments : int = 500,
-    order        : str = 'time',
+    order        : str = 'relevance',
     fetch_timeout: int = 0,
     queue_maxsize: int = 5,
 ) -> Tuple[queue.Queue, Dict]:
@@ -312,6 +336,7 @@ def fetch_comments_pipelined(
 
         try:
             with requests.Session() as session:
+                session.headers.update(_auth_headers(api_key))
                 while fetched < max_comments:
 
                     # Time-limit check
@@ -325,7 +350,6 @@ def fetch_comments_pipelined(
                     params = {
                         'part'      : 'snippet',
                         'videoId'   : video_id,
-                        'key'       : api_key,
                         'maxResults': min(100, max_comments - fetched),
                         'order'     : order,
                         'textFormat': 'plainText',
@@ -350,7 +374,8 @@ def fetch_comments_pipelined(
                         time.sleep(2)
                         continue
                     except requests.exceptions.RequestException as e:
-                        page_queue.put(RuntimeError(f'YouTube API request failed: {e}'))
+                        page_queue.put(YouTubeAPIError(
+                            f'YouTube API request failed ({type(e).__name__}).'))
                         return
 
                     page_batch = [
@@ -375,7 +400,8 @@ def fetch_comments_pipelined(
                         time.sleep(REQUEST_DELAY_S)
 
         except Exception as e:
-            page_queue.put(e)
+            logger.exception('[YT-Pipeline] Unexpected fetch error')
+            page_queue.put(YouTubeAPIError(f'Comment fetch failed ({type(e).__name__}).'))
             return
         finally:
             # Always signal completion so consumer never hangs
@@ -427,8 +453,8 @@ MOCK_METADATA = {
 
 def fetch_comments_mock(n: int = 100) -> Tuple[List[Dict], Dict]:
     """Return mock comments for testing without API key."""
-    comments = (MOCK_COMMENTS * (n // len(MOCK_COMMENTS) + 1))[:n]
-    return comments, MOCK_METADATA
+    comments = [dict(c) for c in (MOCK_COMMENTS * (n // len(MOCK_COMMENTS) + 1))[:n]]
+    return comments, dict(MOCK_METADATA)
 
 
 # ── Entry point ────────────────────────────────────────────────────────────
