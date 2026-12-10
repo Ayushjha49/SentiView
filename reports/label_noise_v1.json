@@ -1,0 +1,21 @@
+{
+ "rows_scored": 125510,
+ "oof_accuracy": 0.8108,
+ "thresholds": {
+  "negative": 0.7747,
+  "neutral": 0.6976,
+  "positive": 0.7198
+ },
+ "suspects": 8595,
+ "suspect_share": 0.0685,
+ "suspects_margin_ge_0.5": 8049,
+ "by_given_to_suggested": {
+  "negative->neutral": 1416,
+  "negative->positive": 825,
+  "neutral->negative": 1190,
+  "neutral->positive": 1621,
+  "positive->negative": 755,
+  "positive->neutral": 2788
+ },
+ "seconds": 168.9
+}
