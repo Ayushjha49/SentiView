@@ -20,15 +20,18 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 
-# ── Common romanized Nepali stopwords ──────────────────────────────────────
+# ── Common romanized Nepali stopwords (used only by the ML/TF-IDF cleaner) ──
+# Negations (xaina, chaina), intensifiers (dherai, ekdam, ekdamai, ali, thora)
+# and 'please' were removed in Stage 1b (audit MC-02): deleting them turned
+# "yo video ramro xaina" ("this video is not good") into "video ramro".
+# The v0 list is frozen in legacy_v0.py.
 NEPALI_ROMAN_STOPWORDS = {
     'ko', 'ka', 'ki', 'ma', 'le', 'lai', 'bata', 'sanga', 'haru',
     'yo', 'yो', 'tyo', 'ra', 'ani', 'pani', 'nai', 'ta', 'ni',
     'ho', 'cha', 'chha', 'chhe', 'thiyo', 'bhayo', 'garyo', 'garne',
-    'garnuhos', 'please', 'garna', 'garnu', 'xa', 'xaina', 'chaina',
+    'garnuhos', 'garna', 'garnu', 'xa',
     'k', 'kina', 'kasari', 'kahile', 'kaha', 'kun', 'ke',
-    'aaja', 'hijo', 'bholi', 'aile', 'sab', 'sabai', 'ali',
-    'dherai', 'thora', 'ekdam', 'ekdamai',
+    'aaja', 'hijo', 'bholi', 'aile', 'sab', 'sabai',
 }
 
 # Spam patterns in YouTube comments (matched case-insensitively).
@@ -105,12 +108,16 @@ class TextCleaner:
         keep_emojis_as_text: bool = True,
         remove_spam: bool = True,
         min_length: int = 3,
+        stopwords: Optional[set] = None,   # None = NEPALI_ROMAN_STOPWORDS
+        spam_re: Optional[re.Pattern] = None,  # None = module SPAM_RE
     ):
         self.remove_stopwords   = remove_stopwords
         self.normalize_repeats  = normalize_repeats
         self.keep_emojis_as_text = keep_emojis_as_text
         self.remove_spam        = remove_spam
         self.min_length         = min_length
+        self.stopwords          = set(stopwords) if stopwords is not None else None
+        self.spam_re            = spam_re
 
         # Precompile all regexes for speed
         self._url_re      = re.compile(r'https?://\S+|www\.\S+')
@@ -171,7 +178,9 @@ class TextCleaner:
         text = text.lower()
 
         # 9. Spam detection — mark as neutral noise
-        if self.remove_spam and SPAM_RE.search(text.strip()):
+        # getattr: cleaners unpickled from older versions lack these attributes
+        spam_re = getattr(self, 'spam_re', None) or SPAM_RE
+        if self.remove_spam and spam_re.search(text.strip()):
             return ''
 
         # 10. Normalize laughs
@@ -193,7 +202,8 @@ class TextCleaner:
         # 15. Remove stopwords (optional — usually disabled for DL)
         if self.remove_stopwords:
             words = text.split()
-            words = [w for w in words if w not in NEPALI_ROMAN_STOPWORDS]
+            stop  = getattr(self, 'stopwords', None) or NEPALI_ROMAN_STOPWORDS
+            words = [w for w in words if w not in stop]
             text = ' '.join(words)
 
         # 16. Collapse whitespace
@@ -337,14 +347,23 @@ class TFIDFExtractor:
         print(f'[TFIDF] Saved vectorizers → {word_path}, {char_path}')
 
     @classmethod
-    def load(cls, word_path: str, char_path: str) -> 'TFIDFExtractor':
+    def load(cls, word_path: str, char_path: str,
+             word_weight: Optional[float] = None,
+             char_weight: Optional[float] = None) -> 'TFIDFExtractor':
+        """
+        Load fitted vectorizers. Pass the weights recorded at training time
+        (ml_meta.json, audit MC-07); if omitted, TFIDFConfig's values are used.
+        """
         obj = cls.__new__(cls)
         with open(word_path, 'rb') as f:
             obj.word_vectorizer = pickle.load(f)
         with open(char_path, 'rb') as f:
             obj.char_vectorizer = pickle.load(f)
-        obj.word_weight = 0.7
-        obj.char_weight = 0.3
+        if word_weight is None or char_weight is None:
+            from config import TFIDFConfig
+            word_weight, char_weight = TFIDFConfig.WORD_WEIGHT, TFIDFConfig.CHAR_WEIGHT
+        obj.word_weight = word_weight
+        obj.char_weight = char_weight
         obj.fitted = True
         return obj
 
