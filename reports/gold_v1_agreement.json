@@ -1,0 +1,72 @@
+{
+ "n": 500,
+ "sentiment": {
+  "kappa": 0.812,
+  "raw_agreement": 0.888,
+  "disagreements": 56,
+  "pass_A_counts": {
+   "positive": 262,
+   "negative": 107,
+   "neutral": 122,
+   "mixed": 9
+  },
+  "pass_B_counts": {
+   "positive": 302,
+   "negative": 104,
+   "neutral": 86,
+   "mixed": 6,
+   "skip": 2
+  }
+ },
+ "language_tag": {
+  "kappa": 0.945,
+  "raw_agreement": 0.96
+ },
+ "per_language_group": {
+  "en": {
+   "n": 222,
+   "kappa": 0.861,
+   "raw_agreement": 0.919
+  },
+  "hi_dev": {
+   "n": 18,
+   "kappa": 0.692,
+   "raw_agreement": 0.778
+  },
+  "hi_rom": {
+   "n": 55,
+   "kappa": 0.615,
+   "raw_agreement": 0.745
+  },
+  "ne_dev": {
+   "n": 63,
+   "kappa": 0.94,
+   "raw_agreement": 0.968
+  },
+  "ne_en_mix": {
+   "n": 25,
+   "kappa": 0.802,
+   "raw_agreement": 0.92
+  },
+  "ne_rom": {
+   "n": 106,
+   "kappa": 0.763,
+   "raw_agreement": 0.849
+  },
+  "other": {
+   "n": 11,
+   "kappa": null,
+   "raw_agreement": 1.0
+  }
+ },
+ "confusions": {
+  "A:neutral / B:positive": 36,
+  "A:negative / B:neutral": 6,
+  "A:neutral / B:negative": 5,
+  "A:mixed / B:positive": 4,
+  "A:neutral / B:skip": 2,
+  "A:positive / B:neutral": 1,
+  "A:negative / B:positive": 1,
+  "A:negative / B:mixed": 1
+ }
+}
