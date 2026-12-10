@@ -1,0 +1,159 @@
+# Staged Improvement Plan
+Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each stage runs on branch `stage-N-<name>`, with small commits, and stops for your review.
+
+**Global rules:** no deletions, long jobs (>5 min), large installs (torch/transformers/cleanlab) or big disk use without your OK; never print or commit `.env`, data or model files; no claim without a number.
+
+## Stage 0 — Safety & baseline (`stage-0-baseline`)
+**Goal:** a frozen, reproducible reference point. **Why first:** later stages need a before/after comparison and a rollback point.
+- [ ] 0.1 Resolve working-tree state (DC-03): commit the `index.js` edits, `ml_plots.py` and the chart PNGs (decided: commit), then `git tag v0-baseline`.
+- [ ] 0.2 Pin dependencies to the exact installed versions (DO-02): `requirements.txt` → `requirements/serve.txt` + `requirements/train.txt` with `==` (from `pip freeze`, trimmed to direct deps).
+- [ ] 0.3 `.env.example` (backend) and `frontend/.env.local.example`, with no values (DO-05).
+- [ ] 0.4 `scripts/smoke_test.py`: calls `/api/health` and `/api/analyze` for 2 fixed videos (one English, one Nepali; I propose them and **you approve before they are used**) × 3 modes at 500 comments; saves JSON to `baselines/stage0/` (gitignored; stores distribution, verdict, timing, sample comment IDs only). Also records server RSS and cold-start time (baseline for PF-04).
+- [ ] 0.5 Disk report (DO-04): in-repo, **no large unused model files remain** (RF/KNN/best files already gone). Candidates are outside the repo (pip cache, npm cache, `~/.cache/huggingface`, Docker): I'll list sizes with `du` and **delete nothing without approval**.
+
+**Acceptance:** tag exists; `pip install -r requirements/serve.txt` resolves in a fresh venv (dry run: `pip install --dry-run`); smoke JSON files exist. **Verify:** `git tag -l v0-baseline`; `cd backend && ../venv/bin/uvicorn app:app --port 8000 &` then `venv/bin/python scripts/smoke_test.py --out baselines/stage0`. **Risks:** smoke test uses ~30 quota units. **Effort:** S (2–3 h).
+
+## Stage 1a — Critical fixes, no retrain (`stage-1a-fixes`)
+**Goal:** fix bugs that make current outputs wrong, unsafe or misleading, without touching trained models. **Why now:** cheap and high impact; keeping the retrain out of 1a means any change in smoke-test output comes from the code fixes alone.
+- [ ] 1a.1 SC-01 + SC-02: key via `X-Goog-Api-Key` header; typed errors; never return `str(exc)`; log scrubbing filter (`youtube_fetcher.py`, `app.py`).
+- [ ] 1a.2 MC-01: per-model cleaners in ensemble (`predictor.py:predict`).
+- [ ] 1a.3 MC-03: filter empty-after-clean; `skipped` counts by reason; narrow spam regex (`preprocess.py`, `predictor.py`). Note: narrowing the spam regex changes only serving-time filtering; the ML model is retrained in 1b.
+- [ ] 1a.4 MC-04 + FE-06: replace `overall_confidence` with `net_score`, `agreement` (share of majority) and `mean_model_confidence`; honest wording in `ResultsDashboard.jsx`; fix tie handling.
+- [ ] 1a.5 BE-01: make `/api/analyze` a sync `def` (threadpool) as an interim fix.
+- [ ] 1a.6 BE-02: mock only when `DEMO_MODE=true`; `is_demo` flag; copy metadata.
+- [ ] 1a.7 BE-03: `order=COMMENT_ORDER` ('relevance').
+- [ ] 1a.8 FE-05: show each percentage once in the bar chart (`SentimentChart.jsx`).
+
+**Acceptance:** (a) a forced error (bad key/ID) returns no `key=` in the body: `curl … | grep -c key=` → 0; (b) `/api/health` answers in <1 s while an analysis runs; (c) DL in ensemble receives DL-cleaned text (assert in a test); (d) the response no longer contains `overall_confidence`; empty/spam comments are reported as skipped, not counted; (e) smoke tests rerun and diffed against Stage 0. **Verify:** `scripts/smoke_test.py --out baselines/stage1a && scripts/compare_smoke.py baselines/stage0 baselines/stage1a`; `curl -m 2 localhost:8000/api/health` during an analysis. **Risks:** low; no model files change. **Effort:** S–M (½–1 day).
+
+## Stage 1b — Retrain-dependent and robustness fixes (`stage-1b-retrain`)
+**Goal:** fix the preprocessing bug that needs a retrain, plus fetcher robustness and config consistency.
+- [ ] 1b.1 MC-02: remove negations/intensifiers/`please` from `NEPALI_ROMAN_STOPWORDS`; copy the v0 ML artifacts to `saved_ml_models/v0/` (+44 MB) for comparison; **retrain ML (~20 min CPU with XGB; approved)**.
+- [ ] 1b.2 EV-05: prefit soft-voting wrapper (no refit) in `ml_models.py`, used by the retrain.
+- [ ] 1b.3 MC-06 + PF-02: deterministic display filter (script + lexicon), applied only to the top-N after sorting; bounded LRU.
+- [ ] 1b.4 BE-04 + BE-05: reason-based 403 handling, capped retries with backoff, producer stop event, `partial`/`stop_reason` in the response.
+- [ ] 1b.5 BE-06, BE-11, BE-12, MC-07, MC-09: single settings source; resilient health; URL patterns + ID validation; persist TF-IDF weights + write `model_meta.json` describing the trained DL model (seq_len read from the loaded model at startup and logged).
+
+**Acceptance:** (a) unit check: `clean("yo video ramro xaina")` keeps `xaina`; (b) retrained ML val metrics logged next to v0's (val only; real comparison happens on gold in Stage 2); (c) Nepali samples appear for the Nepali smoke video; (d) a simulated quota-exceeded 403 returns HTTP 429/503 with a clear message, and a consumer error leaves no blocked fetch thread; (e) smoke tests rerun and diffed against Stage 1a. **Verify:** `scripts/smoke_test.py --out baselines/stage1b && scripts/compare_smoke.py baselines/stage1a baselines/stage1b`. **Risks:** ML retrain changes outputs (expected; v0 kept for rollback). **Effort:** M (1 day + 20 min retrain).
+
+## Stage 2 — Evaluation foundation (`stage-2-eval`)
+**Goal:** trustworthy numbers. **Why here:** every later model/data decision depends on them.
+- [ ] 2.1 EV-01 + DA-07: build a **gold set of ~500 real comments**: ~40 videos across categories (music, trailers, vlogs, news, tutorials, comedy, product reviews); target strata ≈ EN 150 / Romanized NE 150 / Romanized HI 100 / code-mixed 100; deliberately include slang, sarcasm, negation, emojis, Devanagari and mixed. Fetch with `order=relevance` (~80–150 quota units). Labels: positive/negative/neutral/**mixed** + language tag + flags (sarcasm, negation). A labelling guide goes in `docs/LABELING_GUIDE.md`. **Mandatory double-labelling, in this order:** (1) I sample a stratified 100-row subset and give it to you **without my labels**; (2) you label it blind; (3) I label the same 100 independently, and only then do we compare; (4) compute Cohen's κ (overall and per language) and discuss disagreements, refining the guide; (5) only after that do I propose labels for the remaining ~400 rows, which you review (est. 3–5 h of your time in total).
+  - ToS-friendly storage (approved): commit only `comment_id, video_id, label, lang, flags` (`data/gold/gold_v1_labels.csv`); comment text lives in gitignored `data/gold/gold_v1_text.csv` and can be re-fetched by ID.
+- [ ] 2.2 EV-06: `eval/evaluate.py` reporting accuracy, macro-F1, per-class P/R/F1, per-language metrics, confusion matrix, bootstrap 95% CI, calibration (ECE), latency per 1k comments; mixed rows reported separately. Output: `reports/eval_<model>_<date>.json` + markdown summary.
+- [ ] 2.3 Baselines: v0 ML, v0 DL, v0 ensemble (buggy), Stage-1b ML, DL, ensemble (fixed).
+- [ ] 2.4 Error analysis: `docs/ERROR_ANALYSIS.md`, with ≥50 errors categorised (negation, sarcasm, romanized vocabulary, mixed, label ambiguity, emoji).
+- [ ] 2.5 EV-03: CIs everywhere; dev split policy (5-fold CV or a 10% dev split) for future tuning.
+- [ ] 2.6 EV-02: remove or replace unmeasured claims in README table, docstrings and meta description with eval numbers.
+- [ ] 2.7 CQ-05: replace `ml_plots.py` with eval-script plots (written to `docs/img/`, not `/tmp`).
+
+**Acceptance:** gold set ≥450 reviewed rows with every stratum ≥80; `python -m eval.evaluate --model all` prints macro-F1 with CI for all 6 configurations; per-language table present; no unmeasured claim left (`grep -rn "85-9\|~8[0-9]-" README.md backend` is empty). Cohen's κ on the blind 100-row subset is reported (overall and per language) before the remaining labels are proposed. **Risks:** my proposed labels could bias the rest of the gold set; the blind subset and κ quantify how much to trust them. If κ < 0.6, we revise the guide and relabel before continuing. **Effort:** L. **Needs you:** video choices, label review.
+
+## Stage 3 — Data quality (`stage-3-data`)
+**Goal:** cleaner, more representative training data. **Why after Stage 2:** gains must be measured on gold; the gold set must be excluded from training.
+- [ ] 3.1 DA-06: document provenance (**you answer Q1**) → `docs/DATA_CARD.md`.
+- [ ] 3.2 EV-08: normalized-text dedupe; resolve 657 conflicting groups; guarantee no gold `comment_id`/near-duplicate text in training (MinHash or normalized match).
+- [ ] 3.3 DA-03: confident-learning pass (cleanlab, ~1 MB pure Python, **install needs OK**) on OOF probabilities; I review the top ~2,000 suspects and propose fixes, you spot-check 200; relabelled file kept as a new versioned CSV (original untouched).
+- [ ] 3.4 DA-01 + DA-02: collect more Romanized NE/HI comments (YouTube API on chosen channels; label by model-assisted proposal + your review, or the source you name in Q1); rebalance labels within each language.
+- [ ] 3.5 DA-04: training-time augmentation matching live input (case, emojis, repeated letters) **or** a serving normalizer that mirrors the dataset (decide by gold numbers); Devanagari handling decision (transliterate vs model support).
+
+**Acceptance:** data card committed; overlap check reports 0 gold items in training; retrained ML on cleaned data evaluated on gold with CI; per-language label skew reduced (Hindi positive share reported before/after). **Risks:** relabelling is slow; diminishing returns. **Effort:** L. **Needs you:** provenance, review time, API quota.
+
+## Stage 4 — Model upgrade (`stage-4-models`)
+**Goal:** the best model **by gold-set numbers** at an acceptable CPU latency. **Why after Stage 3:** fine-tuning needs cleaned data and the gold set.
+- [ ] 4.1 Zero-shot benchmark on **Colab** (no local disk): `cardiffnlp/twitter-xlm-roberta-base-sentiment` (and one multilingual alternative) on gold.
+- [ ] 4.2 Fine-tune on Colab GPU: XLM-R base, MuRIL, IndicBERT (and DistilmBERT for speed) on Stage-3 data; 5-fold or a dev split; save configs, metrics and seeds. **Needs Colab (free or Pro)**.
+- [ ] 4.3 EV-04 + MC-11: decide ML ensemble members (likely drop XGB) and any blend weights on the dev split; keep the blend only if it beats the best single model by more than the CI.
+- [ ] 4.4 MC-08 + EV-07: if BiLSTM stays, fix masking/attention/recurrent_dropout and make training a reproducible script; otherwise retire it (decision by numbers).
+- [ ] 4.5 DA-05: using gold "mixed" rows, decide between a 4th output class, a margin-based "mixed" flag, or nothing.
+- [ ] 4.6 PF-04: export the chosen model to ONNX + int8 quantization; benchmark latency per 1k comments and RAM on your M2 and on a target free tier; save without optimizer state. **Local install of onnxruntime (~30–50 MB) needs OK; torch/transformers stay on Colab unless you approve ~2–3 GB locally.**
+
+**Acceptance:** comparison table on gold (macro-F1 ± CI, per-language F1, latency/1k, RAM, size) for every candidate; default model chosen and justified in `docs/MODEL_SELECTION.md`; chosen model fits the deployment budget: **CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments** on a Hugging Face Spaces free CPU instance (measured). **Risks:** transformer CPU latency may be too high for 20k comments, so cap the public max or use a hybrid (fast model for bulk, transformer for samples), decided by numbers. **Effort:** L. **Needs you:** Colab, RAM/latency budget, disk.
+
+## Stage 5 — Backend architecture & performance (`stage-5-backend`)
+**Goal:** maintainable, concurrent, observable backend. **Why here:** model interface from Stage 4 is known; it can run in parallel with Stage 3/4 if preferred.
+- [ ] 5.1 CQ-01 + CQ-03: proper package (`backend/sentiview/…`, `pyproject.toml`), no sys.path hacks, no import side effects.
+- [ ] 5.2 MC-10: model registry: `models/<name>/<version>/` holding the model, cleaner config JSON, tokenizer JSON and `model_meta.json` (metrics, data hash, library versions); no pickled custom classes.
+- [ ] 5.3 BE-07, BE-08, BE-09: single aggregation path; drop the second cleaning; Pydantic v2 + `pydantic-settings`.
+- [ ] 5.4 Jobs: `POST /api/jobs` → job ID; background worker; `GET /api/jobs/{id}/events` (Server-Sent Events: fetched, classified, done); in-process queue (no Redis unless needed).
+- [ ] 5.5 PF-01, PF-03: micro-batched inference with one long-lived executor; remove the useless threading; benchmark before/after.
+- [ ] 5.6 SC-03 + SC-05: per-IP rate limit (e.g. `slowapi`), daily quota budget guard, per-video result cache (TTL ≤ policy limit, results only, no raw comments beyond what's needed), tightened CORS.
+- [ ] 5.7 CQ-04 + DO-06: structured JSON logging with request IDs; settings-driven entrypoint, one worker.
+- [ ] 5.8 BE-14: text length cap for inference.
+
+**Acceptance:** two concurrent analyses complete, and health stays <200 ms during them; SSE stream shows monotonic progress; inference time per 1k comments improved vs the Stage 4 benchmark (number reported); 429 returned after the configured limit; `python -c "import sentiview"` works from the repo root. **Effort:** L.
+
+## Stage 6 — Better results & features (`stage-6-features`)
+**Goal:** richer, more honest insights.
+- [ ] 6.1 BE-10: per-comment predictions (paginated) with text, likes, published date, label, scores, language.
+- [ ] 6.2 MC-05: margin-based sample selection (no low-margin or likely-mixed), like-aware ranking, minimum length.
+- [ ] 6.3 Like-weighted distribution and net sentiment score alongside the raw ones.
+- [ ] 6.4 Comment explorer (filters: sentiment, language, min likes, search); sentiment over time; top keywords per sentiment (from TF-IDF or attention-free counts); language breakdown; CSV export (with author attribution per policy).
+- [ ] 6.5 Compare two videos.
+- [ ] 6.6 BE-13: optional reply analysis with a quota guard.
+- [ ] 6.7 FE-13, FE-14: show all samples with likes; correct coverage metric.
+
+**Acceptance:** API returns per-comment data for 2,000 comments in <2 MB; explorer filters work; CSV opens in Excel; tests cover aggregation math. **Effort:** M–L.
+
+## Stage 7 — Frontend UX (`stage-7-frontend`)
+- [ ] 7.1 FE-03: subtitle, how-it-works line, example-video buttons, plain-language tags.
+- [ ] 7.2 FE-02: preset comment counts with time estimates from Stage 4/5 benchmarks.
+- [ ] 7.3 FE-04: real progress bar from SSE; cancel button.
+- [ ] 7.4 FE-01: simplified model choice (default and "fast"), labels from measured numbers only.
+- [ ] 7.5 FE-07: AbortController + timeout + safe error parsing; URL validation as you type (same patterns as BE-12).
+- [ ] 7.6 FE-08, FE-09: accessibility (labels, roles, focus, aria-live, contrast ≥4.5:1) and mobile at 360 px.
+- [ ] 7.7 FE-10: move inline styles to Tailwind and components.
+- [ ] 7.8 FE-11, FE-12: next.config cleanup, `next/font`, OG/Twitter meta, favicon.
+
+**Acceptance:** Lighthouse (mobile) accessibility ≥95, SEO ≥90; axe DevTools shows no serious issues; manual check at 360 px and 1440 px; `npm run build` has no warnings. **Effort:** M.
+
+## Stage 8 — Testing & code quality (`stage-8-quality`)
+- [ ] 8.1 TS-01: pytest unit tests (cleaner incl. negation/spam/emoji, URL parsing, aggregation, sample selection, error mapping) and API tests with YouTube mocked (`respx`/`responses`); target ≥80% coverage on the package.
+- [ ] 8.2 TS-02: gold-set regression test: fails if macro-F1 drops >1 pp below the recorded value (marked `slow`, runs on demand/CI with cached model).
+- [ ] 8.3 TS-03 + CQ-07: ruff + black, eslint + prettier, pre-commit, GitHub Actions (lint + unit tests on PRs; no model download in default CI).
+- [ ] 8.4 CQ-02: remove dead code.
+- [ ] 8.5 CQ-06: type hints + mypy on the package.
+
+**Acceptance:** `pytest -q` green; `ruff check . && black --check .` clean; `npm run lint` clean; CI green on a PR. **Effort:** M.
+
+## Stage 9 — Deployment & docs (`stage-9-deploy`)
+- [ ] 9.1 DO-01: Dockerfiles (slim CPU backend with ONNX runtime; Next.js standalone) + docker-compose. **Docker images need ~2–4 GB of disk, so free space first (DO-04).**
+- [ ] 9.2 DO-03: models on Hugging Face Hub (versioned), downloaded at start; no models in git (stop tracking `saved_dl_models/*.pkl`, after asking).
+- [ ] 9.3 Deploy backend (Hugging Face Spaces, free CPU) and frontend (Vercel, free); env config; key restrictions.
+- [ ] 9.4 SC-04: privacy policy page, YouTube attribution and links, author display, cache-retention policy, all checked against the current YouTube API Services policies.
+- [ ] 9.5 SC-06: document model trust/provenance (remaining pickles, if any).
+- [ ] 9.6 DC-01, DC-02, DC-04: honest README with measured metrics, architecture diagram, MODEL_CARD.md, DATA_CARD.md link, demo GIF, LICENSE; FE-15: move training charts into docs.
+
+**Acceptance:** `docker compose up` works from a clean clone; public URL works end to end; README numbers match `reports/`; model card lists the gold-set metrics per language and known limitations. **Effort:** M.
+
+## Dependency graph
+```
+S0 ─▶ S1a ─▶ S1b ─▶ S2 ─▶ S3 ─▶ S4 ─┐
+              │       │              ├─▶ S7 ─┐
+              │       └────────▶ S8  │       ├─▶ S9
+              └──▶ S5 ─▶ S6 ─────────┘       │
+                          S8 ────────────────┘
+```
+(S5 can start after S1b and run in parallel with S3/S4; S7 needs S4's numbers for model labels and S5's SSE for progress; S8's regression test needs S2.)
+
+## Quick wins (<1 h each)
+SC-01 key header + no `str(exc)` · MC-01 per-model cleaners · BE-03 relevance order · BE-02 honest mock · BE-01 `def` instead of `async def` · MC-04/FE-06 rename and recompute confidence · FE-05 remove repeated % · PF-03 remove threading · MC-06 seed langdetect (interim) · DO-05 `.env.example` · FE-11 next.config cleanup · BE-06 one MAX_COMMENTS.
+
+## ID → stage index
+S0: DC-03, DO-02, DO-04, DO-05 · S1a: SC-01, SC-02, MC-01, MC-03, MC-04, FE-06, BE-01, BE-02, BE-03, FE-05 · S1b: MC-02, EV-05, MC-06, PF-02, BE-04, BE-05, BE-06, BE-11, BE-12, MC-07, MC-09 · S2: EV-01, EV-02, EV-03, EV-06, DA-07, CQ-05 · S3: DA-01, DA-02, DA-03, DA-04, DA-06, EV-08 · S4: MC-08, MC-11, EV-04, EV-07, DA-05, PF-04 · S5: MC-10, BE-07, BE-08, BE-09, BE-14, PF-01, PF-03, SC-03, SC-05, CQ-01, CQ-03, CQ-04, DO-06 · S6: MC-05, BE-10, BE-13, FE-13, FE-14 · S7: FE-01, FE-02, FE-03, FE-04, FE-07, FE-08, FE-09, FE-10, FE-11, FE-12 · S8: TS-01, TS-02, TS-03, CQ-02, CQ-06, CQ-07 · S9: DO-01, DO-03, SC-04, SC-06, DC-01, DC-02, DC-04, FE-15. Won't fix: none.
+
+## Decisions (answered 2026-12-10)
+- **Hardware:** Colab free tier only; you'll free ~10 GB of disk before Stage 4.
+- **Deployment:** free only: Vercel (frontend) + Hugging Face Spaces (backend). Budget: CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments.
+- **Key:** never publicly deployed, so no rotation needed; you're restricting the key to YouTube Data API v3 yourself.
+- **Mixed class:** decided by Stage 4 numbers.
+- **BiLSTM:** dropped if a transformer beats it on the gold set beyond the confidence interval.
+- **Smoke-test videos:** I choose and show you before use.
+- **Baseline:** commit the pending `index.js` changes, chart PNGs and `ml_plots.py`, then tag `v0-baseline`.
+- **Gold set:** 150–300 quota units approved; commit only comment IDs + labels; blind double-labelling of 100 rows is mandatory.
+- **Retrain:** ML retrain approved (Stage 1b), v0 models kept as backup.
+
+## Still open
+1. Where did the training labels come from (hand-labelled, VADER/TextBlob, a public dataset, an LLM, don't know)? Needed before Stage 3.
+2. Main goal: portfolio/demo, academic submission or public product? Needed before Stage 5.
+3. Which languages matter most, and what target mix? Needed before Stage 2 (gold-set strata).
