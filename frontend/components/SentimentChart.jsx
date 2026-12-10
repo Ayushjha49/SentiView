@@ -175,43 +175,8 @@ function HBar({ label, value, color, bg, delay }) {
             transition  : `width 1.1s cubic-bezier(0.16,1,0.3,1) ${delay}ms`,
           }}
         />
-        <div
-          style={{
-            position      : 'absolute',
-            left          : 14,
-            top           : '50%',
-            transform     : 'translateY(-50%)',
-            fontFamily    : "'JetBrains Mono', monospace",
-            fontSize      : 12,
-            fontWeight    : 700,
-            color         : 'white',
-            letterSpacing : '-0.02em',
-            pointerEvents : 'none',
-            opacity       : width > 18 ? 1 : 0,
-            transition    : `opacity 0.4s ${delay + 600}ms`,
-          }}
-        >
-          {value.toFixed(1)}%
-        </div>
       </div>
 
-      <div
-        style={{
-          width          : 52,
-          height         : 28,
-          display        : 'flex',
-          alignItems     : 'center',
-          justifyContent : 'center',
-          borderRadius   : 6,
-          background     : bg,
-          border         : `1px solid ${color}30`,
-          flexShrink     : 0,
-        }}
-      >
-        <span className="font-mono" style={{ fontSize: 11.5, fontWeight: 700, color }}>
-          {value.toFixed(1)}%
-        </span>
-      </div>
     </div>
   )
 }
