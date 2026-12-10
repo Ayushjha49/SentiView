@@ -26,7 +26,7 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 YOUTUBE_API_KEY       = os.getenv('YOUTUBE_API_KEY', '')
 MAX_COMMENTS          = int(os.getenv('MAX_COMMENTS', '20000'))
 COMMENT_ORDER         = os.getenv('COMMENT_ORDER', 'relevance')   # 'relevance' or 'time'
-FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '30'))
+FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '120'))   # 0 = no limit
 
 
 # ── Text Preprocessing ─────────────────────────────────────────────────────

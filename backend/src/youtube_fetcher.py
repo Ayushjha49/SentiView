@@ -77,41 +77,48 @@ except ValueError:
 # =============================================================================
 # URL PARSING
 # =============================================================================
+_VIDEO_ID_RE = re.compile(r'^[A-Za-z0-9_-]{11}$')
+_PATH_ID_PREFIXES = ('shorts', 'live', 'embed', 'v', 'e')
+_YT_HOSTS = ('youtube.com', 'youtube-nocookie.com')
+
+
+def _valid_id(vid: Optional[str]) -> Optional[str]:
+    return vid if vid and _VIDEO_ID_RE.match(vid) else None
+
+
 def extract_video_id(url: str) -> Optional[str]:
     """
-    Extract YouTube video ID from various URL formats:
-      - https://www.youtube.com/watch?v=dQw4w9WgXcQ
-      - https://youtu.be/dQw4w9WgXcQ
-      - https://youtube.com/shorts/dQw4w9WgXcQ
-      - https://m.youtube.com/watch?v=dQw4w9WgXcQ
-      - dQw4w9WgXcQ (bare ID)
-    """
-    url = url.strip()
+    Extract and validate an 11-character YouTube video ID (audit BE-12).
 
-    if re.match(r'^[A-Za-z0-9_-]{11}$', url):
+    Accepts:
+      - bare ID: dQw4w9WgXcQ
+      - youtu.be/<id>
+      - (www|m|music).youtube.com/watch?v=<id>
+      - youtube.com/(shorts|live|embed|v|e)/<id>
+      - youtube-nocookie.com/embed/<id>
+    URLs without a scheme are accepted. Other hosts are rejected.
+    """
+    url = (url or '').strip()
+    if _VIDEO_ID_RE.match(url):
         return url
+    if '://' not in url:
+        url = 'https://' + url
 
     try:
-        parsed   = urlparse(url)
-        hostname = parsed.hostname or ''
+        parsed = urlparse(url)
+    except ValueError:
+        return None
+    host = (parsed.hostname or '').lower()
+    parts = [p for p in parsed.path.split('/') if p]
 
-        if 'youtu.be' in hostname:
-            vid = parsed.path.lstrip('/')
-            return vid.split('?')[0] if vid else None
+    if host in ('youtu.be', 'www.youtu.be'):
+        return _valid_id(parts[0]) if parts else None
 
-        if 'shorts' in parsed.path:
-            parts = parsed.path.split('/')
-            idx   = parts.index('shorts')
-            if idx + 1 < len(parts):
-                return parts[idx + 1]
-
-        if 'youtube.com' in hostname or 'youtube' in hostname:
-            qs = parse_qs(parsed.query)
-            return qs.get('v', [None])[0]
-
-    except Exception as e:
-        logger.warning(f'Failed to parse URL {url}: {e}')
-
+    if any(host == h or host.endswith('.' + h) for h in _YT_HOSTS):
+        if parts and parts[0] == 'watch':
+            return _valid_id(parse_qs(parsed.query).get('v', [None])[0])
+        if len(parts) >= 2 and parts[0] in _PATH_ID_PREFIXES:
+            return _valid_id(parts[1])
     return None
 
 
@@ -134,7 +141,7 @@ def get_video_metadata(video_id: str, api_key: str) -> Dict:
     data = resp.json()
 
     if not data.get('items'):
-        raise ValueError(f'Video not found: {video_id}')
+        raise YouTubeAPIError('Video not found (it may be private or deleted).', 404)
 
     item    = data['items'][0]
     snippet = item.get('snippet', {})
@@ -164,122 +171,139 @@ def _parse_comment_item(item: Dict) -> Dict:
     }
 
 
+# Reason codes from the API's error body (error.errors[].reason / error.details[].reason).
+_QUOTA_REASONS = {'quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'}
+_KEY_REASONS   = {'keyInvalid', 'keyExpired', 'API_KEY_INVALID', 'API_KEY_EXPIRED', 'ipRefererBlocked',
+                  'API_KEY_SERVICE_BLOCKED', 'accessNotConfigured', 'SERVICE_DISABLED'}
+_RETRY_STATUS  = {429, 500, 502, 503, 504}
+MAX_RETRIES    = 3          # per request, for timeouts / connection errors / 5xx / 429
+BACKOFF_BASE_S = 1.0        # 1 s, 2 s, 4 s
+
+
+def _error_reasons(resp: requests.Response) -> set:
+    try:
+        err = resp.json().get('error', {})
+    except ValueError:
+        return set()
+    reasons = {e.get('reason') for e in err.get('errors', []) if isinstance(e, dict)}
+    reasons |= {d.get('reason') for d in err.get('details', []) if isinstance(d, dict)}
+    return {r for r in reasons if r}
+
+
 def _handle_error_response(resp: requests.Response, video_id: str) -> None:
-    """Raise appropriate exception for non-2xx API responses."""
+    """
+    Raise YouTubeAPIError for a non-2xx response, based on the API's error
+    reason codes rather than its message text (audit BE-04). Messages are
+    fixed strings; the API's own text is never passed through.
+    """
+    if resp.ok:
+        return
+    reasons = _error_reasons(resp)
+    if 'commentsDisabled' in reasons:
+        raise YouTubeAPIError('Comments are disabled for this video.', 403)
+    if reasons & _QUOTA_REASONS:
+        raise YouTubeAPIError('The YouTube API quota for this server is used up. '
+                              'Please try again later (it resets daily).', 503)
+    if reasons & _KEY_REASONS:
+        raise YouTubeAPIError('The server\'s YouTube API key was rejected. '
+                              'This is a server configuration problem.', 503)
+    if resp.status_code == 404 or reasons & {'videoNotFound', 'notFound'}:
+        raise YouTubeAPIError('Video not found (it may be private or deleted).', 404)
     if resp.status_code == 403:
+        raise YouTubeAPIError('The YouTube API refused access to this video\'s comments.', 403)
+    raise YouTubeAPIError(f'YouTube API returned HTTP {resp.status_code}.')
+
+
+def _get_with_retries(session, url: str, params: Dict, deadline: Optional[float],
+                      stop_event: Optional[threading.Event] = None) -> requests.Response:
+    """GET with up to MAX_RETRIES retries (exponential backoff) on transient errors."""
+    for attempt in range(MAX_RETRIES + 1):
+        last_exc = None
         try:
-            msg = resp.json().get('error', {}).get('message', '')
-        except ValueError:
-            msg = ''
-        if 'commentsDisabled' in msg or 'disabled' in msg.lower():
-            raise ValueError('Comments are disabled for this video.')
-        raise ValueError(f'API quota exceeded or forbidden: {msg}')
-    if resp.status_code == 404:
-        raise ValueError(f'Video not found: {video_id}')
-    if not resp.ok:
-        raise YouTubeAPIError(f'YouTube API returned HTTP {resp.status_code}.')
+            resp = session.get(url, params=params, timeout=15)
+            if resp.status_code not in _RETRY_STATUS:
+                return resp
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError) as e:
+            last_exc, resp = e, None
+        except requests.exceptions.RequestException as e:
+            raise YouTubeAPIError(f'YouTube API request failed ({type(e).__name__}).')
+
+        delay = BACKOFF_BASE_S * (2 ** attempt)
+        out_of_time = deadline is not None and time.time() + delay >= deadline
+        if attempt == MAX_RETRIES or out_of_time or (stop_event and stop_event.is_set()):
+            if resp is not None:
+                return resp           # let _handle_error_response map the status
+            raise YouTubeAPIError(f'Could not reach the YouTube API ({type(last_exc).__name__}).')
+        logger.warning(f'[YT] transient error (attempt {attempt + 1}/{MAX_RETRIES + 1}); retrying in {delay:.0f}s')
+        if stop_event is not None:
+            stop_event.wait(delay)
+        else:
+            time.sleep(delay)
+    raise AssertionError('unreachable')
 
 
-# =============================================================================
-# SEQUENTIAL FETCH — used as fallback / for demo mode
-# =============================================================================
-@timing_decorator
-def fetch_comments(
-    video_id      : str,
-    api_key       : str,
-    max_comments  : int = 500,
-    order         : str = 'relevance',
-    include_replies: bool = False,
-    fetch_timeout : int = 0,
-) -> Tuple[List[Dict], Dict]:
+# Why fetching stopped. 'partial' means the user got fewer comments than
+# asked for although the video has more (audit BE-05, BE-15).
+STOP_MESSAGES = {
+    'max_reached'        : None,
+    'all_fetched'        : None,
+    'relevance_exhausted': ('YouTube returns only a limited number of "most relevant" comments '
+                            '({fetched:,} here) although this video has about {total:,} comments '
+                            'including replies. To analyse more, use the latest comments instead.'),
+    'fetch_timeout'      : 'Fetching stopped after the {timeout}s time limit; {fetched:,} comments were analysed.',
+    'consumer_timeout'   : 'Fetching stalled; only the {fetched:,} comments received so far were analysed.',
+}
+PARTIAL_REASONS = {'relevance_exhausted', 'fetch_timeout', 'consumer_timeout'}
+
+
+class FetchJob:
     """
-    Fetch top-level comments from a YouTube video (sequential, blocking).
-
-    Uses requests.Session() to reuse the TCP connection across all pages.
-
-    Args:
-        fetch_timeout : Stop fetching after this many seconds and return
-                        whatever has been collected so far. 0 = no limit.
-                        Configure via .env: FETCH_TIMEOUT_SECONDS=120
-    Returns:
-        comments : List of dicts with 'text', 'likes', 'author', etc.
-        metadata : Video metadata dict
+    A background comment fetch. Read pages from `pages` (List[Dict] items,
+    an Exception on error, then None). Call `stop()` if you stop reading
+    early: the worker then exits instead of blocking on a full queue.
+    `status` says why fetching stopped once the None sentinel arrives.
     """
-    if not api_key:
-        raise ValueError(
-            'YouTube API key not set. '
-            'Add YOUTUBE_API_KEY to your .env file.'
-        )
 
-    metadata = get_video_metadata(video_id, api_key)
-    logger.info(f'[YT] Fetching comments for: "{metadata["title"]}"')
-    logger.info(f'[YT] Total comments on video: {metadata["comment_count"]:,}')
+    def __init__(self, metadata: Dict, queue_maxsize: int):
+        self.metadata   = metadata
+        self.pages      = queue.Queue(maxsize=queue_maxsize)
+        self.stop_event = threading.Event()
+        self.status     = {'stop_reason': None, 'fetched': 0}
+        self.thread: Optional[threading.Thread] = None
 
-    if fetch_timeout > 0:
-        logger.info(f'[YT] Fetch time limit: {fetch_timeout}s')
+    def stop(self) -> None:
+        self.stop_event.set()
 
-    comments    = []
-    page_token  = None
-    fetch_start = time.time()
-
-    with requests.Session() as session:
-        session.headers.update(_auth_headers(api_key))
-        while len(comments) < max_comments:
-
-            # Time-limit check
-            if fetch_timeout > 0 and (time.time() - fetch_start) >= fetch_timeout:
-                logger.info(
-                    f'[YT] Fetch timeout reached ({fetch_timeout}s). '
-                    f'Collected {len(comments)} comments.'
-                )
-                break
-
-            params = {
-                'part'      : 'snippet',
-                'videoId'   : video_id,
-                'maxResults': min(100, max_comments - len(comments)),
-                'order'     : order,
-                'textFormat': 'plainText',
-            }
-            if page_token:
-                params['pageToken'] = page_token
-
+    def put(self, item) -> bool:
+        """Queue an item, giving up if the consumer has stopped."""
+        while not self.stop_event.is_set():
             try:
-                resp = session.get(
-                    f'{YOUTUBE_API_BASE}/commentThreads',
-                    params  = params,
-                    timeout = 15,
-                )
-                _handle_error_response(resp, video_id)
-                data = resp.json()
-
-            except (ValueError, RuntimeError):
-                raise
-            except requests.exceptions.Timeout:
-                logger.warning('[YT] Request timed out, retrying...')
-                time.sleep(2)
+                self.pages.put(item, timeout=0.5)
+                return True
+            except queue.Full:
                 continue
-            except requests.exceptions.RequestException as e:
-                raise YouTubeAPIError(f'YouTube API request failed ({type(e).__name__}).')
-
-            for item in data.get('items', []):
-                comments.append(_parse_comment_item(item))
-
-            page_token = data.get('nextPageToken')
-            if not page_token:
-                break
-
-            if REQUEST_DELAY_S > 0:
-                time.sleep(REQUEST_DELAY_S)
-
-    fetch_elapsed = time.time() - fetch_start
-    logger.info(f'[YT] Fetched {len(comments)} comments in {fetch_elapsed:.1f}s')
-    return comments[:max_comments], metadata
+        return False
 
 
-# =============================================================================
-# PIPELINED FETCH — fetches in background thread, yields pages via queue
-# =============================================================================
+def _stop_reason(order: str, fetched: int, max_comments: int, total_on_video: int) -> str:
+    if fetched >= max_comments:
+        return 'max_reached'
+    # The API ended early. With order=relevance it caps the number of threads
+    # (1,200 of 3,000 on a 2.4M-comment video in Stage 1a). comment_count
+    # includes replies, so require a clear gap before calling it partial.
+    if order == 'relevance' and total_on_video > 2 * fetched:
+        return 'relevance_exhausted'
+    return 'all_fetched'
+
+
+def stop_message(status: Dict, metadata: Dict, fetch_timeout: int) -> Optional[str]:
+    tmpl = STOP_MESSAGES.get(status.get('stop_reason'))
+    if not tmpl:
+        return None
+    return tmpl.format(fetched=status.get('fetched', 0), total=metadata.get('comment_count', 0),
+                       timeout=fetch_timeout)
+
+
 @timing_decorator
 def fetch_comments_pipelined(
     video_id     : str,
@@ -288,63 +312,40 @@ def fetch_comments_pipelined(
     order        : str = 'relevance',
     fetch_timeout: int = 0,
     queue_maxsize: int = 5,
-) -> Tuple[queue.Queue, Dict]:
+) -> FetchJob:
     """
-    Start fetching comments in a background thread. Returns immediately.
+    Fetch video metadata (synchronously), then start fetching comment pages in
+    a background thread and return a FetchJob immediately, so the caller can
+    classify page 1 while page 2 is being fetched.
 
-    The caller reads pages from page_queue:
-      - Each item is a List[Dict] (one page = up to 100 comments)
-      - Sentinel None signals fetch complete
-      - An Exception object signals a fetch error
-
-    This allows the caller to begin predicting page 1 while page 2 is still
-    being fetched — overlapping network I/O with model compute.
-
-    Timeline:
-      Fetch thread: [p1][p2][p3]...[pN][None]
-      Main thread:      [pred1][pred2]...[predN][aggregate]
-      Total ≈ max(fetch_time, predict_time) vs fetch_time + predict_time
-
-    Args:
-        queue_maxsize : Max pages buffered at once (backpressure).
-                        If predictor is slow, fetcher blocks here rather
-                        than pulling all 19k comments into memory at once.
-    Returns:
-        page_queue : Queue to read comment pages from
-        metadata   : Video metadata (fetched synchronously before thread starts)
+    fetch_timeout: stop after this many seconds (0 = no limit); the result
+                   is then flagged partial ('fetch_timeout').
+    queue_maxsize: max pages buffered (backpressure).
     """
     if not api_key:
-        raise ValueError(
-            'YouTube API key not set. '
-            'Add YOUTUBE_API_KEY to your .env file.'
-        )
+        raise YouTubeAPIError('YouTube API key not set.', 503)
 
-    # Fetch metadata synchronously — needed for the response object
     metadata = get_video_metadata(video_id, api_key)
-    logger.info(
-        f'[YT-Pipeline] Fetching: "{metadata["title"]}" | '
-        f'{metadata["comment_count"]:,} total comments'
-    )
+    logger.info(f'[YT-Pipeline] Fetching: "{metadata["title"]}" | '
+                f'{metadata["comment_count"]:,} total comments | order={order}')
 
-    page_queue = queue.Queue(maxsize=queue_maxsize)
+    job = FetchJob(metadata, queue_maxsize)
 
-    def _fetch_worker():
-        """Background thread: fetch pages and push to queue."""
-        fetched    = 0
-        page_token = None
-        start_time = time.time()
-
+    def _worker():
+        fetched, page_token = 0, None
+        start    = time.time()
+        deadline = start + fetch_timeout if fetch_timeout > 0 else None
+        reason   = None
         try:
             with requests.Session() as session:
                 session.headers.update(_auth_headers(api_key))
                 while fetched < max_comments:
-
-                    # Time-limit check
-                    if fetch_timeout > 0 and (time.time() - start_time) >= fetch_timeout:
-                        logger.info(
-                            f'[YT-Pipeline] Timeout {fetch_timeout}s reached. '
-                            f'Fetched {fetched} comments total.'
-                        )
+                    if job.stop_event.is_set():
+                        reason = 'cancelled'
+                        break
+                    if deadline is not None and time.time() >= deadline:
+                        logger.info(f'[YT-Pipeline] Time limit {fetch_timeout}s reached at {fetched} comments')
+                        reason = 'fetch_timeout'
                         break
 
                     params = {
@@ -357,64 +358,62 @@ def fetch_comments_pipelined(
                     if page_token:
                         params['pageToken'] = page_token
 
-                    try:
-                        resp = session.get(
-                            f'{YOUTUBE_API_BASE}/commentThreads',
-                            params  = params,
-                            timeout = 15,
-                        )
-                        _handle_error_response(resp, video_id)
-                        data = resp.json()
+                    resp = _get_with_retries(session, f'{YOUTUBE_API_BASE}/commentThreads',
+                                             params, deadline, job.stop_event)
+                    _handle_error_response(resp, video_id)
+                    data = resp.json()
 
-                    except (ValueError, RuntimeError) as e:
-                        page_queue.put(e)
-                        return
-                    except requests.exceptions.Timeout:
-                        logger.warning('[YT-Pipeline] Page timed out, retrying...')
-                        time.sleep(2)
-                        continue
-                    except requests.exceptions.RequestException as e:
-                        page_queue.put(YouTubeAPIError(
-                            f'YouTube API request failed ({type(e).__name__}).'))
-                        return
-
-                    page_batch = [
-                        _parse_comment_item(item)
-                        for item in data.get('items', [])
-                    ]
-
+                    page_batch = [_parse_comment_item(item) for item in data.get('items', [])]
                     if page_batch:
                         fetched += len(page_batch)
-                        # Blocks if queue is full (backpressure)
-                        page_queue.put(page_batch)
-                        logger.debug(
-                            f'[YT-Pipeline] Page queued: {len(page_batch)} comments '
-                            f'(total: {fetched})'
-                        )
+                        job.status['fetched'] = fetched
+                        if not job.put(page_batch):
+                            reason = 'cancelled'
+                            break
 
                     page_token = data.get('nextPageToken')
                     if not page_token:
                         break
-
                     if REQUEST_DELAY_S > 0:
                         time.sleep(REQUEST_DELAY_S)
 
+            job.status['stop_reason'] = reason or _stop_reason(
+                order, fetched, max_comments, metadata.get('comment_count', 0))
+        except YouTubeAPIError as e:
+            job.status['stop_reason'] = 'error'
+            job.put(e)
         except Exception as e:
             logger.exception('[YT-Pipeline] Unexpected fetch error')
-            page_queue.put(YouTubeAPIError(f'Comment fetch failed ({type(e).__name__}).'))
-            return
+            job.status['stop_reason'] = 'error'
+            job.put(YouTubeAPIError(f'Comment fetch failed ({type(e).__name__}).'))
         finally:
-            # Always signal completion so consumer never hangs
-            page_queue.put(None)
-            elapsed = time.time() - start_time
-            logger.info(
-                f'[YT-Pipeline] Fetch thread done: {fetched} comments in {elapsed:.1f}s'
-            )
+            job.put(None)   # no-op if the consumer has stopped
+            logger.info(f'[YT-Pipeline] Fetch thread done: {fetched} comments in '
+                        f'{time.time() - start:.1f}s ({job.status["stop_reason"]})')
 
-    thread = threading.Thread(target=_fetch_worker, daemon=True)
-    thread.start()
+    job.thread = threading.Thread(target=_worker, daemon=True)
+    job.thread.start()
+    return job
 
-    return page_queue, metadata
+
+def fetch_comments(
+    video_id     : str,
+    api_key      : str,
+    max_comments : int = 500,
+    order        : str = 'relevance',
+    fetch_timeout: int = 0,
+) -> Tuple[List[Dict], Dict]:
+    """Blocking convenience wrapper: fetch everything, return (comments, metadata)."""
+    job = fetch_comments_pipelined(video_id, api_key, max_comments, order, fetch_timeout)
+    comments = []
+    while True:
+        item = job.pages.get()
+        if item is None:
+            break
+        if isinstance(item, Exception):
+            raise item
+        comments.extend(item)
+    return comments, job.metadata
 
 
 # =============================================================================
