@@ -100,36 +100,36 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - **Behaviour changes to know:** a missing API key now gives 503 (it used to silently analyse mock data); mock data only with `DEMO_MODE=true`, with a banner. Emoji-only comments whose emoji the cleaner maps to a word (e.g. 😂 → "funny") are still classified; unmapped emoji-only comments are skipped as `no_usable_text`.
 - **Quota used in 1a:** (a) 0 · (b) 13 + 19 = 32 · (e) 33 → **65 units**.
 
-## Stage 1b — Retrain-dependent and robustness fixes (`stage-1b-retrain`)
+## Stage 1b — Retrain-dependent and robustness fixes (`stage-1b-fixes`)
 **Goal:** fix the preprocessing bug that needs a retrain, plus fetcher robustness and config consistency.
 - [ ] 1b.1 MC-02: remove negations/intensifiers/`please` from `NEPALI_ROMAN_STOPWORDS`; copy the v0 ML artifacts to `saved_ml_models/v0/` (+44 MB) for comparison; **retrain ML (~20 min CPU with XGB; approved)**.
 - [ ] 1b.2 EV-05: prefit soft-voting wrapper (no refit) in `ml_models.py`, used by the retrain.
 - [ ] 1b.3 MC-06 + PF-02: deterministic display filter (script + lexicon), applied only to the top-N after sorting; bounded LRU.
 - [ ] 1b.4 BE-04 + BE-05: reason-based 403 handling, capped retries with backoff, producer stop event, `partial`/`stop_reason` in the response.
-- [ ] 1b.4b BE-15 (found in 1a): `order=relevance` stops early (1,200 of 3,000 requested on Rick Astley). **Needs your decision:** (A) after relevance runs out, continue with `order=time` and dedupe by comment ID; or (B) stop and report `partial: true, stop_reason: relevance_exhausted`. I recommend B plus showing it in the UI: simpler, and the sample stays one kind.
+- [ ] 1b.4b BE-15 (found in 1a): `order=relevance` stops early (1,200 of 3,000 requested on Rick Astley). **Decided: option B.** Stop, return `partial: true, stop_reason: relevance_exhausted`, and tell the user clearly in the UI that the sample is partial and why.
 - [ ] 1b.5 BE-06, BE-11, BE-12, MC-07, MC-09: single settings source; resilient health; URL patterns + ID validation; persist TF-IDF weights + write `model_meta.json` describing the trained DL model (seq_len read from the loaded model at startup and logged).
 
 **Acceptance:** (a) unit check: `clean("yo video ramro xaina")` keeps `xaina`; (b) retrained ML val metrics logged next to v0's (val only; real comparison happens on gold in Stage 2); (c) Nepali samples appear for the Nepali smoke video; (d) a simulated quota-exceeded 403 returns HTTP 429/503 with a clear message, and a consumer error leaves no blocked fetch thread; (e) smoke tests rerun and diffed against Stage 1a. **Verify:** `scripts/smoke_test.py --out baselines/stage1b && scripts/compare_smoke.py baselines/stage1a baselines/stage1b`. **Risks:** ML retrain changes outputs (expected; v0 kept for rollback). **Effort:** M (1 day + 20 min retrain).
 
 ## Stage 2 — Evaluation foundation (`stage-2-eval`)
 **Goal:** trustworthy numbers. **Why here:** every later model/data decision depends on them.
-- [ ] 2.1 EV-01 + DA-07: build a **gold set of ~500 real comments**: ~40 videos across categories (music, trailers, vlogs, news, tutorials, comedy, product reviews); target strata ≈ EN 150 / Romanized NE 150 / Romanized HI 100 / code-mixed 100; deliberately include slang, sarcasm, negation, emojis and mixed. **Devanagari is a required stratum (≥50 rows; DA-08)**: Stage 0 showed ~20% of comments on Nepali videos are Devanagari, so gold metrics must report it separately. Fetch with `order=relevance` (~80–150 quota units). Labels: positive/negative/neutral/**mixed** + language tag + flags (sarcasm, negation). A labelling guide goes in `docs/LABELING_GUIDE.md`. **Mandatory double-labelling, in this order:** (1) I sample a stratified 100-row subset and give it to you **without my labels**; (2) you label it blind; (3) I label the same 100 independently, and only then do we compare; (4) compute Cohen's κ (overall and per language) and discuss disagreements, refining the guide; (5) only after that do I propose labels for the remaining ~400 rows, which you review (est. 3–5 h of your time in total).
+- [ ] 2.1 EV-01 + DA-07: build a **gold set of ~500 real comments**: ~40 videos across categories (music, trailers, vlogs, news, tutorials, comedy, product reviews); target strata (decided): **Romanized NE 100 · NE-EN code-mixed 75 · Hinglish/Romanized HI 100 · English 100 · Devanagari NE 50 · Devanagari HI 25 · emoji-heavy/other 50** (= 500); deliberately include slang, sarcasm, negation, emojis and mixed. Devanagari is reported separately (DA-08): Stage 0 showed ~20% of comments on Nepali videos are Devanagari. Fetch with `order=relevance` (~80–150 quota units). Labels: positive/negative/neutral/**mixed** + language tag + flags (sarcasm, negation). A labelling guide goes in `docs/LABELING_GUIDE.md`. **Mandatory double-labelling, in this order:** (1) I sample a stratified 100-row subset and give it to you **without my labels**; (2) you label it blind; (3) I label the same 100 independently, and only then do we compare; (4) compute Cohen's κ (overall and per language) and discuss disagreements, refining the guide; (5) only after that do I propose labels for the remaining ~400 rows, which you review (est. 3–5 h of your time in total).
   - ToS-friendly storage (approved): commit only `comment_id, video_id, label, lang, flags` (`data/gold/gold_v1_labels.csv`); comment text lives in gitignored `data/gold/gold_v1_text.csv` and can be re-fetched by ID.
-- [ ] 2.2 EV-06: `eval/evaluate.py` reporting accuracy, macro-F1, per-class P/R/F1, per-language metrics, confusion matrix, bootstrap 95% CI, calibration (ECE), latency per 1k comments; mixed rows reported separately. Output: `reports/eval_<model>_<date>.json` + markdown summary.
+- [ ] 2.2 EV-06: `eval/evaluate.py` reporting the **primary metric** (macro-F1 averaged over the groups Romanized NE, NE-EN mixed, Hinglish/Romanized HI and English, each weighted equally), plus overall and Devanagari metrics reported separately; accuracy, macro-F1, per-class P/R/F1, per-language metrics, confusion matrix, bootstrap 95% CI, calibration (ECE), latency per 1k comments; mixed rows reported separately. Output: `reports/eval_<model>_<date>.json` + markdown summary.
 - [ ] 2.3 Baselines: v0 ML, v0 DL, v0 ensemble (buggy), Stage-1b ML, DL, ensemble (fixed).
 - [ ] 2.4 Error analysis: `docs/ERROR_ANALYSIS.md`, with ≥50 errors categorised (negation, sarcasm, romanized vocabulary, mixed, label ambiguity, emoji).
 - [ ] 2.5 EV-03: CIs everywhere; dev split policy (5-fold CV or a 10% dev split) for future tuning.
 - [ ] 2.6 EV-02: remove or replace unmeasured claims in README table, docstrings and meta description with eval numbers.
 - [ ] 2.7 CQ-05: replace `ml_plots.py` with eval-script plots (written to `docs/img/`, not `/tmp`).
 
-**Acceptance:** gold set ≥450 reviewed rows with every stratum ≥80; `python -m eval.evaluate --model all` prints macro-F1 with CI for all 6 configurations; per-language table present; no unmeasured claim left (`grep -rn "85-9\|~8[0-9]-" README.md backend` is empty). Cohen's κ on the blind 100-row subset is reported (overall and per language) before the remaining labels are proposed. **Risks:** my proposed labels could bias the rest of the gold set; the blind subset and κ quantify how much to trust them. If κ < 0.6, we revise the guide and relabel before continuing. **Effort:** L. **Needs you:** video choices, label review.
+**Acceptance:** gold set ≥450 reviewed rows with every stratum at ≥90% of its target; `python -m eval.evaluate --model all` prints the primary metric (and overall macro-F1) with CI for all 6 configurations; per-language table present; no unmeasured claim left (`grep -rn "85-9\|~8[0-9]-" README.md backend` is empty). Cohen's κ on the blind 100-row subset is reported (overall and per language) before the remaining labels are proposed. **Risks:** my proposed labels could bias the rest of the gold set; the blind subset and κ quantify how much to trust them. If κ < 0.6, we revise the guide and relabel before continuing. **Effort:** L. **Needs you:** video choices, label review.
 
 ## Stage 3 — Data quality (`stage-3-data`)
 **Goal:** cleaner, more representative training data. **Why after Stage 2:** gains must be measured on gold; the gold set must be excluded from training.
 - [ ] 3.1 DA-06: document provenance (**you answer Q1**) → `docs/DATA_CARD.md`.
 - [ ] 3.2 EV-08: normalized-text dedupe; resolve 657 conflicting groups; guarantee no gold `comment_id`/near-duplicate text in training (MinHash or normalized match).
 - [ ] 3.3 DA-03: confident-learning pass (cleanlab, ~1 MB pure Python, **install needs OK**) on OOF probabilities; I review the top ~2,000 suspects and propose fixes, you spot-check 200; relabelled file kept as a new versioned CSV (original untouched).
-- [ ] 3.4 DA-01 + DA-02: collect more Romanized NE/HI comments (YouTube API on chosen channels; label by model-assisted proposal + your review, or the source you name in Q1); rebalance labels within each language.
+- [ ] 3.4 DA-01 + DA-02: more Priority-1 data. **Hinglish:** look for public labelled datasets (e.g. SemEval-2020 Task 9 SentiMix) and check each licence before use (recorded in the data card). **Nepali / NE-EN:** our own YouTube collection + labelling (model-assisted proposal + your review). Rebalance labels within each language.
 - [ ] 3.5 DA-04: training-time augmentation matching live input (case, emojis, repeated letters) **or** a serving normalizer that mirrors the dataset (decide by gold numbers); Devanagari handling decision (transliterate vs model support).
 
 **Acceptance:** data card committed; overlap check reports 0 gold items in training; retrained ML on cleaned data evaluated on gold with CI; per-language label skew reduced (Hindi positive share reported before/after). **Risks:** relabelling is slow; diminishing returns. **Effort:** L. **Needs you:** provenance, review time, API quota.
@@ -144,7 +144,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 4.5 DA-05: using gold "mixed" rows, decide between a 4th output class, a margin-based "mixed" flag, or nothing.
 - [ ] 4.6 PF-04: export the chosen model to ONNX + int8 quantization; benchmark latency per 1k comments and RAM on your M2 and on a target free tier; save without optimizer state. **Local install of onnxruntime (~30–50 MB) needs OK; torch/transformers stay on Colab unless you approve ~2–3 GB locally.**
 
-**Acceptance:** comparison table on gold (macro-F1 ± CI, per-language F1, latency/1k, RAM, size) for every candidate; default model chosen and justified in `docs/MODEL_SELECTION.md`; chosen model fits the deployment budget: **CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments** measured on a CPU-only environment limited to 2 GB (e.g. a Docker container with `--memory=2g --cpus=2`), since the host is chosen in Stage 9. **Risks:** transformer CPU latency may be too high for 20k comments, so cap the public max or use a hybrid (fast model for bulk, transformer for samples), decided by numbers. **Effort:** L. **Needs you:** Colab, RAM/latency budget, disk.
+**Acceptance:** comparison table on gold (primary metric ± CI, overall macro-F1, per-language F1 incl. Devanagari, English no worse than the Stage 2 baseline beyond the CI, latency/1k, RAM, size) for every candidate; default model chosen and justified in `docs/MODEL_SELECTION.md`; chosen model fits the deployment budget: **CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments** measured on a CPU-only environment limited to 2 GB (e.g. a Docker container with `--memory=2g --cpus=2`), since the host is chosen in Stage 9. **Risks:** transformer CPU latency may be too high for 20k comments, so cap the public max or use a hybrid (fast model for bulk, transformer for samples), decided by numbers. **Effort:** L. **Needs you:** Colab, RAM/latency budget, disk.
 
 ## Stage 5 — Backend architecture & performance (`stage-5-backend`)
 **Goal:** maintainable, concurrent, observable backend. **Why here:** model interface from Stage 4 is known; it can run in parallel with Stage 3/4 if preferred.
@@ -173,7 +173,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 
 ## Stage 7 — Frontend UX (`stage-7-frontend`)
 - [ ] 7.1 FE-03: subtitle, how-it-works line, example-video buttons, plain-language tags.
-- [ ] 7.2 FE-02: preset comment counts with time estimates from Stage 4/5 benchmarks.
+- [ ] 7.2 FE-02 + BE-15: the UI offers two sample types: **"Top comments (most relevant, up to ~1,200)"** and **"Latest comments (up to 20,000)"**, each with its own presets and time estimates from the Stage 4/5 benchmarks.
 - [ ] 7.3 FE-04: real progress bar from SSE; cancel button.
 - [ ] 7.4 FE-01: simplified model choice (default and "fast"), labels from measured numbers only.
 - [ ] 7.5 FE-07: AbortController + timeout + safe error parsing; URL validation as you type (same patterns as BE-12).
@@ -227,9 +227,15 @@ S0: DC-03, DO-02, DO-04, DO-05 · S1a: SC-01, SC-02, MC-01, MC-03, MC-04, FE-06,
 - **Smoke-test videos:** I choose and show you before use.
 - **Baseline:** commit the pending `index.js` changes, chart PNGs and `ml_plots.py`, then tag `v0-baseline`.
 - **Gold set:** 150–300 quota units approved; commit only comment IDs + labels; blind double-labelling of 100 rows is mandatory.
-- **Retrain:** ML retrain approved (Stage 1b), v0 models kept as backup.
+- **Retrain:** ML retrain approved (Stage 1b), v0 models kept as backup; report val numbers before vs after (val is not the gold set).
+- **Relevance cap (BE-15):** option B. Stop at the API's relevance limit and tell the user the sample is partial and why. Stage 7 offers "Top comments (most relevant, up to ~1,200)" and "Latest comments (up to 20,000)".
+- **Languages (answered 2026-12-10):** support English, Nepali, Hindi and code-mixed (Hinglish, Nepali-English).
+  - Priority 1 (the project's differentiator): Romanized Nepali + Nepali-English code-mixed; Hinglish (Romanized Hindi + Hindi-English code-mixed).
+  - Priority 2: English (must not regress); Devanagari Nepali and Hindi (low priority: handle gracefully, don't optimize for it).
+  - Gold set (~500): Romanized NE 100, NE-EN mixed 75, Hinglish/Romanized HI 100, English 100, Devanagari NE 50, Devanagari HI 25, emoji-heavy/other 50.
+  - **Primary model-selection metric:** macro-F1 averaged across the Priority-1 groups + English, each weighted equally (not overall accuracy). Overall and Devanagari metrics reported separately.
+  - Data: Hinglish from public labelled datasets (e.g. SemEval-2020 SentiMix) after licence checks; Nepali from our own collection + labelling (Stage 3).
 
 ## Still open
 1. Where did the training labels come from (hand-labelled, VADER/TextBlob, a public dataset, an LLM, don't know)? Needed before Stage 3.
 2. Main goal: portfolio/demo, academic submission or public product? Needed before Stage 5.
-3. Which languages matter most, and what target mix? Needed before Stage 2 (gold-set strata).
