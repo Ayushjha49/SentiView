@@ -68,6 +68,20 @@ def health_str(rec):
     return f"{h['answered_within_timeout']}/{h['probes']} ok, max {fmt(h.get('max_latency_s'), 2)} s"
 
 
+def stop_str(rec):
+    if 'stop_reason' not in rec:
+        return '—'
+    return rec['stop_reason'] + (' (partial)' if rec.get('partial') else '')
+
+
+def nepali_samples(rec):
+    """Samples with ≥2 Romanized-Nepali marker words (needs smoke_test.py ≥ Stage 1b)."""
+    samples = [x for k in ('top_positive', 'top_negative') for x in rec.get(k, [])]
+    if not samples or 'markers' not in samples[0]:
+        return '—'
+    return f"{sum(x['markers']['ne'] >= 2 for x in samples)}/{len(samples)}"
+
+
 def sample_overlap(a, b):
     def fps(rec):
         return {x['sha1'] for k in ('top_positive', 'top_negative') for x in rec.get(k, [])}
@@ -92,19 +106,20 @@ def main():
 
     keys = sorted(set(old['runs']) | set(new['runs']))
     print('| Video | Mode | Run | Fetched | Classified | Skipped | Pos / Neg / Neu % | Verdict '
-          '| Avg model conf | Wall s | Health during run | Shared samples |')
-    print('|---|---|---|---|---|---|---|---|---|---|---|---|')
+          '| Avg model conf | Stop | Wall s | Health during run | Shared samples | NE-looking samples |')
+    print('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|')
     for key in keys:
         a, b = old['runs'].get(key), new['runs'].get(key)
         for tag, rec in (('old', a), ('new', b)):
             if rec is None:
-                print(f'| {key[0]} | {key[1]} | {tag} | (missing) |||||||||')
+                print(f'| {key[0]} | {key[1]} | {tag} | (missing) |||||||||||')
                 continue
             shared = sample_overlap(a, b) if (tag == 'new' and a and b) else ''
             print(f"| {key[0]} | {key[1]} | {tag} | {fmt(rec.get('fetched_count'))} "
                   f"| {fmt(rec.get('analyzed_count'))} | {skipped_str(rec)} | {dist_str(rec)} "
                   f"| {verdict_str(rec)} | {fmt(rec.get('mean_model_confidence'), 2)} "
-                  f"| {fmt(rec.get('wall_time_s'), 2)} | {health_str(rec)} | {shared} |")
+                  f"| {stop_str(rec)} | {fmt(rec.get('wall_time_s'), 2)} | {health_str(rec)} | {shared} "
+                  f"| {nepali_samples(rec)} |")
 
     order_note = {r.get('comment_order') for r in new['runs'].values()} - {None}
     if order_note:
