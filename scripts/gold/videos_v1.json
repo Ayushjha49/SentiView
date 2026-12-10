@@ -1,38 +1,276 @@
 {
-  "approved": false,
-  "note": "Proposed gold-set v1 videos (Stage 2.1). Only videos with >=150 comments. Fetch up to 200 comments each, order=relevance.",
-  "videos": [
-    {"id": "-Rzp19Fpmuc", "cat": "ne_song",    "title": "Budho Bhaiyo - The Firantee (2025)", "comments": 2905},
-    {"id": "cvdGgp1h5og", "cat": "ne_song",    "title": "The Firantee: Seti Dobana (2024)", "comments": 1222},
-    {"id": "92GI_WLOitE", "cat": "ne_song",    "title": "Mayalee (लच्छा डोरी), movie song, Music Nepal (2026)", "comments": 574},
-    {"id": "2ejh8f77o4g", "cat": "ne_song",    "title": "Devendra Bablu - Halkhabar (2023)", "comments": 569},
-    {"id": "Heq6xdsEkPA", "cat": "ne_song",    "title": "The Firantee - Man Bhari Maya (2025)", "comments": 413},
-    {"id": "_f5vOgJoyW0", "cat": "ne_song",    "title": "Mayali - The Firantee (2025)", "comments": 282},
-    {"id": "rSpLKNVmHtk", "cat": "ne_trailer", "title": "Pitambar, movie trailer (2025)", "comments": 3979},
-    {"id": "9KQpailBOLM", "cat": "ne_trailer", "title": "ANJILA, movie trailer (2025)", "comments": 1088},
-    {"id": "5JMcucWbNxs", "cat": "ne_trailer", "title": "KARSANG, movie trailer (2025)", "comments": 807},
-    {"id": "z2mkMOupSok", "cat": "ne_trailer", "title": "MUMMY, movie trailer (2025)", "comments": 464},
-    {"id": "VgGXMAVJAGc", "cat": "ne_trailer", "title": "SARATHI, movie trailer (2026)", "comments": 366},
-    {"id": "VZiULZMx98c", "cat": "ne_trailer", "title": "JUNA, movie trailer (2025)", "comments": 193},
-    {"id": "sJsgQ9wY5TA", "cat": "ne_tech",    "title": "GadgetByte: I Built My Own iPhone for रु 20,000 (2026)", "comments": 1150},
-    {"id": "7Q8CNrOVeRc", "cat": "ne_tech",    "title": "GadgetByte: Best Smartphone Deals 2026", "comments": 470},
-    {"id": "mrJdcaCimKQ", "cat": "ne_tech",    "title": "GadgetByte: Samsung Service Center vs Local Repair (2026)", "comments": 244},
-    {"id": "oB_szdVIpos", "cat": "ne_tech",    "title": "GadgetByte: Dark Side of Nepal's Second Hand Phone Market (2026)", "comments": 239},
-    {"id": "rqLJTisPNVA", "cat": "ne_tech",    "title": "GadgetByte: Top smartphones under 35000 (2018)", "comments": 200},
-    {"id": "muIgqG4RFQY", "cat": "ne_cricket", "title": "Nepal vs Netherlands final highlights, CAN (2024)", "comments": 658},
-    {"id": "2Ci018ZZ8M4", "cat": "hi_song",    "title": "HUMDUM MERE, T-Series (2026)", "comments": 1342},
-    {"id": "J8XQJmRPD3w", "cat": "hi_song",    "title": "Theher Ja, T-Series (2025)", "comments": 1054},
-    {"id": "U7AdDdqJWUg", "cat": "hi_song",    "title": "MARZ, T-Series (2025)", "comments": 224},
-    {"id": "1QY0n95bi90", "cat": "hi_tech",    "title": "Technical Guruji: Don't Buy New Smartphone Now (2026)", "comments": 1733},
-    {"id": "AUKS3B5YcUQ", "cat": "hi_tech",    "title": "TG Films Crew: Exposing Fake Phone Reviews (2025)", "comments": 1732},
-    {"id": "KQ-b6vUDjxQ", "cat": "hi_tech",    "title": "Technical Guruji: The Real KING Of Smartphones (2025)", "comments": 1696},
-    {"id": "EV-95eQPkQM", "cat": "hi_tech",    "title": "Technical Guruji: Gold iPhone 18 Pro Max Unboxing (2026)", "comments": 945},
-    {"id": "wqj2gBjqMZg", "cat": "hi_tech",    "title": "Technical Guruji: Smartphone Price Rise Explained (2026)", "comments": 381},
-    {"id": "M-OMrOo1t2Q", "cat": "hi_comedy",  "title": "Biggest Comedy War Ever, BB Ki Vines x Ashish Chanchlani (2020)", "comments": 818},
-    {"id": "GKnn7YoHK0Y", "cat": "hi_comedy",  "title": "Bhuvan Bam enacts Ashish Chanchlani, India Forums (2019)", "comments": 494},
-    {"id": "CBm031TNOBI", "cat": "en_tech",    "title": "Becca Farsace: best phone of 2025 (2025)", "comments": 652},
-    {"id": "SP3pxzLD_UA", "cat": "en_comedy",  "title": "Jack Whitehall stand-up, Netflix (2019)", "comments": 437},
-    {"id": "ltwRUhxYFpE", "cat": "en_comedy",  "title": "20 Minutes of Comedians' Travel Stories, Netflix (2021)", "comments": 308},
-    {"id": "POe9SOEKotk", "cat": "kpop_emoji", "title": "BLACKPINK - Shut Down M/V (2022)", "comments": 2060279}
-  ]
+ "approved": true,
+ "note": "Approved 2026-12-11 with changes: +6 negative-leaning videos (NE, HI, EN), +4 English (music, tutorial, gaming, vlog), +3 Nepali vlog/podcast. Fetch up to 200 comments/video, order=relevance. Sampling caps: <=25 comments per video, ~40 per channel.",
+ "videos": [
+  {
+   "id": "-Rzp19Fpmuc",
+   "cat": "ne_song",
+   "title": "Budho Bhaiyo - The Firantee (2025)",
+   "comments": 2905
+  },
+  {
+   "id": "cvdGgp1h5og",
+   "cat": "ne_song",
+   "title": "The Firantee: Seti Dobana (2024)",
+   "comments": 1222
+  },
+  {
+   "id": "92GI_WLOitE",
+   "cat": "ne_song",
+   "title": "Mayalee (लच्छा डोरी), movie song, Music Nepal (2026)",
+   "comments": 574
+  },
+  {
+   "id": "2ejh8f77o4g",
+   "cat": "ne_song",
+   "title": "Devendra Bablu - Halkhabar (2023)",
+   "comments": 569
+  },
+  {
+   "id": "Heq6xdsEkPA",
+   "cat": "ne_song",
+   "title": "The Firantee - Man Bhari Maya (2025)",
+   "comments": 413
+  },
+  {
+   "id": "_f5vOgJoyW0",
+   "cat": "ne_song",
+   "title": "Mayali - The Firantee (2025)",
+   "comments": 282
+  },
+  {
+   "id": "rSpLKNVmHtk",
+   "cat": "ne_trailer",
+   "title": "Pitambar, movie trailer (2025)",
+   "comments": 3979
+  },
+  {
+   "id": "9KQpailBOLM",
+   "cat": "ne_trailer",
+   "title": "ANJILA, movie trailer (2025)",
+   "comments": 1088
+  },
+  {
+   "id": "5JMcucWbNxs",
+   "cat": "ne_trailer",
+   "title": "KARSANG, movie trailer (2025)",
+   "comments": 807
+  },
+  {
+   "id": "z2mkMOupSok",
+   "cat": "ne_trailer",
+   "title": "MUMMY, movie trailer (2025)",
+   "comments": 464
+  },
+  {
+   "id": "VgGXMAVJAGc",
+   "cat": "ne_trailer",
+   "title": "SARATHI, movie trailer (2026)",
+   "comments": 366
+  },
+  {
+   "id": "VZiULZMx98c",
+   "cat": "ne_trailer",
+   "title": "JUNA, movie trailer (2025)",
+   "comments": 193
+  },
+  {
+   "id": "sJsgQ9wY5TA",
+   "cat": "ne_tech",
+   "title": "GadgetByte: I Built My Own iPhone for रु 20,000 (2026)",
+   "comments": 1150
+  },
+  {
+   "id": "7Q8CNrOVeRc",
+   "cat": "ne_tech",
+   "title": "GadgetByte: Best Smartphone Deals 2026",
+   "comments": 470
+  },
+  {
+   "id": "mrJdcaCimKQ",
+   "cat": "ne_tech",
+   "title": "GadgetByte: Samsung Service Center vs Local Repair (2026)",
+   "comments": 244
+  },
+  {
+   "id": "oB_szdVIpos",
+   "cat": "ne_tech",
+   "title": "GadgetByte: Dark Side of Nepal's Second Hand Phone Market (2026)",
+   "comments": 239
+  },
+  {
+   "id": "rqLJTisPNVA",
+   "cat": "ne_tech",
+   "title": "GadgetByte: Top smartphones under 35000 (2018)",
+   "comments": 200
+  },
+  {
+   "id": "muIgqG4RFQY",
+   "cat": "ne_cricket",
+   "title": "Nepal vs Netherlands final highlights, CAN (2024)",
+   "comments": 658
+  },
+  {
+   "id": "2Ci018ZZ8M4",
+   "cat": "hi_song",
+   "title": "HUMDUM MERE, T-Series (2026)",
+   "comments": 1342
+  },
+  {
+   "id": "J8XQJmRPD3w",
+   "cat": "hi_song",
+   "title": "Theher Ja, T-Series (2025)",
+   "comments": 1054
+  },
+  {
+   "id": "U7AdDdqJWUg",
+   "cat": "hi_song",
+   "title": "MARZ, T-Series (2025)",
+   "comments": 224
+  },
+  {
+   "id": "1QY0n95bi90",
+   "cat": "hi_tech",
+   "title": "Technical Guruji: Don't Buy New Smartphone Now (2026)",
+   "comments": 1733
+  },
+  {
+   "id": "AUKS3B5YcUQ",
+   "cat": "hi_tech",
+   "title": "TG Films Crew: Exposing Fake Phone Reviews (2025)",
+   "comments": 1732
+  },
+  {
+   "id": "KQ-b6vUDjxQ",
+   "cat": "hi_tech",
+   "title": "Technical Guruji: The Real KING Of Smartphones (2025)",
+   "comments": 1696
+  },
+  {
+   "id": "EV-95eQPkQM",
+   "cat": "hi_tech",
+   "title": "Technical Guruji: Gold iPhone 18 Pro Max Unboxing (2026)",
+   "comments": 945
+  },
+  {
+   "id": "wqj2gBjqMZg",
+   "cat": "hi_tech",
+   "title": "Technical Guruji: Smartphone Price Rise Explained (2026)",
+   "comments": 381
+  },
+  {
+   "id": "M-OMrOo1t2Q",
+   "cat": "hi_comedy",
+   "title": "Biggest Comedy War Ever, BB Ki Vines x Ashish Chanchlani (2020)",
+   "comments": 818
+  },
+  {
+   "id": "GKnn7YoHK0Y",
+   "cat": "hi_comedy",
+   "title": "Bhuvan Bam enacts Ashish Chanchlani, India Forums (2019)",
+   "comments": 494
+  },
+  {
+   "id": "CBm031TNOBI",
+   "cat": "en_tech",
+   "title": "Becca Farsace: best phone of 2025 (2025)",
+   "comments": 652
+  },
+  {
+   "id": "SP3pxzLD_UA",
+   "cat": "en_comedy",
+   "title": "Jack Whitehall stand-up, Netflix (2019)",
+   "comments": 437
+  },
+  {
+   "id": "ltwRUhxYFpE",
+   "cat": "en_comedy",
+   "title": "20 Minutes of Comedians' Travel Stories, Netflix (2021)",
+   "comments": 308
+  },
+  {
+   "id": "POe9SOEKotk",
+   "cat": "kpop_emoji",
+   "title": "BLACKPINK - Shut Down M/V (2022)",
+   "comments": 2060279
+  },
+  {
+   "id": "TitZV6k8zfA",
+   "cat": "neg_en",
+   "title": "MKBHD: The Worst Product I've Ever Reviewed... For Now",
+   "comments": 19493
+  },
+  {
+   "id": "1qQfUUYH57o",
+   "cat": "neg_ne_hi",
+   "title": "WION: Adipurush sparks controversy in Nepal",
+   "comments": 114
+  },
+  {
+   "id": "wTXqGY8VGm8",
+   "cat": "neg_ne",
+   "title": "Why Purna Bahadur ko Sarangi is a PROBLEMATIC film",
+   "comments": 160
+  },
+  {
+   "id": "0MFH-q0nY6U",
+   "cat": "neg_ne",
+   "title": "Khel empty-theatre controversy",
+   "comments": 382
+  },
+  {
+   "id": "IknKPhIAvVw",
+   "cat": "neg_hi",
+   "title": "The Lallantop: Sadak 2 Trailer dislike record",
+   "comments": 1341
+  },
+  {
+   "id": "eRZI77WGWHs",
+   "cat": "neg_hi",
+   "title": "ABP News: Sadak 2 Trailer has more dislikes than likes",
+   "comments": 548
+  },
+  {
+   "id": "7wtfhZwyrcc",
+   "cat": "en_music",
+   "title": "Imagine Dragons - Believer (Official Music Video)",
+   "comments": 667614
+  },
+  {
+   "id": "LgXzzu68j7M",
+   "cat": "en_tutorial",
+   "title": "Kevin Stratvert: Excel tutorial",
+   "comments": 2842
+  },
+  {
+   "id": "WN6rIhp4ovI",
+   "cat": "en_gaming",
+   "title": "Minecraft video",
+   "comments": 2462
+  },
+  {
+   "id": "sHGRbM2txoI",
+   "cat": "en_vlog",
+   "title": "Ali Abdaal: A Week in My Life",
+   "comments": 231
+  },
+  {
+   "id": "Pz-6idcmHro",
+   "cat": "ne_vlog",
+   "title": "Lavi & Ollie: Local NEPALI Vloggers Invited Us to Their Village",
+   "comments": 231
+  },
+  {
+   "id": "5HbWQDmFH2o",
+   "cat": "ne_vlog",
+   "title": "Jack and Sophia: Nepal food vlog",
+   "comments": 615
+  },
+  {
+   "id": "zj-KQgEnRB0",
+   "cat": "ne_podcast",
+   "title": "Nepali podcast (Stage 0 smoke-test video)",
+   "comments": 374
+  }
+ ]
 }
