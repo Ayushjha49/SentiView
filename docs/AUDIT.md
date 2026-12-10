@@ -112,6 +112,7 @@ Severity: Critical / High / Medium / Low · Effort: S (<½ day), M (½–2 days)
 | DA-04 | Train/serve skew | Medium | Dataset: 0 uppercase, 0 non-ASCII, 0 emoji, 0 Devanagari; merged-word artefacts ("godif", "stunnedthere"); serving: raw text; `[^\w\s]` keeps accented letters (`preprocess.py:135`); Devanagari dropped (`:119`) | Emoji and accented tokens are out of distribution; Devanagari comments vanish | Normalize live input the same way as training data, or augment training data with emojis/case (Stage 3); transliterate Devanagari | M |
 | DA-05 | No "mixed" class | Medium | 3 labels only | Mixed comments forced into one pole | Annotate "mixed" in gold; decide by data whether to add an output or an aggregation flag (Stage 4) | M |
 | DA-06 | No data card / provenance | Medium | `data/README.md` has format only | Can't judge licence, bias or legal use | DATA_CARD.md (sources, labelling method, licence, known issues) | S |
+| DA-08 | Devanagari comments are deleted, then classified as empty strings | High | `preprocess.py:71,119` strips all Devanagari; training data has 0 Devanagari rows (§6); Stage 0 smoke check: ~19–20% of top-100 comments on two Nepali videos are Devanagari (Kale Keta Le 19%, Sandip Chhetri podcast 20%) | A large share of Nepali audiences' comments is silently turned into `''` and counted with a constant prediction (MC-03) | Interim (Stage 1a): skip as "unsupported script" and report the count. Proper support: Devanagari stratum in the gold set (Stage 2); multilingual model or transliteration, decided by numbers (Stage 4) | M |
 | DA-07 | Narrow domain (trailers/gaming/Nepali news) | Medium | Qualitative, from random samples (§6); not quantified | Unknown generalization to tutorials, vlogs, product reviews | Gold set stratified by video category; measure | M |
 
 ### 4.4 Backend / API (BE)
@@ -131,6 +132,7 @@ Severity: Critical / High / Medium / Low · Effort: S (<½ day), M (½–2 days)
 | BE-12 | URL parsing gaps | Low | `youtube_fetcher.py:62-97`: no `/live/`, `/embed/`, `/v/`, `youtube-nocookie`; extracted ID not validated as 11 chars; any host containing "youtube" accepted | Valid links rejected; odd input passed to the API | Regex per pattern + ID validation; unit tests | S |
 | BE-13 | Replies never fetched | Low | `youtube_fetcher.py:137,212-219` (`part='snippet'`) | Misses discussion threads (optional feature) | Optional `comments.list` per thread with quota guard (Stage 6) | M |
 | BE-14 | No max text length; huge comments returned as-is | Low | `PreprocessConfig.MAX_TEXT_LEN` unused (`config.py:35`) | Wasted compute; layout issues | Truncate for inference; ellipsize in UI | S |
+| BE-15 | `order=relevance` returns far fewer comments than requested | Medium | Found in Stage 1a: Rick Astley, 3,000 requested → 1,200 fetched; the API returned no next page (no timeout) (`baselines/stage1a_health`) | Large requests silently get a smaller sample | Report `partial` + `stop_reason`, or continue with `order=time` and dedupe (decision in Stage 1b) | S |
 
 ### 4.5 Performance (PF)
 | ID | Title | Sev | Evidence | Impact | Fix | Eff |
