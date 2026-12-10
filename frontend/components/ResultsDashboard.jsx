@@ -29,13 +29,39 @@ const SC = {
   },
 }
 
+// How far ahead the top label is of the runner-up (backend: verdict_strength).
+const STRENGTH_TEXT = {
+  clear: 'Clear lead',
+  lean : 'Slight lead',
+  split: 'Too close to call',
+}
+
+/* ── Demo banner ────────────────────────────────── */
+function DemoBanner() {
+  return (
+    <div
+      role="status"
+      style={{
+        padding     : '12px 16px',
+        borderRadius: 12,
+        background  : '#FFFBEB',
+        border      : '1px solid #FDE68A',
+        color       : '#78350F',
+        fontSize    : 13,
+        fontWeight  : 600,
+      }}
+    >
+      Demo mode: these results come from built-in sample comments, not from this video.
+    </div>
+  )
+}
+
 /* ── Video info + verdict hero ──────────────────── */
 function VerdictHero({ result }) {
-  const cfg      = SC[result.overall_sentiment] || SC.neutral
-  const conf     = Math.round(result.overall_confidence * 100)
-  const confText = conf >= 75 ? 'High confidence'
-                 : conf >= 55 ? 'Moderate confidence'
-                 : 'Low confidence'
+  const cfg = SC[result.overall_sentiment] || SC.neutral
+  const strengthText = STRENGTH_TEXT[result.verdict_strength] || ''
+  const net = typeof result.net_score === 'number' ? result.net_score : null
+  const netText = net === null ? '' : `${net > 0 ? '+' : ''}${Math.round(net * 100)}`
 
   return (
     <div
@@ -139,8 +165,17 @@ function VerdictHero({ result }) {
             opacity   : 0.85,
           }}
         >
-          {conf}% · {confText}
+          {strengthText}
         </div>
+        {netText && (
+          <div
+            className="font-mono"
+            title="Net sentiment: (positive − negative) ÷ analysed comments, from −100 to +100"
+            style={{ fontSize: 12, color: '#475569', marginTop: 4 }}
+          >
+            Net {netText}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -189,6 +224,20 @@ function StatsCard({ result }) {
     : result.model_used === 'ml_ensemble'  ? 'ML Ensemble Only'
     : result.model_used
 
+  const SKIP_LABELS = {
+    empty_from_api: 'empty',
+    spam          : 'spam',
+    devanagari    : 'Devanagari (unsupported)',
+    other_script  : 'other script',
+    no_usable_text: 'no text',
+  }
+  const skipped = result.skipped || {}
+  const skippedTotal = Object.values(skipped).reduce((a, b) => a + b, 0)
+  const skippedSub = Object.entries(skipped)
+    .filter(([, n]) => n > 0)
+    .map(([k, n]) => `${n} ${SKIP_LABELS[k] || k}`)
+    .join(' · ')
+
   const coverage = result.total_comments_video > 0
     ? Math.min(100, Math.round((result.analyzed_count / result.total_comments_video) * 100))
     : 0
@@ -229,6 +278,17 @@ function StatsCard({ result }) {
           value={modelLabel}
           sub="prediction engine"
           small
+        />
+        <StatItem
+          label="Avg Model Confidence"
+          value={`${Math.round((result.mean_model_confidence || 0) * 100)}%`}
+          sub="per comment, uncalibrated"
+        />
+        <StatItem
+          label="Skipped"
+          value={skippedTotal.toLocaleString()}
+          sub={skippedSub || 'none'}
+          small={false}
         />
         <StatItem
           label="Processing Time"
@@ -389,6 +449,8 @@ export default function ResultsDashboard({ result, onReset }) {
         gap     : 18,
       }}
     >
+      {result.is_demo && <DemoBanner />}
+
       {/* Verdict hero */}
       <VerdictHero result={result} />
 
