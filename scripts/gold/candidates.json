@@ -1,0 +1,21 @@
+{
+  "note": "Gold-set v1 candidate videos (Stage 2.1). Chosen from web search, verified with videos.list. Avoids training-data-heavy topics (Avengers, Joker, Fast & Furious, GTA, CarryMinati) and the smoke-test videos.",
+  "candidates": {
+    "ne_song":     ["pkxAujzUTeE", "s3ThmSCTa-Q", "AbG3i4S2PJA", "_f5vOgJoyW0", "4fWQzJPycv8", "WMiM6Q8Tf_4", "5KunAv7KIh8", "VmZxhOUL79k", "bLt39WSlnM4"],
+    "ne_comedy":   ["ywRlpyD7H6s", "ogm2ld8ZGeg", "XWhx2WVLpaw", "KuiVOOGfTjw", "C1maZVYIAOo"],
+    "ne_trailer":  ["9KQpailBOLM", "rSpLKNVmHtk", "VZiULZMx98c", "z2mkMOupSok", "5JMcucWbNxs"],
+    "ne_cricket":  ["aCrGQptmwRs", "N-seNxmNbos", "GyrC_dMDQc0", "muIgqG4RFQY"],
+    "ne_news":     ["mT8FPjzQhHk", "uopdO3cr5aA"],
+    "ne_podcast":  ["1aNGIYsVj8k", "ZIiKqF603UE", "uUCJ4jma7SU", "9jIhBDxUj8I", "f7qLKOa-QA8"],
+    "ne_vlog":     ["wjO4Ez8WUvo", "SdgewRRfGSQ"],
+    "ne_tech":     ["rqLJTisPNVA"],
+    "hi_song":     ["2Ci018ZZ8M4", "aDuMLF8lDqM", "J8XQJmRPD3w", "U7AdDdqJWUg"],
+    "hi_tech":     ["KQ-b6vUDjxQ", "Nr03VkVBALA", "AUKS3B5YcUQ", "36ZAlraKUx4"],
+    "hi_comedy":   ["M-OMrOo1t2Q", "GKnn7YoHK0Y", "5Xre6GjENiw"],
+    "hi_news":     ["k1F4UCnEqeA"],
+    "hi_podcast":  ["GwpoH4vOLYQ", "ps04Is_d0Wg"],
+    "en_tech":     ["CBm031TNOBI", "nobkof0oV_I"],
+    "en_comedy":   ["SP3pxzLD_UA", "EJmrir26FXM", "ltwRUhxYFpE"],
+    "kpop_emoji":  ["POe9SOEKotk", "gQlMMD8auMs"]
+  }
+}
