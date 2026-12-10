@@ -27,6 +27,10 @@ backend/saved_dl_models/v*/
 # Data — never commit raw/sensitive data
 data/raw/
 data/processed/
+# Gold set: comment text and individual annotators' labels stay local;
+# only the final IDs + labels file is committed (YouTube ToS-friendly).
+data/gold/*
+!data/gold/gold_v1_labels.csv
 
 # Logs
 logs/
