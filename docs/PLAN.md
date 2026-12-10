@@ -5,13 +5,42 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 
 ## Stage 0 — Safety & baseline (`stage-0-baseline`)
 **Goal:** a frozen, reproducible reference point. **Why first:** later stages need a before/after comparison and a rollback point.
-- [ ] 0.1 Resolve working-tree state (DC-03): commit the `index.js` edits, `ml_plots.py` and the chart PNGs (decided: commit), then `git tag v0-baseline`.
-- [ ] 0.2 Pin dependencies to the exact installed versions (DO-02): `requirements.txt` → `requirements/serve.txt` + `requirements/train.txt` with `==` (from `pip freeze`, trimmed to direct deps).
-- [ ] 0.3 `.env.example` (backend) and `frontend/.env.local.example`, with no values (DO-05).
-- [ ] 0.4 `scripts/smoke_test.py`: calls `/api/health` and `/api/analyze` for 2 fixed videos (one English, one Nepali; I propose them and **you approve before they are used**) × 3 modes at 500 comments; saves JSON to `baselines/stage0/` (gitignored; stores distribution, verdict, timing, sample comment IDs only). Also records server RSS and cold-start time (baseline for PF-04).
-- [ ] 0.5 Disk report (DO-04): in-repo, **no large unused model files remain** (RF/KNN/best files already gone). Candidates are outside the repo (pip cache, npm cache, `~/.cache/huggingface`, Docker): I'll list sizes with `du` and **delete nothing without approval**.
+- [x] 0.1 Resolve working-tree state (DC-03): commit the `index.js` edits, `ml_plots.py` and the chart PNGs (decided: commit), then `git tag v0-baseline`.
+- [x] 0.2 Pin dependencies to the exact installed versions (DO-02): `requirements.txt` → `requirements/serve.txt` + `requirements/train.txt` with `==` (from `pip freeze`, trimmed to direct deps).
+- [x] 0.3 `.env.example` (backend) and `frontend/.env.local.example`, with no values (DO-05).
+- [ ] 0.4 (script done; **baseline run waits for your video approval**) `scripts/smoke_test.py`: calls `/api/health` and `/api/analyze` for 2 fixed videos (one English, one Nepali; I propose them and **you approve before they are used**) × 3 modes at 500 comments; saves JSON to `baselines/stage0/` (gitignored; stores distribution, verdict, timing, sample comment IDs only). Also records server RSS and cold-start time (baseline for PF-04).
+- [x] 0.5 Disk report (DO-04): in-repo, **no large unused model files remain** (RF/KNN/best files already gone). Candidates are outside the repo (pip cache, npm cache, `~/.cache/huggingface`, Docker): I'll list sizes with `du` and **delete nothing without approval**.
 
-**Acceptance:** tag exists; `pip install -r requirements/serve.txt` resolves in a fresh venv (dry run: `pip install --dry-run`); smoke JSON files exist. **Verify:** `git tag -l v0-baseline`; `cd backend && ../venv/bin/uvicorn app:app --port 8000 &` then `venv/bin/python scripts/smoke_test.py --out baselines/stage0`. **Risks:** smoke test uses ~30 quota units. **Effort:** S (2–3 h).
+**Acceptance:** tag exists; `pip install -r requirements/serve.txt` resolves in a fresh venv (dry run: `pip install --dry-run`); smoke JSON files exist. **Verify:** `git tag -l v0-baseline`; `venv/bin/python scripts/smoke_test.py --start-server --port 8011 --out baselines/stage0` (the script starts and stops its own server). **Risks:** smoke test uses ~30 quota units. **Effort:** S (2–3 h).
+
+### Stage 0 — done (except the quota-using baseline run)
+**Changed (branch `stage-0-baseline`):**
+- `9885c8f` committed the pending `index.js` hero cleanup, `ml_plots.py` and the 3 chart PNGs; **tag `v0-baseline`** points here.
+- `8464c24` added `docs/AUDIT.md` and `docs/PLAN.md`.
+- `fd219d8` pinned dependencies (`requirements/serve.txt`, `requirements/train.txt`, `requirements.txt` → both); added `backend/.env.example`, `frontend/.env.local.example`; README setup lines point to them.
+- `scripts/smoke_test.py` + `scripts/smoke_videos.json` (refuses to call `/api/analyze` until `"approved": true`); `baselines/` gitignored.
+
+**Verification results:**
+- `pip install --dry-run -r requirements.txt` in the working venv: nothing to install, no conflicts; `pip check`: no broken requirements. A fresh-venv resolve was skipped to avoid downloading TensorFlow (~600 MB) on a nearly full disk.
+- Health-only smoke run (`--start-server --port 8011 --health-only`, 0 quota): cold start **4.34 s** to healthy; **idle RSS 988.8 MB** (uvicorn + TF + both model families); `/api/health` → `ok`, `['ml_ensemble', 'dl_bilstm']`, 3 ms.
+- Startup warnings: Keras skips loading the **optimizer** state (44 vs 48 variables), so model weights load fine, and this confirms the 277 MB file carries optimizer state (PF-04). sklearn `InconsistentVersionWarning` for the DL label encoder (1.6.1 → 1.8.0) (MC-10).
+- Video vetting used **3 quota units** (`videos.list` only, no comments fetched). `DpVTOhrbUgs` (from a 2022 article) is deleted or private.
+
+**Disk report (read-only; nothing deleted; free space now 4.3 GiB):**
+
+| Location | Size | Notes |
+|---|---|---|
+| `~/Library/Containers/com.docker.docker` | 23 GB | Docker Desktop VM disk; `docker system prune` / resetting it frees the most |
+| `~/.npm` | 3.4 GB | npm cache (`npm cache clean --force`) |
+| `~/Library/Caches/Google` | 3.2 GB | browser cache |
+| `~/.cache/huggingface` | 3.1 GB | includes `xlm-roberta-base` (1.1 GB), **useful for Stage 4, keep** |
+| `~/Library/Caches/pip` | 2.5 GB | `pip cache purge` |
+| `~/.cache/uv` | 2.0 GB | `uv cache clean` |
+| `~/Downloads` | 1.8 GB | personal files; review manually |
+| `~/Library/Caches/Firefox`, VSCode ShipIt, Homebrew, cpptools, JetBrains | ~3.2 GB combined | app caches |
+| In repo: `venv` 1.7 GB, `node_modules` 345 MB, DL models 280 MB, ML models 44 MB | — | all in use; no unused model files remain |
+
+**Left over:** the 0.4 baseline run (36 quota units) once you approve the videos.
 
 ## Stage 1a — Critical fixes, no retrain (`stage-1a-fixes`)
 **Goal:** fix bugs that make current outputs wrong, unsafe or misleading, without touching trained models. **Why now:** cheap and high impact; keeping the retrain out of 1a means any change in smoke-test output comes from the code fixes alone.

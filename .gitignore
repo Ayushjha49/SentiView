@@ -48,3 +48,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Smoke-test / benchmark outputs (local only)
+baselines/
