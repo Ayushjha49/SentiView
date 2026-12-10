@@ -1,0 +1,18 @@
+{
+  "approved": false,
+  "note": "Set approved=true only after the user has confirmed this list. Each analyze call costs about 1 + ceil(max_comments/100) quota units.",
+  "videos": [
+    {
+      "key": "en_rick_astley",
+      "id": "dQw4w9WgXcQ",
+      "language": "English",
+      "why": "Stable, comments enabled (2.46M), music video outside the trailer-heavy training domain; lots of humour/nostalgia."
+    },
+    {
+      "key": "ne_kale_keta_le",
+      "id": "_N3dIaiXOsU",
+      "language": "Nepali",
+      "why": "Nepali film song (Aincho Paincho, 2023), 3,052 comments, likely Romanized Nepali + Devanagari + English mix."
+    }
+  ]
+}
