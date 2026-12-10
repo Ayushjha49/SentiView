@@ -62,6 +62,15 @@ def test_log_filter_scrubs_message_and_traceback(monkeypatch):
     assert FAKE_KEY not in out
 
 
+class FakeJob:
+    def __init__(self):
+        import queue
+        self.pages, self.metadata, self.status = queue.Queue(), {}, {'stop_reason': 'all_fetched', 'fetched': 0}
+
+    def stop(self):
+        pass
+
+
 class StubPredictor:
     _ml_loaded = _dl_loaded = True
 
@@ -85,7 +94,7 @@ def _post(client):
 
 def test_unexpected_error_returns_generic_500(client, monkeypatch):
     monkeypatch.setattr(A, 'get_predictor', lambda: StubPredictor(KeyError(f'&key={FAKE_KEY}')))
-    monkeypatch.setattr(YF, 'fetch_comments_pipelined', lambda **k: (None, {}))
+    monkeypatch.setattr(YF, 'fetch_comments_pipelined', lambda **k: FakeJob())
     r = _post(client)
     assert r.status_code == 500
     assert FAKE_KEY not in r.text and 'key=' not in r.text
@@ -94,7 +103,7 @@ def test_unexpected_error_returns_generic_500(client, monkeypatch):
 
 def test_model_error_returns_503_without_details(client, monkeypatch):
     monkeypatch.setattr(A, 'get_predictor', lambda: StubPredictor(RuntimeError('/secret/path.pkl missing')))
-    monkeypatch.setattr(YF, 'fetch_comments_pipelined', lambda **k: (None, {}))
+    monkeypatch.setattr(YF, 'fetch_comments_pipelined', lambda **k: FakeJob())
     r = _post(client)
     assert r.status_code == 503 and 'secret' not in r.text
 
