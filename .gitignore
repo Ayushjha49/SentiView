@@ -21,6 +21,8 @@ backend/saved_ml_models/*.h5
 backend/saved_dl_models/*.h5
 backend/saved_ml_models/*.json
 backend/saved_dl_models/*.json
+backend/saved_ml_models/v*/
+backend/saved_dl_models/v*/
 
 # Data — never commit raw/sensitive data
 data/raw/

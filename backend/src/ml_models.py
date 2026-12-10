@@ -4,21 +4,13 @@ ml_models.py — ML Model Builders + Trainer
 =============================================================================
 
 MODELS:
-  1. Logistic Regression  — Fast, strong baseline; great regularization on sparse TF-IDF
-  2. Linear SVM           — State-of-art for high-dimensional text; margin maximization
-  3. XGBoost              — Gradient boosting; captures non-linear feature interactions
-  4. VotingEnsemble       — Soft voting over LR + SVM + XGB with auto-tuned weights
+  1. Logistic Regression
+  2. Linear SVM (calibrated for probabilities)
+  3. XGBoost
+  4. PrefitSoftVoter — weighted average of the three models' probabilities,
+     built from the already-fitted models (no refit; audit EV-05)
 
-WHY NOT KNN OR RANDOM FOREST?
-  KNN  — cosine similarity on TF-IDF is noisy; slow at inference (scans all training points)
-  RF   — overconfident on sparse features; adds noise to soft voting probability averaging
-
-EXPECTED ACCURACY (125k dataset, 3 classes):
-  LR       : ~78-82%
-  SVM      : ~80-84%
-  XGB      : ~78-83%
-  ENSEMBLE : ~82-86%  ← best ML performance
-  BiLSTM   : ~85-90%  ← DL wins on romanized/code-mixed text
+Measured numbers live in saved_ml_models/ml_meta.json and reports/, not here.
 """
 
 import os
@@ -111,6 +103,35 @@ def build_xgboost(config):
         )
 
 
+class PrefitSoftVoter:
+    """
+    Soft-voting ensemble over already-fitted classifiers.
+
+    Same output as sklearn's VotingClassifier(voting='soft') with the same
+    weights, but without VotingClassifier.fit(), which refits every
+    sub-model from scratch (~20 min with XGBoost; audit EV-05).
+    """
+
+    def __init__(self, estimators: List[Tuple[str, object]], weights: List[float]):
+        self.estimators = estimators
+        self.weights    = np.asarray(weights, dtype=float)
+        self.classes_   = estimators[0][1].classes_
+        for name, est in estimators:
+            if not np.array_equal(est.classes_, self.classes_):
+                raise ValueError(f'{name} has different classes_ than {estimators[0][0]}')
+
+    @property
+    def named_estimators_(self) -> Dict:
+        return dict(self.estimators)
+
+    def predict_proba(self, X) -> np.ndarray:
+        probas = np.stack([est.predict_proba(X) for _, est in self.estimators])
+        return np.average(probas, axis=0, weights=self.weights)
+
+    def predict(self, X) -> np.ndarray:
+        return self.classes_[self.predict_proba(X).argmax(axis=1)]
+
+
 def build_voting_ensemble(lr, svm, xgb, weights: List[int]) -> VotingClassifier:
     """
     Soft voting ensemble over LR + SVM + XGB.
@@ -200,8 +221,10 @@ class MLModelTrainer:
         preds = model.predict(X_val)
         acc   = accuracy_score(y_val, preds)
         f1    = f1_score(y_val, preds, average='weighted')
-        logger.info(f'[ML] {name.upper()} — {elapsed:.1f}s | Val Acc: {acc:.4f} | Val F1: {f1:.4f}')
-        return {'val_accuracy': acc, 'val_f1': f1}
+        mf1   = f1_score(y_val, preds, average='macro')
+        logger.info(f'[ML] {name.upper()} — {elapsed:.1f}s | Val Acc: {acc:.4f} | '
+                    f'Val F1 (weighted): {f1:.4f} | macro: {mf1:.4f}')
+        return {'val_accuracy': acc, 'val_f1': f1, 'val_macro_f1': mf1, 'train_seconds': round(elapsed, 1)}
 
     def train_all(self, X_train, y_train, X_val, y_val) -> Dict:
         """
@@ -222,20 +245,19 @@ class MLModelTrainer:
             X_val, y_val,
         )
 
-        # Build and train VotingEnsemble
-        # sklearn VotingClassifier requires fit() even with pre-trained estimators
-        logger.info(f'[ML] Building VotingEnsemble (weights={best_weights})...')
-        ensemble = build_voting_ensemble(
-            self.models['lr'], self.models['svm'], self.models['xgb'],
+        logger.info(f'[ML] Building PrefitSoftVoter (weights={best_weights})...')
+        ensemble = PrefitSoftVoter(
+            [('lr', self.models['lr']), ('svm', self.models['svm']), ('xgb', self.models['xgb'])],
             weights=best_weights,
         )
-        ensemble.fit(X_train, y_train)
         self.models['ensemble'] = ensemble
+        self.ensemble_weights   = dict(zip(['lr', 'svm', 'xgb'], best_weights))
 
         ens_preds = ensemble.predict(X_val)
         results['ensemble'] = {
             'val_accuracy': accuracy_score(y_val, ens_preds),
             'val_f1'      : f1_score(y_val, ens_preds, average='weighted'),
+            'val_macro_f1': f1_score(y_val, ens_preds, average='macro'),
         }
 
         # Summary table
