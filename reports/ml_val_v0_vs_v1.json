@@ -1,0 +1,212 @@
+{
+  "caveat": "this is the 1% validation set, also used for ensemble-weight tuning, drawn from the training data's distribution (mostly English, noisy labels; see docs/AUDIT.md EV-01, DA-03). It is not the gold set (Stage 2).",
+  "n_val": 1256,
+  "old": "saved_ml_models/v0",
+  "new": "saved_ml_models/v1_staging",
+  "models": {
+    "lr": {
+      "old": {
+        "accuracy": 0.8169,
+        "macro_f1": 0.8171,
+        "weighted_f1": 0.8173,
+        "f1_per_class": {
+          "negative": 0.8571,
+          "neutral": 0.8009,
+          "positive": 0.7934
+        }
+      },
+      "new": {
+        "accuracy": 0.8145,
+        "macro_f1": 0.8148,
+        "weighted_f1": 0.8149,
+        "f1_per_class": {
+          "negative": 0.8564,
+          "neutral": 0.796,
+          "positive": 0.7918
+        }
+      }
+    },
+    "svm": {
+      "old": {
+        "accuracy": 0.828,
+        "macro_f1": 0.8283,
+        "weighted_f1": 0.8283,
+        "f1_per_class": {
+          "negative": 0.8655,
+          "neutral": 0.8105,
+          "positive": 0.8088
+        }
+      },
+      "new": {
+        "accuracy": 0.8304,
+        "macro_f1": 0.8306,
+        "weighted_f1": 0.8306,
+        "f1_per_class": {
+          "negative": 0.8688,
+          "neutral": 0.811,
+          "positive": 0.8119
+        }
+      }
+    },
+    "xgb": {
+      "old": {
+        "accuracy": 0.7906,
+        "macro_f1": 0.7915,
+        "weighted_f1": 0.7915,
+        "f1_per_class": {
+          "negative": 0.8123,
+          "neutral": 0.7792,
+          "positive": 0.783
+        }
+      },
+      "new": {
+        "accuracy": 0.7978,
+        "macro_f1": 0.7984,
+        "weighted_f1": 0.7985,
+        "f1_per_class": {
+          "negative": 0.8229,
+          "neutral": 0.7876,
+          "positive": 0.7846
+        }
+      }
+    },
+    "ensemble": {
+      "old": {
+        "accuracy": 0.828,
+        "macro_f1": 0.8285,
+        "weighted_f1": 0.8285,
+        "f1_per_class": {
+          "negative": 0.8529,
+          "neutral": 0.8158,
+          "positive": 0.8168
+        }
+      },
+      "new": {
+        "accuracy": 0.8296,
+        "macro_f1": 0.8301,
+        "weighted_f1": 0.8301,
+        "f1_per_class": {
+          "negative": 0.8617,
+          "neutral": 0.8134,
+          "positive": 0.8151
+        }
+      }
+    }
+  },
+  "old_ensemble_weights": {
+    "lr": 1,
+    "svm": 1,
+    "xgb": 3
+  },
+  "new_ensemble_weights": {
+    "lr": 1,
+    "svm": 3,
+    "xgb": 2
+  },
+  "ensemble_bootstrap": {
+    "old_accuracy_ci95": [
+      0.8073,
+      0.8495
+    ],
+    "new_accuracy_ci95": [
+      0.8089,
+      0.8495
+    ],
+    "old_macro_f1_ci95": [
+      0.8074,
+      0.8493
+    ],
+    "new_macro_f1_ci95": [
+      0.8093,
+      0.8502
+    ],
+    "diff_accuracy_ci95": [
+      -0.0096,
+      0.0127
+    ],
+    "diff_macro_f1_ci95": [
+      -0.0096,
+      0.0126
+    ],
+    "n_boot": 2000
+  },
+  "subset_rows_with_restored_words": {
+    "n": 31,
+    "old_accuracy": 0.7742,
+    "new_accuracy": 0.8065
+  },
+  "illustrative_probes": {
+    "yo video ramro xaina": {
+      "old": {
+        "negative": 0.04,
+        "neutral": 0.07,
+        "positive": 0.89
+      },
+      "new": {
+        "negative": 0.61,
+        "neutral": 0.17,
+        "positive": 0.21
+      }
+    },
+    "yo video ramro cha": {
+      "old": {
+        "negative": 0.04,
+        "neutral": 0.07,
+        "positive": 0.89
+      },
+      "new": {
+        "negative": 0.02,
+        "neutral": 0.09,
+        "positive": 0.89
+      }
+    },
+    "ekdam ramro video": {
+      "old": {
+        "negative": 0.04,
+        "neutral": 0.06,
+        "positive": 0.9
+      },
+      "new": {
+        "negative": 0.02,
+        "neutral": 0.03,
+        "positive": 0.94
+      }
+    },
+    "gaana ramro chaina yaar": {
+      "old": {
+        "negative": 0.06,
+        "neutral": 0.06,
+        "positive": 0.88
+      },
+      "new": {
+        "negative": 0.32,
+        "neutral": 0.07,
+        "positive": 0.61
+      }
+    },
+    "dherai naramro": {
+      "old": {
+        "negative": 0.55,
+        "neutral": 0.27,
+        "positive": 0.18
+      },
+      "new": {
+        "negative": 0.71,
+        "neutral": 0.19,
+        "positive": 0.1
+      }
+    },
+    "please stop making these videos": {
+      "old": {
+        "negative": 0.26,
+        "neutral": 0.6,
+        "positive": 0.14
+      },
+      "new": {
+        "negative": 0.32,
+        "neutral": 0.56,
+        "positive": 0.12
+      }
+    }
+  }
+}
