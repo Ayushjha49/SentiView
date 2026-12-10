@@ -102,14 +102,60 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 
 ## Stage 1b — Retrain-dependent and robustness fixes (`stage-1b-fixes`)
 **Goal:** fix the preprocessing bug that needs a retrain, plus fetcher robustness and config consistency.
-- [ ] 1b.1 MC-02: remove negations/intensifiers/`please` from `NEPALI_ROMAN_STOPWORDS`; copy the v0 ML artifacts to `saved_ml_models/v0/` (+44 MB) for comparison; **retrain ML (~20 min CPU with XGB; approved)**.
-- [ ] 1b.2 EV-05: prefit soft-voting wrapper (no refit) in `ml_models.py`, used by the retrain.
-- [ ] 1b.3 MC-06 + PF-02: deterministic display filter (script + lexicon), applied only to the top-N after sorting; bounded LRU.
-- [ ] 1b.4 BE-04 + BE-05: reason-based 403 handling, capped retries with backoff, producer stop event, `partial`/`stop_reason` in the response.
-- [ ] 1b.4b BE-15 (found in 1a): `order=relevance` stops early (1,200 of 3,000 requested on Rick Astley). **Decided: option B.** Stop, return `partial: true, stop_reason: relevance_exhausted`, and tell the user clearly in the UI that the sample is partial and why.
-- [ ] 1b.5 BE-06, BE-11, BE-12, MC-07, MC-09: single settings source; resilient health; URL patterns + ID validation; persist TF-IDF weights + write `model_meta.json` describing the trained DL model (seq_len read from the loaded model at startup and logged).
+- [x] 1b.1 MC-02: remove negations/intensifiers/`please` from `NEPALI_ROMAN_STOPWORDS`; copy the v0 ML artifacts to `saved_ml_models/v0/` (+44 MB) for comparison; **retrain ML (~20 min CPU with XGB; approved)**.
+- [x] 1b.2 EV-05: prefit soft-voting wrapper (no refit) in `ml_models.py`, used by the retrain.
+- [x] 1b.3 MC-06 + PF-02: deterministic display filter (script + lexicon), applied only to the top-N after sorting; bounded LRU.
+- [x] 1b.4 BE-04 + BE-05: reason-based 403 handling, capped retries with backoff, producer stop event, `partial`/`stop_reason` in the response.
+- [x] 1b.4b BE-15 (found in 1a): `order=relevance` stops early (1,200 of 3,000 requested on Rick Astley). **Decided: option B.** Stop, return `partial: true, stop_reason: relevance_exhausted`, and tell the user clearly in the UI that the sample is partial and why.
+- [x] 1b.5 BE-06, BE-11, BE-12, MC-07, MC-09: single settings source; resilient health; URL patterns + ID validation; persist TF-IDF weights + write `model_meta.json` describing the trained DL model (seq_len read from the loaded model at startup and logged).
 
-**Acceptance:** (a) unit check: `clean("yo video ramro xaina")` keeps `xaina`; (b) retrained ML val metrics logged next to v0's (val only; real comparison happens on gold in Stage 2); (c) Nepali samples appear for the Nepali smoke video; (d) a simulated quota-exceeded 403 returns HTTP 429/503 with a clear message, and a consumer error leaves no blocked fetch thread; (e) smoke tests rerun and diffed against Stage 1a. **Verify:** `scripts/smoke_test.py --out baselines/stage1b && scripts/compare_smoke.py baselines/stage1a baselines/stage1b`. **Risks:** ML retrain changes outputs (expected; v0 kept for rollback). **Effort:** M (1 day + 20 min retrain).
+**Acceptance:** (a) unit check: `clean("yo video ramro xaina")` keeps `xaina`; (b) retrained ML val metrics logged next to v0's (val only; real comparison happens on gold in Stage 2); (c) Nepali samples appear for the Nepali smoke video; (d) a simulated quota-exceeded 403 returns HTTP 429/503 with a clear message, and a consumer error leaves no blocked fetch thread; (e) smoke tests rerun and diffed against Stage 1a. **Verify:** `scripts/smoke_test.py --out baselines/stage1b && scripts/compare_smoke.py baselines/stage1a baselines/stage1b`. **Risks:** ML retrain changes outputs (expected; v0 kept for rollback). **Effort:** M (1 day + retrain: measured 47.5 min).
+
+### Stage 1b — done
+- **Branch:** `stage-1b-fixes`, from `stage-0-baseline` after a fast-forward merge of `stage-1a-fixes` (`main` untouched). Commits:
+  - `c5005ba` decisions
+  - `583c738` stopwords + frozen v0 settings + fixed split (MC-02, MC-07)
+  - `fc00956` PrefitSoftVoter + retrain tooling (EV-05)
+  - `cfe8cc9` language word lists (MC-06)
+  - `1d8d2dc` fetcher (BE-04, BE-05, BE-12, BE-15, BE-06)
+  - `86ebf5e` wiring: partial notice, ml_meta, lazy sample filter, health (PF-02, BE-11)
+  - `468ca4d` + `31c4311` DL metadata and DLConfig (MC-09)
+  - `c5c550a` + `7343150` tests
+  - `57deda7` val report
+  - `596267c` smoke scripts
+  - plus this docs commit.
+- **Tests:** `venv/bin/python -m pytest -q tests` → 79 passed. `npm run build` → compiled successfully.
+- **Retrain:**
+  - Took 47.5 min, not the estimated ~20. XGBoost alone took 46 min, against 17 min for v0. Likely cause: CPU contention, since I ran the frontend build and tests at the same time. LR 14 s, SVM 21 s; the old 20-min `VotingClassifier.fit` refit is gone (EV-05).
+  - Models: v0 backed up in `saved_ml_models/v0/` (44 MB); v1 in `saved_ml_models/v1/` (31 MB) and copied to the live folder. Rollback: copy `v0/*` back; the server reads `ml_meta.json` and uses the v0 cleaner.
+- **Acceptance:**
+  - (a) `clean("yo video ramro xaina")` keeps `xaina` (`tests/test_ml_fixes.py`).
+  - (b) v0 vs v1 on the **same 1,256 validation rows**. The split was rebuilt exactly: v0 reproduces its logged 0.8169 / 0.8280 / 0.7906 / 0.8280. `reports/ml_val_v0_vs_v1.json`:
+
+    | Model | v0 acc | v1 acc | v0 macro-F1 | v1 macro-F1 |
+    |---|---|---|---|---|
+    | LR | 0.8169 | 0.8145 | 0.8171 | 0.8148 |
+    | SVM | 0.8280 | 0.8304 | 0.8283 | 0.8306 |
+    | XGB | 0.7906 | 0.7978 | 0.7915 | 0.7984 |
+    | Ensemble | 0.8280 | 0.8296 | 0.8285 | 0.8301 |
+
+    - The paired bootstrap 95% CI of the ensemble difference is [−0.96, +1.27] pp for accuracy (macro-F1 similar), so there is **no measurable overall change**. That is expected: 78% of val is English and few rows contain the restored words.
+    - Val rows containing a restored word: n = 31, 77.4% → 80.6% (too few to conclude anything).
+    - Ensemble weights: v0 1/1/3 → v1 1/3/2 (LR/SVM/XGB).
+    - Illustrative probe (not a metric): "yo video ramro xaina" P(neg) 0.04 → 0.61; "gaana ramro chaina yaar" 0.06 → 0.32.
+    - **Caveat:** this val set is 1% of the training distribution and is also used for weight tuning. It is not the gold set (Stage 2).
+  - (c) Nepali podcast, ensemble: 5 of 10 samples contain Romanized-Nepali marker words, and 2 are clearly Nepali (≥3 markers); the positive samples are still mostly English. Stage 1a didn't record markers, so there's no numeric before/after. The smoke script now records marker counts per sample (no text).
+  - (d) Simulated quota-exceeded 403 mid-fetch → HTTP 503 "The YouTube API quota for this server is used up…", with no Google text and no key. In both that case and a model error mid-stream, the fetch thread exits (`tests/test_acceptance_1b.py`).
+  - (e) Stage 1a → 1b smoke (Rick Astley 500 + podcast, relevance):
+    - Every verdict is unchanged.
+    - ML distribution moved by ≤2.3 pp; DL is unchanged on the podcast (same model).
+    - Rick shows 466 vs 464 classified, a slightly different relevance sample from the API (26 vs 28 empty).
+    - Stop reasons: Rick `max_reached`, podcast `all_fetched`; none partial.
+    - Health probes ≤0.22 s.
+    - Idle RSS 996 MB (Stage 1a: 958 MB).
+- **DL facts (MC-09, `saved_dl_models/dl_meta.json`):** seq_len **64** (config said 150), tokenizer num_words 80,000 (config said 60,000), embedding 69,982×200, 14.5 M params, `mask_zero=False`, recurrent_dropout 0.2. `DLConfig` corrected.
+- **Quota used in 1b:** 33 units (smoke rerun). The quota acceptance test is simulated (0 units).
+- **Disk:** 9.8 → 8.3 GiB free during 1b. The repo accounts for ~75 MB (v0 + v1 model folders); I couldn't find the rest in the repo.
 
 ## Stage 2 — Evaluation foundation (`stage-2-eval`)
 **Goal:** trustworthy numbers. **Why here:** every later model/data decision depends on them.
