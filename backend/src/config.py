@@ -85,11 +85,14 @@ class MLConfig:
 
 # ── Deep Learning Hyperparameters ──────────────────────────────────────────
 class DLConfig:
-    VOCAB_SIZE    = 60000
-    MAX_SEQ_LEN   = 150
+    # Values below match the trained model (saved_dl_models/dl_meta.json,
+    # written by training/write_dl_meta.py; audit MC-09). At inference the
+    # sequence length is read from the loaded model, not from here.
+    VOCAB_SIZE    = 80000     # tokenizer num_words (word_index has 69,981 entries)
+    MAX_SEQ_LEN   = 64        # model input length
     OOV_TOKEN     = '<OOV>'
-    EMBED_DIM     = 128
-    LSTM_UNITS    = 128
+    EMBED_DIM     = 200
+    LSTM_UNITS    = 128       # first BiLSTM; the second has 64
     LSTM_DROPOUT  = 0.3
     LSTM_REC_DROP = 0.2
     DENSE_UNITS   = 64
