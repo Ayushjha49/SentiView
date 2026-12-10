@@ -24,97 +24,44 @@ import time
 import numpy as np
 from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 logger = logging.getLogger(__name__)
 
+from src.lang_markers import is_supported_language  # noqa: E402
+
 
 class NoValidCommentsError(ValueError):
     """Every fetched comment was skipped (empty, spam, unsupported script)."""
 
-# Cache for _is_displayable_comment results.
-# langdetect takes ~2-5ms per call — for 20k comments this adds up to
-# 40-100s without caching. The cache maps text → bool so each unique
-# comment is only language-detected once per server lifetime.
-_displayable_cache: Dict[str, bool] = {}
-
-
+@lru_cache(maxsize=50_000)
 def _is_displayable_comment(text: str) -> bool:
     """
-    Returns True only if the comment is suitable for display in
-    top_positive / top_negative sections.
+    True if the comment is suitable as a sample in top_positive / top_negative.
+    Deterministic (no langdetect; audit MC-06) and cached with a bounded LRU.
 
-    Only English, Romanized Nepali, and Romanized Hindi are allowed.
+    1. Letters must be ASCII (rejects other scripts, Devanagari and accented
+       Latin such as Spanish/Portuguese).
+    2. At least 3 words containing letters (ignores timestamps, numbers).
+    3. Emoji/symbols at most 30% of characters.
+    4. Looks like English, Romanized Nepali or Romanized Hindi
+       (src/lang_markers.py).
 
-    Rule 1 — No non-ASCII alphabetic characters.
-      If even one letter has ord > 127, reject immediately.
-      Catches: Arabic, Chinese, Japanese, Korean, Cyrillic, Thai,
-               Devanagari, and accented Latin (Portuguese ã, French é,
-               Spanish ñ, German ü, etc.)
-      Emojis are not isalpha() so they are unaffected by this rule.
-
-    Rule 2 — Must have at least 3 ASCII letters.
-      Filters out emoji-only comments like "🔥🔥🔥" or "👍👍".
-
-    Rule 3 — Language must be English, Nepali, or Hindi (langdetect).
-      Catches accent-free European sentences that pass Rule 1, e.g.
-      "Esto es muy bueno" (Spanish), "C'est incroyable" (French).
-      Romanized Nepali/Hindi is typically detected as 'en' or 'hi' — fine.
-      If the text is too short to detect reliably, this rule is skipped
-      and Rules 1–2 decide.
-
-    Note: this filter only affects which comments are DISPLAYED.
-    All comments still count toward the sentiment distribution.
+    Only affects which comments are DISPLAYED; all classified comments
+    still count toward the distribution.
     """
-    # Rule 1 — reject if any alphabetic character is non-ASCII
-    if text in _displayable_cache:
-        return _displayable_cache[text]
-
     if any(c.isalpha() and ord(c) > 127 for c in text):
-        _displayable_cache[text] = False
         return False
-
-    # Rule 2 — must have at least 3 real ASCII letters (not just emojis)
-    ascii_alpha = [c for c in text if c.isalpha()]
-    if len(ascii_alpha) < 3:
-        _displayable_cache[text] = False
+    alpha_words = [w for w in text.split() if re.search(r'[a-zA-Z]', w)]
+    if len(alpha_words) < 3:
         return False
-
-    # Rule 4 — must have at least 4 alphabetic words
-    # Count only words that contain actual letters, ignoring timestamps,
-    # numbers, and punctuation tokens like "31.12.2025", "12:37", ">>>"
-    alpha_words = [w for w in text.strip().split() if re.search(r'[a-zA-Z]', w)]
-    if len(alpha_words) < 4:
-        _displayable_cache[text] = False
+    non_ascii = sum(1 for c in text if ord(c) > 127)
+    if non_ascii / max(len(text), 1) > 0.30:
         return False
-
-    # Rule 5 — emojis must not exceed 30% of total characters
-    # Emoji chars have ord > 127 and are not isalpha()
-    emoji_chars = [c for c in text if ord(c) > 127 and not c.isalpha()]
-    if len(text) > 0 and len(emoji_chars) / len(text) > 0.30:
-        _displayable_cache[text] = False
-        return False
-
-    # Rule 3 — language detection via langdetect
-    try:
-        from langdetect import detect, LangDetectException
-        try:
-            lang = detect(text)
-            if lang not in ('en', 'ne', 'hi'):
-                _displayable_cache[text] = False
-                return False
-        except LangDetectException:
-            pass  # too short to detect reliably — Rules 1 & 2 are enough
-    except ImportError:
-        logger.warning(
-            '[Predictor] langdetect not installed — accent-free European '
-            'comments may still appear in samples. Fix: pip install langdetect'
-        )
-
-    _displayable_cache[text] = True
-    return True
+    return is_supported_language(text)
 
 
 @dataclass
@@ -148,6 +95,7 @@ class VideoSentimentResult:
     processing_time_s    : float
     model_used           : str
     comment_predictions  : List[CommentPrediction] = field(default_factory=list)
+    consumer_timed_out   : bool = False      # stopped waiting for the fetcher (partial result)
 
 
 # Verdict-strength thresholds, in percentage points between the top two labels.
@@ -239,19 +187,38 @@ class SentimentPredictor:
         logger.info('[Predictor] Loading ML ensemble...')
         try:
             from src.preprocess import TFIDFExtractor, TextCleaner
-            self._tfidf    = TFIDFExtractor.load(self.files.TFIDF_WORD, self.files.TFIDF_CHAR)
+            meta = self._read_ml_meta()
+            tfidf_meta = meta.get('tfidf', {})
+            self._tfidf    = TFIDFExtractor.load(self.files.TFIDF_WORD, self.files.TFIDF_CHAR,
+                                                 tfidf_meta.get('word_weight'), tfidf_meta.get('char_weight'))
             with open(self.files.ML_ENSEMBLE, 'rb') as f:
                 self._ml_model = pickle.load(f)
             with open(self.files.LABEL_ENCODER, 'rb') as f:
                 self._ml_le = pickle.load(f)
-            self._ml_cleaner = TextCleaner(remove_stopwords=True)
+            # Clean exactly as at training time (stopword list recorded in ml_meta.json).
+            if meta.get('cleaner') == 'legacy_v0':
+                from src.legacy_v0 import V0_STOPWORDS
+                stopwords = V0_STOPWORDS
+            else:
+                stopwords = meta.get('stopwords')
+            self._ml_cleaner = TextCleaner(remove_stopwords=True, stopwords=stopwords)
+            self.ml_version  = meta.get('version', 'unknown (no ml_meta.json)')
             self._ml_loaded  = True
-            logger.info('[Predictor] ML models loaded ✓')
+            logger.info(f'[Predictor] ML models loaded ✓ (version {self.ml_version})')
         except FileNotFoundError as e:
             logger.error(f'[Predictor] ML model file missing: {e}')
             raise RuntimeError(
                 f'ML models not found. Run training/train_ml.py first. ({e})'
             )
+
+    def _read_ml_meta(self) -> Dict:
+        import json
+        path = os.path.join(os.path.dirname(self.files.ML_ENSEMBLE), 'ml_meta.json')
+        if not os.path.exists(path):
+            logger.warning('[Predictor] ml_meta.json not found; using config defaults')
+            return {}
+        with open(path) as f:
+            return json.load(f)
 
     def load_dl(self):
         """Load BiLSTM model + tokenizer."""
@@ -268,7 +235,9 @@ class SentimentPredictor:
             with open(self.files.DL_TEXT_CLEANER, 'rb') as f:
                 self._dl_cleaner = pickle.load(f)
             self._dl_loaded  = True
-            logger.info('[Predictor] DL model loaded ✓')
+            # The trained model, not config.DLConfig, is the source of truth (audit MC-09).
+            logger.info(f'[Predictor] DL model loaded ✓ (seq_len={self._dl_model.input_shape[1]}, '
+                        f'tokenizer num_words={self._dl_tokenizer.num_words})')
         except FileNotFoundError as e:
             logger.error(f'[Predictor] DL model file missing: {e}')
             raise RuntimeError(
@@ -426,9 +395,10 @@ class SentimentPredictor:
 
     def analyze_video_pipelined(
         self,
-        page_queue,           # queue.Queue from fetch_comments_pipelined()
+        page_queue,           # FetchJob.pages from fetch_comments_pipelined()
         metadata : Dict,
         mode     : Optional[str] = None,
+        on_stop  = None,      # called if we stop reading before the end (e.g. FetchJob.stop)
     ) -> VideoSentimentResult:
         """
         Pipelined analysis: process each page of comments as it arrives
@@ -453,37 +423,46 @@ class SentimentPredictor:
 
         logger.info('[Predictor-Pipeline] Starting pipelined analysis...')
 
-        while True:
-            try:
-                # Block until next page arrives (timeout prevents hanging forever)
-                item = page_queue.get(timeout=120)
-            except Q.Empty:
-                logger.error('[Predictor-Pipeline] Timed out waiting for next page')
-                break
+        finished, consumer_timed_out = False, False
+        try:
+            while True:
+                try:
+                    # Block until next page arrives (timeout prevents hanging forever)
+                    item = page_queue.get(timeout=120)
+                except Q.Empty:
+                    logger.error('[Predictor-Pipeline] Timed out waiting for next page')
+                    consumer_timed_out = True
+                    break
 
-            # None sentinel = fetch thread is done
-            if item is None:
-                break
+                # None sentinel = fetch thread is done
+                if item is None:
+                    finished = True
+                    break
 
-            # Error from fetch thread
-            if isinstance(item, Exception):
-                raise item
+                # Error from fetch thread
+                if isinstance(item, Exception):
+                    raise item
 
-            page_batch = []
-            for c in item:
-                fetched_count += 1
-                reason = skip_reason(c.get('text', ''), self._base_cleaner)
-                if reason:
-                    skipped[reason] += 1
-                else:
-                    page_batch.append(c)
-            if not page_batch:
-                continue
+                page_batch = []
+                for c in item:
+                    fetched_count += 1
+                    reason = skip_reason(c.get('text', ''), self._base_cleaner)
+                    if reason:
+                        skipped[reason] += 1
+                    else:
+                        page_batch.append(c)
+                if not page_batch:
+                    continue
 
-            batch_proba, model_used = self.predict([c['text'] for c in page_batch], mode=mode)
-            kept_comments.extend(page_batch)
-            all_proba.append(batch_proba)
-            pages_processed += 1
+                batch_proba, model_used = self.predict([c['text'] for c in page_batch], mode=mode)
+                kept_comments.extend(page_batch)
+                all_proba.append(batch_proba)
+                pages_processed += 1
+        finally:
+            # Stopping early (error or timeout): tell the producer, so its
+            # thread exits instead of blocking on a full queue (audit BE-04).
+            if not finished and on_stop is not None:
+                on_stop()
 
         logger.info(f'[Predictor-Pipeline] Fetched {fetched_count}, '
                     f'classified {len(kept_comments)}, skipped {skipped}')
@@ -492,8 +471,10 @@ class SentimentPredictor:
             raise NoValidCommentsError(
                 f'No classifiable comments: {fetched_count} fetched, all skipped ({skipped}).')
 
-        return self._aggregate(kept_comments, np.vstack(all_proba), model_used,
-                               metadata, fetched_count, skipped, t0)
+        result = self._aggregate(kept_comments, np.vstack(all_proba), model_used,
+                                 metadata, fetched_count, skipped, t0)
+        result.consumer_timed_out = consumer_timed_out
+        return result
 
     def _aggregate(
         self,
@@ -521,21 +502,21 @@ class SentimentPredictor:
         summary = summarize_predictions(pred_labels, proba, self.LABELS)
 
         def top_comments(sentiment: str, n: int = 5) -> List[str]:
-            candidates = [
-                (cp.text, cp.scores[sentiment])
-                for cp in comment_preds
-                if cp.sentiment == sentiment
-                and _is_displayable_comment(cp.text)
-            ]
-            candidates.sort(key=lambda x: -x[1])
+            # Sort first, then filter lazily: the display filter only runs on
+            # as many top-ranked candidates as needed (audit PF-02).
+            candidates = sorted(
+                ((cp.text, cp.scores[sentiment]) for cp in comment_preds if cp.sentiment == sentiment),
+                key=lambda x: -x[1],
+            )
             seen, unique = set(), []
-            for text, score in candidates:
+            for text, _ in candidates:
                 # Normalize key: lowercase, remove digits/punctuation/whitespace
                 # so "31.12.2025 Perfect 🎉" and "Perfect ✨" both → "perfect"
                 key = re.sub(r'[^a-z]', '', text.lower())
-                if key and key not in seen:
-                    seen.add(key)
-                    unique.append(text)
+                if not key or key in seen or not _is_displayable_comment(text):
+                    continue
+                seen.add(key)
+                unique.append(text)
                 if len(unique) == n:
                     break
             return unique
