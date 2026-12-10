@@ -8,12 +8,12 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [x] 0.1 Resolve working-tree state (DC-03): commit the `index.js` edits, `ml_plots.py` and the chart PNGs (decided: commit), then `git tag v0-baseline`.
 - [x] 0.2 Pin dependencies to the exact installed versions (DO-02): `requirements.txt` → `requirements/serve.txt` + `requirements/train.txt` with `==` (from `pip freeze`, trimmed to direct deps).
 - [x] 0.3 `.env.example` (backend) and `frontend/.env.local.example`, with no values (DO-05).
-- [ ] 0.4 (script done; **baseline run waits for your video approval**) `scripts/smoke_test.py`: calls `/api/health` and `/api/analyze` for 2 fixed videos (one English, one Nepali; I propose them and **you approve before they are used**) × 3 modes at 500 comments; saves JSON to `baselines/stage0/` (gitignored; stores distribution, verdict, timing, sample comment IDs only). Also records server RSS and cold-start time (baseline for PF-04).
+- [x] 0.4 `scripts/smoke_test.py`: calls `/api/health` and `/api/analyze` for 2 fixed videos (one English, one Nepali; I propose them and **you approve before they are used**) × 3 modes at 500 comments; saves JSON to `baselines/stage0/` (gitignored; stores distribution, verdict, timing, sample comment IDs only). Also records server RSS and cold-start time (baseline for PF-04).
 - [x] 0.5 Disk report (DO-04): in-repo, **no large unused model files remain** (RF/KNN/best files already gone). Candidates are outside the repo (pip cache, npm cache, `~/.cache/huggingface`, Docker): I'll list sizes with `du` and **delete nothing without approval**.
 
 **Acceptance:** tag exists; `pip install -r requirements/serve.txt` resolves in a fresh venv (dry run: `pip install --dry-run`); smoke JSON files exist. **Verify:** `git tag -l v0-baseline`; `venv/bin/python scripts/smoke_test.py --start-server --port 8011 --out baselines/stage0` (the script starts and stops its own server). **Risks:** smoke test uses ~30 quota units. **Effort:** S (2–3 h).
 
-### Stage 0 — done (except the quota-using baseline run)
+### Stage 0 — done
 **Changed (branch `stage-0-baseline`):**
 - `9885c8f` committed the pending `index.js` hero cleanup, `ml_plots.py` and the 3 chart PNGs; **tag `v0-baseline`** points here.
 - `8464c24` added `docs/AUDIT.md` and `docs/PLAN.md`.
@@ -24,7 +24,22 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - `pip install --dry-run -r requirements.txt` in the working venv: nothing to install, no conflicts; `pip check`: no broken requirements. A fresh-venv resolve was skipped to avoid downloading TensorFlow (~600 MB) on a nearly full disk.
 - Health-only smoke run (`--start-server --port 8011 --health-only`, 0 quota): cold start **4.34 s** to healthy; **idle RSS 988.8 MB** (uvicorn + TF + both model families); `/api/health` → `ok`, `['ml_ensemble', 'dl_bilstm']`, 3 ms.
 - Startup warnings: Keras skips loading the **optimizer** state (44 vs 48 variables), so model weights load fine, and this confirms the 277 MB file carries optimizer state (PF-04). sklearn `InconsistentVersionWarning` for the DL label encoder (1.6.1 → 1.8.0) (MC-10).
-- Video vetting used **3 quota units** (`videos.list` only, no comments fetched). `DpVTOhrbUgs` (from a 2022 article) is deleted or private.
+- Video vetting: `DpVTOhrbUgs` (from a 2022 article) is deleted or private. Romanized-Nepali share in the top-100 relevance-ordered comments (lexicon heuristic, approximate): Kale Keta Le 11%, Man Magan 14%, **Buwa Chora Podcast (Sandip Chhetri) 18%**, so the podcast was chosen. Nepali-language videos attract mostly English and Devanagari comments.
+- **Baseline smoke run** (`baselines/stage0/`, local only; 2 videos × 3 modes, max 500, server's default `order=time`):
+
+| Video | Mode | n analysed | pos / neg / neu % | verdict (shown "confidence") | wall s |
+|---|---|---|---|---|---|
+| Rick Astley (EN) | ml | 412 | 10.0 / 10.2 / 79.9 | neutral (0.80) | 2.47 |
+| Rick Astley (EN) | dl | 412 | 26.7 / 11.7 / 61.7 | neutral (0.62) | 2.61 |
+| Rick Astley (EN) | ensemble | 412 | 21.6 / 14.6 / 63.8 | neutral (0.64) | 1.55 |
+| Sandip Chhetri podcast (NE) | ml | 355 | 39.4 / 7.9 / 52.7 | neutral (0.53) | 2.31 |
+| Sandip Chhetri podcast (NE) | dl | 355 | 73.2 / 11.0 / 15.8 | positive (0.73) | 1.35 |
+| Sandip Chhetri podcast (NE) | ensemble | 355 | 71.8 / 10.4 / 17.7 | positive (0.72) | 1.43 |
+
+  Server: cold start 5.89 s, idle RSS 1,021 MB, peak 1,027 MB. All 6 calls returned HTTP 200.
+- **Observations:** (1) ML and DL disagree strongly: on the Nepali video ML says 39% positive (verdict neutral) and DL says 73% (verdict positive); the ensemble follows DL (0.7 weight). Only the gold set (Stage 2) can say which is right. (2) **New finding:** the fetcher got 500 Rick Astley comments but only 412 were analysed. The API returns some comments with empty `textDisplay` and `textOriginal` (16 of 100 in a check page; likely sticker/GIF/media-only). They're dropped silently; added to Stage 1a.3 (report as skipped). (3) Analyses of ~400 comments finish in 1.3–2.6 s, too short for the `/api/health` probe (fires every 2 s) to test BE-01. Stage 1a must verify BE-01 with a larger run (e.g. 3,000 comments on Rick Astley, ~31 units).
+- **Quota used in Stage 0: 40 units** (metadata checks 3, Nepali share 3, smoke run 33, empty-text check 1).
+- **Disk drop 5.2 → 4.3 GiB:** files I created total <1 MB (`logs/` 208 KB, scripts, docs, scratchpad 48 KB). The drop matches a new **1 GB macOS swap file** (`/System/Volumes/VM/swapfile6`, created 21:45 during the audit's in-memory dataset analysis; swap in use 5.8 of 7.2 GB). macOS reclaims swap files when memory pressure drops or after a restart. Free space is 9.9 GiB as of this report.
 
 **Disk report (read-only; nothing deleted; free space now 4.3 GiB):**
 
@@ -40,20 +55,20 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 | `~/Library/Caches/Firefox`, VSCode ShipIt, Homebrew, cpptools, JetBrains | ~3.2 GB combined | app caches |
 | In repo: `venv` 1.7 GB, `node_modules` 345 MB, DL models 280 MB, ML models 44 MB | — | all in use; no unused model files remain |
 
-**Left over:** the 0.4 baseline run (36 quota units) once you approve the videos.
+**Left over:** none for Stage 0. Questions 1, 2 and 5 under "Still open" are still unanswered (the replies contained template placeholders).
 
 ## Stage 1a — Critical fixes, no retrain (`stage-1a-fixes`)
 **Goal:** fix bugs that make current outputs wrong, unsafe or misleading, without touching trained models. **Why now:** cheap and high impact; keeping the retrain out of 1a means any change in smoke-test output comes from the code fixes alone.
 - [ ] 1a.1 SC-01 + SC-02: key via `X-Goog-Api-Key` header; typed errors; never return `str(exc)`; log scrubbing filter (`youtube_fetcher.py`, `app.py`).
 - [ ] 1a.2 MC-01: per-model cleaners in ensemble (`predictor.py:predict`).
-- [ ] 1a.3 MC-03: filter empty-after-clean; `skipped` counts by reason; narrow spam regex (`preprocess.py`, `predictor.py`). Note: narrowing the spam regex changes only serving-time filtering; the ML model is retrained in 1b.
+- [ ] 1a.3 MC-03: filter empty-after-clean; `skipped` counts by reason (including comments the API returns with empty text, e.g. 88 of 500 for Rick Astley); narrow spam regex (`preprocess.py`, `predictor.py`). Note: narrowing the spam regex changes only serving-time filtering; the ML model is retrained in 1b.
 - [ ] 1a.4 MC-04 + FE-06: replace `overall_confidence` with `net_score`, `agreement` (share of majority) and `mean_model_confidence`; honest wording in `ResultsDashboard.jsx`; fix tie handling.
 - [ ] 1a.5 BE-01: make `/api/analyze` a sync `def` (threadpool) as an interim fix.
 - [ ] 1a.6 BE-02: mock only when `DEMO_MODE=true`; `is_demo` flag; copy metadata.
 - [ ] 1a.7 BE-03: `order=COMMENT_ORDER` ('relevance').
 - [ ] 1a.8 FE-05: show each percentage once in the bar chart (`SentimentChart.jsx`).
 
-**Acceptance:** (a) a forced error (bad key/ID) returns no `key=` in the body: `curl … | grep -c key=` → 0; (b) `/api/health` answers in <1 s while an analysis runs; (c) DL in ensemble receives DL-cleaned text (assert in a test); (d) the response no longer contains `overall_confidence`; empty/spam comments are reported as skipped, not counted; (e) smoke tests rerun and diffed against Stage 0. **Verify:** `scripts/smoke_test.py --out baselines/stage1a && scripts/compare_smoke.py baselines/stage0 baselines/stage1a`; `curl -m 2 localhost:8000/api/health` during an analysis. **Risks:** low; no model files change. **Effort:** S–M (½–1 day).
+**Acceptance:** (a) a forced error (bad key/ID) returns no `key=` in the body: `curl … | grep -c key=` → 0; (b) `/api/health` answers in <1 s while an analysis runs (tested with a run long enough to probe, e.g. 3,000 comments); (c) DL in ensemble receives DL-cleaned text (assert in a test); (d) the response no longer contains `overall_confidence`; empty/spam comments are reported as skipped, not counted; (e) smoke tests rerun and diffed against Stage 0. **Verify:** `scripts/smoke_test.py --out baselines/stage1a && scripts/compare_smoke.py baselines/stage0 baselines/stage1a`; `curl -m 2 localhost:8000/api/health` during an analysis. **Risks:** low; no model files change. **Effort:** S–M (½–1 day).
 
 ## Stage 1b — Retrain-dependent and robustness fixes (`stage-1b-retrain`)
 **Goal:** fix the preprocessing bug that needs a retrain, plus fetcher robustness and config consistency.
@@ -97,7 +112,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 4.5 DA-05: using gold "mixed" rows, decide between a 4th output class, a margin-based "mixed" flag, or nothing.
 - [ ] 4.6 PF-04: export the chosen model to ONNX + int8 quantization; benchmark latency per 1k comments and RAM on your M2 and on a target free tier; save without optimizer state. **Local install of onnxruntime (~30–50 MB) needs OK; torch/transformers stay on Colab unless you approve ~2–3 GB locally.**
 
-**Acceptance:** comparison table on gold (macro-F1 ± CI, per-language F1, latency/1k, RAM, size) for every candidate; default model chosen and justified in `docs/MODEL_SELECTION.md`; chosen model fits the deployment budget: **CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments** on a Hugging Face Spaces free CPU instance (measured). **Risks:** transformer CPU latency may be too high for 20k comments, so cap the public max or use a hybrid (fast model for bulk, transformer for samples), decided by numbers. **Effort:** L. **Needs you:** Colab, RAM/latency budget, disk.
+**Acceptance:** comparison table on gold (macro-F1 ± CI, per-language F1, latency/1k, RAM, size) for every candidate; default model chosen and justified in `docs/MODEL_SELECTION.md`; chosen model fits the deployment budget: **CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments** measured on a CPU-only environment limited to 2 GB (e.g. a Docker container with `--memory=2g --cpus=2`), since the host is chosen in Stage 9. **Risks:** transformer CPU latency may be too high for 20k comments, so cap the public max or use a hybrid (fast model for bulk, transformer for samples), decided by numbers. **Effort:** L. **Needs you:** Colab, RAM/latency budget, disk.
 
 ## Stage 5 — Backend architecture & performance (`stage-5-backend`)
 **Goal:** maintainable, concurrent, observable backend. **Why here:** model interface from Stage 4 is known; it can run in parallel with Stage 3/4 if preferred.
@@ -148,7 +163,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 ## Stage 9 — Deployment & docs (`stage-9-deploy`)
 - [ ] 9.1 DO-01: Dockerfiles (slim CPU backend with ONNX runtime; Next.js standalone) + docker-compose. **Docker images need ~2–4 GB of disk, so free space first (DO-04).**
 - [ ] 9.2 DO-03: models on Hugging Face Hub (versioned), downloaded at start; no models in git (stop tracking `saved_dl_models/*.pkl`, after asking).
-- [ ] 9.3 Deploy backend (Hugging Face Spaces, free CPU) and frontend (Vercel, free); env config; key restrictions.
+- [ ] 9.3 Choose a free backend host (check current free-tier limits of HF Spaces, Render, Railway, Fly.io, etc. against the ≤2 GB RAM goal) and deploy; frontend on Vercel (free); env config; key restrictions.
 - [ ] 9.4 SC-04: privacy policy page, YouTube attribution and links, author display, cache-retention policy, all checked against the current YouTube API Services policies.
 - [ ] 9.5 SC-06: document model trust/provenance (remaining pickles, if any).
 - [ ] 9.6 DC-01, DC-02, DC-04: honest README with measured metrics, architecture diagram, MODEL_CARD.md, DATA_CARD.md link, demo GIF, LICENSE; FE-15: move training charts into docs.
@@ -173,7 +188,7 @@ S0: DC-03, DO-02, DO-04, DO-05 · S1a: SC-01, SC-02, MC-01, MC-03, MC-04, FE-06,
 
 ## Decisions (answered 2026-12-10)
 - **Hardware:** Colab free tier only; you'll free ~10 GB of disk before Stage 4.
-- **Deployment:** free only: Vercel (frontend) + Hugging Face Spaces (backend). Budget: CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments.
+- **Deployment:** free hosting only; frontend on Vercel. **Backend host undecided** (HF Spaces' free tier may now require PRO for compute Spaces), decided in Stage 9. Design goals: CPU-only, ≤2 GB RAM, ≤30 s per 2,000 comments.
 - **Key:** never publicly deployed, so no rotation needed; you're restricting the key to YouTube Data API v3 yourself.
 - **Mixed class:** decided by Stage 4 numbers.
 - **BiLSTM:** dropped if a transformer beats it on the gold set beyond the confidence interval.
