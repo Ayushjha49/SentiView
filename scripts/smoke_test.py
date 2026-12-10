@@ -213,6 +213,7 @@ def main():
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--server-pid', type=int, help='pid of an already running server (for RSS)')
     ap.add_argument('--modes', default='ml,dl,ensemble')
+    ap.add_argument('--videos', help='comma-separated video keys from smoke_videos.json (default: all)')
     ap.add_argument('--max-comments', type=int, default=500)
     ap.add_argument('--timeout', type=float, default=300)
     ap.add_argument('--health-only', action='store_true',
@@ -244,7 +245,11 @@ def main():
         print('health:', summary['health'])
 
         if not args.health_only:
-            for video in cfg['videos']:
+            wanted = set(args.videos.split(',')) if args.videos else None
+            videos = [v for v in cfg['videos'] if wanted is None or v['key'] in wanted]
+            if wanted and len(videos) != len(wanted):
+                sys.exit(f'unknown video key(s): {wanted - {v["key"] for v in videos}}')
+            for video in videos:
                 for mode in args.modes.split(','):
                     rec = analyze(base, video, mode, args.max_comments, pid, args.timeout)
                     summary['runs'].append(rec)
