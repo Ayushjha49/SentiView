@@ -75,26 +75,7 @@ function Topbar({ onReset, inResults }) {
           </div>
         </div>
 
-        {/* Pills (desktop only, hide in results) */}
-        {!inResults && (
-        <div className="sm-hide" style={{ display: 'flex', gap: 6 }}>
-          {['BiLSTM + ML Ensemble', 'EN · NE · HI', '125k+ Training Comments'].map(tag => (
-            <span
-              key={tag}
-              style={{
-                fontSize  : 11.5,
-                fontWeight: 500,
-                padding   : '4px 11px',
-                borderRadius: 20,
-                background: '#EDE3D8',
-                color     : '#6B7280',
-              }}
-            >
-              {tag}
-            </span>
-          ))}
-        </div>
-        )}
+
 
         {/* Back button when in results */}
         {inResults && (
@@ -391,37 +372,7 @@ function HeroPage({ onSubmit, loading, error, onDismissError, model, setModel, m
         padding       : '110px 20px 100px',
       }}
     >
-      {/* Live badge */}
-      <div
-        className="anim-u0"
-        style={{
-          display    : 'inline-flex',
-          alignItems : 'center',
-          gap        : 7,
-          background : '#ECFDF5',
-          color      : '#065F46',
-          border     : '1px solid #A7F3D0',
-          fontSize   : 12,
-          fontWeight : 600,
-          padding    : '5px 14px',
-          borderRadius: 30,
-          marginBottom: 24,
-        }}
-      >
-        <span
-          style={{
-            width      : 6,
-            height     : 6,
-            borderRadius: '50%',
-            background : '#059669',
-            display    : 'inline-block',
-            animation  : 'sv-pulse-dot 2s ease-in-out infinite',
-          }}
-        />
-        AI-powered · 125,000+ multilingual training comments
-      </div>
 
-      {/* Hero heading */}
       <h1
         className="font-serif hero-title anim-u1"
         style={{
@@ -440,22 +391,7 @@ function HeroPage({ onSubmit, loading, error, onDismissError, model, setModel, m
         <em style={{ color: '#059669', fontStyle: 'italic' }}>YouTube Audience Sentiment</em>
       </h1>
 
-      <p
-        className="anim-u2"
-        style={{
-          fontSize    : 16,
-          color       : '#6B7280',
-          lineHeight  : 1.65,
-          textAlign   : 'center',
-          maxWidth    : 490,
-          marginBottom: 46,
-        }}
-      >
-        Paste any YouTube link and our BiLSTM + Ensemble AI maps comment
-        sentiment across English, Nepali, and Hindi — including romanized script.
-      </p>
 
-      {/* Error */}
       {error && (
         <ErrorBanner message={error} onDismiss={onDismissError} />
       )}
@@ -463,21 +399,7 @@ function HeroPage({ onSubmit, loading, error, onDismissError, model, setModel, m
       {/* Search card */}
       <SearchForm onSubmit={onSubmit} loading={loading} model={model} setModel={setModel} maxN={maxN} setMaxN={setMaxN} />
 
-      {/* Footer tagline */}
-      <p
-        className="font-mono anim-u4"
-        style={{
-          fontSize  : 11.5,
-          color     : '#94A3B8',
-          marginTop : 36,
-          textAlign : 'center',
-          maxWidth  : 440,
-          lineHeight: 1.6,
-        }}
-      >
-        Handles Romanized Nepali & Hindi · Trained on 125k+ YouTube comments ·
-        BiLSTM + Attention + ML Ensemble
-      </p>
+
     </div>
   )
 }
