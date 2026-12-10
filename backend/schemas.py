@@ -4,8 +4,10 @@ schemas.py — Pydantic request/response models for FastAPI
 =============================================================================
 """
 
-from pydantic import BaseModel, validator
+from pydantic import BaseModel, field_validator
 from typing import Dict, List, Optional
+
+from src.config import MAX_COMMENTS   # single source for the limit (audit BE-06)
 
 
 # ── Request ────────────────────────────────────────────────────────────────
@@ -14,11 +16,13 @@ class AnalyzeRequest(BaseModel):
     max_comments: int = 1000
     model      : str  = 'ensemble'   # 'ml', 'dl', 'ensemble'
 
-    @validator('max_comments')
+    @field_validator('max_comments')
+    @classmethod
     def clamp_comments(cls, v):
-        return max(10, min(v, 20000))
+        return max(10, min(v, MAX_COMMENTS))
 
-    @validator('model')
+    @field_validator('model')
+    @classmethod
     def validate_model(cls, v):
         if v not in ('ml', 'dl', 'ensemble'):
             raise ValueError("model must be 'ml', 'dl', or 'ensemble'")
@@ -55,6 +59,10 @@ class AnalyzeResponse(BaseModel):
     model_used           : str
     comment_order        : str  = 'relevance'
     is_demo              : bool = False      # True when comments are canned demo data
+    partial              : bool = False      # fewer comments than requested although the video has more
+    stop_reason          : str  = 'all_fetched'  # max_reached | all_fetched | relevance_exhausted | fetch_timeout | consumer_timeout | demo
+    stop_message         : Optional[str] = None  # plain-language explanation when partial
+    ml_model_version     : Optional[str] = None
 
 
 class ErrorResponse(BaseModel):
@@ -64,6 +72,7 @@ class ErrorResponse(BaseModel):
 
 
 class HealthResponse(BaseModel):
-    status       : str
-    models_loaded: List[str]
-    version      : str = '1.0.0'
+    status          : str
+    models_loaded   : List[str]
+    ml_model_version: Optional[str] = None
+    version         : str = '1.0.0'

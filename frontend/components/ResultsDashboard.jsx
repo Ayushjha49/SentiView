@@ -56,6 +56,27 @@ function DemoBanner() {
   )
 }
 
+/* ── Partial-sample notice (backend: partial / stop_message) ── */
+function PartialNotice({ message, analyzed }) {
+  return (
+    <div
+      role="status"
+      style={{
+        padding     : '12px 16px',
+        borderRadius: 12,
+        background  : '#EFF6FF',
+        border      : '1px solid #BFDBFE',
+        color       : '#1E3A8A',
+        fontSize    : 13,
+        lineHeight  : 1.5,
+      }}
+    >
+      <strong>Partial sample.</strong>{' '}
+      {message || `Only ${analyzed.toLocaleString()} comments could be analysed.`}
+    </div>
+  )
+}
+
 /* ── Video info + verdict hero ──────────────────── */
 function VerdictHero({ result }) {
   const cfg = SC[result.overall_sentiment] || SC.neutral
@@ -450,6 +471,9 @@ export default function ResultsDashboard({ result, onReset }) {
       }}
     >
       {result.is_demo && <DemoBanner />}
+      {result.partial && (
+        <PartialNotice message={result.stop_message} analyzed={result.analyzed_count} />
+      )}
 
       {/* Verdict hero */}
       <VerdictHero result={result} />

@@ -147,17 +147,22 @@ app.add_middleware(
 # ── Routes ────────────────────────────────────────────────────────────────
 @app.get('/api/health', response_model=HealthResponse)
 async def health_check():
-    """Check API and model status."""
-    predictor = get_predictor()
-    loaded    = []
+    """Check API and model status. Never raises: reports 'degraded' instead (BE-11)."""
+    try:
+        predictor = get_predictor()
+    except Exception:
+        logger.exception('[health] predictor unavailable')
+        return HealthResponse(status='degraded', models_loaded=[])
+    loaded = []
     if predictor._ml_loaded:
         loaded.append('ml_ensemble')
     if predictor._dl_loaded:
         loaded.append('dl_bilstm')
 
     return HealthResponse(
-        status        = 'ok' if loaded else 'degraded',
-        models_loaded = loaded,
+        status           = 'ok' if loaded else 'degraded',
+        models_loaded    = loaded,
+        ml_model_version = getattr(predictor, 'ml_version', None),
     )
 
 
@@ -180,9 +185,11 @@ def analyze_video(request: AnalyzeRequest):
         extract_video_id,
         fetch_comments_pipelined,
         fetch_comments_mock,
+        stop_message,
         YouTubeAPIError,
+        PARTIAL_REASONS,
     )
-    from src.config import MAX_COMMENTS as CFG_MAX, FETCH_TIMEOUT_SECONDS, COMMENT_ORDER
+    from src.config import FETCH_TIMEOUT_SECONDS, COMMENT_ORDER
 
     total_start = time.time()
 
@@ -190,8 +197,9 @@ def analyze_video(request: AnalyzeRequest):
     if not video_id:
         raise HTTPException(status_code=400, detail='Invalid YouTube URL.')
 
-    max_n     = min(request.max_comments, CFG_MAX)
+    max_n     = request.max_comments          # already clamped to config.MAX_COMMENTS
     predictor = get_predictor()
+    stop_reason, stop_msg = 'demo', None
 
     try:
         if DEMO_MODE:
@@ -207,15 +215,21 @@ def analyze_video(request: AnalyzeRequest):
                               'Set YOUTUBE_API_KEY (or DEMO_MODE=true for canned demo data).',
             )
         else:
-            page_queue, metadata = fetch_comments_pipelined(
+            job = fetch_comments_pipelined(
                 video_id      = video_id,
                 api_key       = YOUTUBE_API_KEY,
                 max_comments  = max_n,
                 fetch_timeout = FETCH_TIMEOUT_SECONDS,  # 0 = no limit
                 order         = COMMENT_ORDER,
             )
-            metadata['video_id'] = video_id
-            result = predictor.analyze_video_pipelined(page_queue, metadata, mode=request.model)
+            job.metadata['video_id'] = video_id
+            result = predictor.analyze_video_pipelined(job.pages, job.metadata, mode=request.model,
+                                                       on_stop=job.stop)
+            status = dict(job.status)
+            if result.consumer_timed_out:
+                status['stop_reason'] = 'consumer_timeout'
+            stop_reason = status.get('stop_reason') or 'all_fetched'
+            stop_msg    = stop_message(status, job.metadata, FETCH_TIMEOUT_SECONDS)
 
     except HTTPException:
         raise
@@ -224,9 +238,6 @@ def analyze_video(request: AnalyzeRequest):
     except YouTubeAPIError as e:
         # Messages are written by youtube_fetcher and never contain the URL/key.
         raise HTTPException(status_code=e.status_code, detail=str(e))
-    except ValueError as e:
-        # Fetcher validation errors: video not found, comments disabled, forbidden.
-        raise HTTPException(status_code=400, detail=str(e))
     except RuntimeError:
         logger.exception('[API] Model error')
         raise HTTPException(status_code=503, detail='Sentiment model unavailable.')
@@ -235,7 +246,7 @@ def analyze_video(request: AnalyzeRequest):
     logger.info(
         f'[API] ✅ Done in {total_elapsed:.1f}s | '
         f'{result.analyzed_count}/{result.fetched_count} classified | '
-        f'Overall: {result.overall_sentiment} ({result.verdict_strength}) | '
+        f'Overall: {result.overall_sentiment} ({result.verdict_strength}) | stop: {stop_reason} | '
         f'Model: {result.model_used}'
     )
 
@@ -266,6 +277,10 @@ def analyze_video(request: AnalyzeRequest):
         model_used            = result.model_used,
         comment_order         = 'demo' if DEMO_MODE else COMMENT_ORDER,
         is_demo               = DEMO_MODE,
+        partial               = stop_reason in PARTIAL_REASONS,
+        stop_reason           = stop_reason,
+        stop_message          = stop_msg,
+        ml_model_version      = getattr(predictor, 'ml_version', None),
     )
 
 
@@ -310,6 +325,10 @@ async def demo():
         'model_used'       : 'demo',
         'comment_order'    : 'demo',
         'is_demo'          : True,
+        'partial'          : False,
+        'stop_reason'      : 'demo',
+        'stop_message'     : None,
+        'ml_model_version' : None,
     }
 
 
