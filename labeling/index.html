@@ -31,12 +31,15 @@
   .saved { color:#166534; font-weight:600; }
   details { margin-top:22px; color:var(--muted); font-size:14px; }
   .done { text-align:center; padding:40px 0; font-size:18px; }
+  .proposals { margin-top:18px; padding:12px 14px; background:#f1f5f9; border-radius:10px; }
+  .proposals .row { margin-top:6px; }
+  .proposals .hint { font-size:13px; color:var(--muted); margin-top:8px; }
 </style>
 </head>
 <body>
 <main>
   <header>
-    <h1>Gold-set labelling <span id="who" class="progress"></span></h1>
+    <h1><span id="title">Gold-set labelling</span> <span id="who" class="progress"></span></h1>
     <div class="progress" id="progress" aria-live="polite"></div>
   </header>
   <div class="bar" aria-hidden="true"><div id="barfill"></div></div>
@@ -45,6 +48,7 @@
   <section class="card" id="card" aria-live="polite">
     <div class="meta" id="meta"></div>
     <div class="text" id="text"></div>
+    <div class="proposals" id="proposals" hidden></div>
 
     <div class="row" role="group" aria-label="Sentiment">
       <span class="label">Sentiment</span>
@@ -72,6 +76,10 @@
     <div class="status" id="status" role="status"></div>
   </section>
 
+  <details id="modehelp" hidden open>
+    <summary>Keys for this mode</summary>
+    <p id="modehelptext"></p>
+  </details>
   <details>
     <summary>Keys</summary>
     <p>Pick a sentiment and a language, in either order: the label saves and moves on once both are set
@@ -83,12 +91,51 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
-let items = [], labels = {}, idx = 0, sessionCount = 0;
+let items = [], labels = {}, idx = 0, sessionCount = 0, mode = 'label';
 let draft = { sentiment: null, lang: null, flags: new Set() };
 
 const S_KEYS = { '1': 'positive', '2': 'negative', '3': 'neutral', '4': 'mixed', 's': 'skip' };
 const L_KEYS = { e: 'en', n: 'ne_rom', m: 'ne_en_mix', h: 'hi_rom', d: 'ne_dev', i: 'hi_dev', o: 'other' };
 const F_KEYS = { x: 'sarcasm', u: 'unsure' };
+const fmt = (l) => `${l.sentiment}${l.lang ? ' · ' + l.lang : ''}` + (l.flags && l.flags.length ? ' · ' + l.flags.join(', ') : '');
+
+// Proposal panel for resolve / spotcheck modes (built with textContent only).
+function renderProposals(it) {
+  const box = $('proposals');
+  box.hidden = mode === 'label';
+  if (mode === 'label') return;
+  box.replaceChildren();
+  const addRow = (key, text, onClick) => {
+    const row = document.createElement('div'); row.className = 'row';
+    const b = document.createElement('button');
+    const k = document.createElement('kbd'); k.textContent = key;
+    b.append(k, document.createTextNode(text));
+    b.addEventListener('click', onClick);
+    row.append(b); box.append(row);
+  };
+  const hint = document.createElement('div'); hint.className = 'hint';
+  if (mode === 'resolve') {
+    addRow('A', `Proposal A: ${fmt(it.a)}`, () => pick('A'));
+    addRow('B', `Proposal B: ${fmt(it.b)}`, () => pick('B'));
+    hint.textContent = 'Neither? Type your own label below (sentiment + language).';
+  } else {
+    addRow('Y', `✓ Correct: ${fmt(it.agreed)}`, () => confirmAgreed());
+    hint.textContent = '✗ Wrong? Just type your sentiment (1–4, S). The language stays as shown unless you press a language key first.';
+  }
+  box.append(hint);
+}
+
+function pick(which) {
+  const p = items[idx][which.toLowerCase()];
+  draft = { sentiment: p.sentiment, lang: p.lang, flags: new Set(p.flags || []) };
+  save({ choice: which });
+}
+
+function confirmAgreed() {
+  const p = items[idx].agreed;
+  draft = { sentiment: p.sentiment, lang: p.lang, flags: new Set(p.flags || []) };
+  save({ verdict: 'correct' });
+}
 
 function firstUnlabelled() {
   const i = items.findIndex((it) => !labels[it.item_id]);
@@ -105,6 +152,7 @@ function render() {
   const it = items[idx], saved = labels[it.item_id];
   $('meta').textContent = `#${idx + 1}` + (it.video_title ? ` · video: ${it.video_title}` : '');
   $('text').textContent = it.text;   // textContent: never interpreted as HTML
+  renderProposals(it);
   document.querySelectorAll('[data-s]').forEach((b) => b.setAttribute('aria-pressed', String(draft.sentiment === b.dataset.s)));
   document.querySelectorAll('[data-l]').forEach((b) => b.setAttribute('aria-pressed', String(draft.lang === b.dataset.l)));
   document.querySelectorAll('[data-f]').forEach((b) => b.setAttribute('aria-pressed', String(draft.flags.has(b.dataset.f))));
@@ -114,8 +162,9 @@ function render() {
     st.innerHTML = '';
     const span = document.createElement('span');
     span.className = 'saved';
-    span.textContent = `Saved: ${saved.sentiment}${saved.lang ? ' · ' + saved.lang : ''}` +
-                       (saved.flags && saved.flags.length ? ' · ' + saved.flags.join(', ') : '') +
+    span.textContent = `Saved: ${fmt(saved)}` +
+                       (saved.choice ? ` · choice ${saved.choice}` : '') +
+                       (saved.verdict ? ` · ${saved.verdict === 'correct' ? '✓ correct' : '✗ wrong'}` : '') +
                        ' (press keys to change)';
     st.appendChild(span);
   } else if (draft.sentiment && !draft.lang) {
@@ -135,9 +184,9 @@ function go(i) {
   render();
 }
 
-async function save() {
+async function save(extra = {}) {
   const it = items[idx];
-  const rec = { item_id: it.item_id, sentiment: draft.sentiment, lang: draft.lang, flags: [...draft.flags] };
+  const rec = { item_id: it.item_id, sentiment: draft.sentiment, lang: draft.lang, flags: [...draft.flags], ...extra };
   try {
     const r = await fetch('/api/label', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                                           body: JSON.stringify(rec) });
@@ -152,8 +201,20 @@ async function save() {
   go(idx + 1);
 }
 
+const same = (a, b) => a.sentiment === b.sentiment && (a.sentiment === 'skip' || a.lang === b.lang);
+
 function maybeSave() {
-  if (draft.sentiment === 'skip' || (draft.sentiment && draft.lang)) save(); else render();
+  const it = items[idx];
+  if (mode === 'spotcheck' && draft.sentiment) {
+    // Typing a sentiment = "this is my label"; language defaults to the agreed one.
+    if (!draft.lang) draft.lang = it.agreed.lang;
+    return save({ verdict: same(draft, it.agreed) ? 'correct' : 'wrong' });
+  }
+  if (!(draft.sentiment === 'skip' || (draft.sentiment && draft.lang))) return render();
+  if (mode === 'resolve') {
+    return save({ choice: same(draft, it.a) ? 'A' : same(draft, it.b) ? 'B' : 'other' });
+  }
+  save();
 }
 
 function setSentiment(s) { draft.sentiment = s; maybeSave(); }
@@ -163,7 +224,9 @@ function toggleFlag(f) { draft.flags.has(f) ? draft.flags.delete(f) : draft.flag
 document.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || idx >= items.length && !['ArrowLeft', 'Backspace'].includes(e.key)) return;
   const k = e.key.toLowerCase();
-  if (k in S_KEYS) setSentiment(S_KEYS[k]);
+  if (mode === 'resolve' && (k === 'a' || k === 'b')) pick(k.toUpperCase());
+  else if (mode === 'spotcheck' && k === 'y') confirmAgreed();
+  else if (k in S_KEYS) setSentiment(S_KEYS[k]);
   else if (k in L_KEYS) setLang(L_KEYS[k]);
   else if (k in F_KEYS) toggleFlag(F_KEYS[k]);
   else if (e.key === 'ArrowLeft' || e.key === 'Backspace') go(idx - 1);
@@ -177,7 +240,15 @@ document.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click',
 document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => toggleFlag(b.dataset.f)));
 
 fetch('/api/state').then((r) => r.json()).then((st) => {
-  items = st.items; labels = st.labels;
+  items = st.items; labels = st.labels; mode = st.mode || 'label';
+  if (mode !== 'label') {
+    $('title').textContent = mode === 'resolve' ? 'Resolve disagreements' : 'Spot-check agreed labels';
+    $('modehelp').hidden = false;
+    $('modehelptext').textContent = mode === 'resolve'
+      ? 'Two independent labellers disagreed on these comments. Their labels are shown as A and B in random order (A is not always the same labeller). Press A or B to accept one, or type a different label: sentiment 1–4/S plus language E N M H D I O.'
+      : 'Both labellers agreed on these labels. Press Y if the label is correct. If it is wrong, type the right sentiment (1–4, S); press a language key first only if the language is also wrong.';
+    $('donemsg').textContent = 'All items done. You can close this tab (← to review).';
+  }
   $('who').textContent = `· ${st.annotator}`;
   go(firstUnlabelled());
 });

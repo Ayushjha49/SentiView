@@ -2,13 +2,20 @@
 label_server.py — tiny local labelling tool for the gold set (Stage 2).
 
 USAGE (from the repo root):
-    venv/bin/python labeling/label_server.py \
-        --items data/gold/blind100_items.jsonl \
-        --out   data/gold/labels_owner_blind.jsonl
+    venv/bin/python labeling/label_server.py --mode resolve \
+        --items data/gold/resolve_v1_items.jsonl --out data/gold/resolve_v1_owner.jsonl
+    venv/bin/python labeling/label_server.py --mode spotcheck \
+        --items data/gold/spotcheck_v1_items.jsonl --out data/gold/spotcheck_v1_owner.jsonl
 then open http://127.0.0.1:8765
 
-- Items file: JSON lines with at least {"item_id", "text"}; optional "video_title".
-  It contains NO proposed labels (blind labelling).
+Modes
+- label     (default) blind labelling. Items: {"item_id", "text", optional "video_title"}.
+- resolve   items also carry "a" and "b": two proposed labels {sentiment, lang, flags}.
+            Key A or B accepts that proposal; or type a different label.
+            Records carry choice = "A" | "B" | "other".
+- spotcheck items also carry "agreed": the label both passes agreed on.
+            Key Y = correct; typing a sentiment records your label (verdict "wrong"
+            if it differs from the agreed one, "correct" if it is the same).
 - Output: one JSON line per action, appended; the last line per item_id wins,
   so you can go back and change a label. Resumes where you stopped.
 - Binds to 127.0.0.1 only. Standard library only.
@@ -27,14 +34,25 @@ FLAGS = {'sarcasm', 'unsure'}
 _lock = threading.Lock()
 
 
-def load_items(path: Path) -> list:
+MODES = ('label', 'resolve', 'spotcheck')
+PROPOSAL_FIELDS = {'label': (), 'resolve': ('a', 'b'), 'spotcheck': ('agreed',)}
+
+
+def load_items(path: Path, mode: str = 'label') -> list:
     items = [json.loads(l) for l in path.read_text(encoding='utf-8').splitlines() if l.strip()]
     for it in items:
         if 'item_id' not in it or 'text' not in it:
             raise SystemExit(f'{path}: every line needs item_id and text')
     # Only what the labeller needs to see; anything else (e.g. strata) stays hidden.
-    return [{'item_id': it['item_id'], 'text': it['text'], 'video_title': it.get('video_title', '')}
-            for it in items]
+    out = []
+    for it in items:
+        rec = {'item_id': it['item_id'], 'text': it['text'], 'video_title': it.get('video_title', '')}
+        for f in PROPOSAL_FIELDS[mode]:
+            if f not in it:
+                raise SystemExit(f'{path}: mode {mode} needs field "{f}" on every line')
+            rec[f] = it[f]
+        out.append(rec)
+    return out
 
 
 def load_labels(path: Path) -> dict:
@@ -47,7 +65,7 @@ def load_labels(path: Path) -> dict:
     return labels
 
 
-def make_handler(items, out_path: Path, annotator: str):
+def make_handler(items, out_path: Path, annotator: str, mode: str = 'label'):
     ids = {it['item_id'] for it in items}
 
     class Handler(BaseHTTPRequestHandler):
@@ -66,7 +84,8 @@ def make_handler(items, out_path: Path, annotator: str):
             if self.path in ('/', '/index.html'):
                 return self._send(200, (HERE / 'index.html').read_bytes(), 'text/html; charset=utf-8')
             if self.path == '/api/state':
-                return self._send(200, {'items': items, 'labels': load_labels(out_path), 'annotator': annotator})
+                return self._send(200, {'items': items, 'labels': load_labels(out_path),
+                                        'annotator': annotator, 'mode': mode})
             self._send(404, {'error': 'not found'})
 
         def do_POST(self):
@@ -79,11 +98,16 @@ def make_handler(items, out_path: Path, annotator: str):
                 assert rec.get('lang') in LANGS | {None}
                 assert rec['sentiment'] == 'skip' or rec.get('lang') in LANGS
                 assert set(rec.get('flags', [])) <= FLAGS
+                if mode == 'resolve':
+                    assert rec.get('choice') in ('A', 'B', 'other')
+                if mode == 'spotcheck':
+                    assert rec.get('verdict') in ('correct', 'wrong')
             except Exception:
                 return self._send(400, {'error': 'invalid label'})
+            extra = {k: rec[k] for k in ('choice', 'verdict') if k in rec}
             rec = {'item_id': rec['item_id'], 'sentiment': rec['sentiment'], 'lang': rec.get('lang'),
-                   'flags': sorted(set(rec.get('flags', []))), 'annotator': annotator,
-                   'ts': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+                   'flags': sorted(set(rec.get('flags', []))), **extra, 'annotator': annotator,
+                   'mode': mode, 'ts': datetime.now(timezone.utc).isoformat(timespec='seconds')}
             with _lock, out_path.open('a', encoding='utf-8') as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + '\n')
             self._send(200, {'ok': True})
@@ -97,13 +121,14 @@ def main():
     ap.add_argument('--out', required=True)
     ap.add_argument('--annotator', default='owner')
     ap.add_argument('--port', type=int, default=8765)
+    ap.add_argument('--mode', choices=MODES, default='label')
     args = ap.parse_args()
-    items = load_items(Path(args.items))
+    items = load_items(Path(args.items), args.mode)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    srv = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(items, out, args.annotator))
+    srv = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(items, out, args.annotator, args.mode))
     done = len(load_labels(out))
-    print(f'{len(items)} items, {done} already labelled → http://127.0.0.1:{args.port}  (Ctrl+C to stop)')
+    print(f'[{args.mode}] {len(items)} items, {done} already labelled → http://127.0.0.1:{args.port}  (Ctrl+C to stop)')
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
