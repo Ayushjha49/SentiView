@@ -1,0 +1,7 @@
+# Training / analysis dependencies (includes everything needed to serve).
+-r serve.txt
+
+pandas==3.0.1
+matplotlib==3.10.8
+seaborn==0.13.2
+tqdm==4.67.3

@@ -47,8 +47,8 @@ Works well on comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas h
 │   ├── components/
 │   └── styles/
 ├── data/                       # gitignored
-├── requirements.txt
-└── .env.example
+├── requirements.txt          # → requirements/serve.txt + requirements/train.txt (pinned)
+└── backend/.env.example
 ```
 
 ---
@@ -69,7 +69,8 @@ cd frontend && npm install
 
 **2. Environment**
 ```bash
-cp .env.example backend/.env
+cp backend/.env.example backend/.env
+cp frontend/.env.local.example frontend/.env.local
 # add your YOUTUBE_API_KEY to backend/.env
 ```
 
