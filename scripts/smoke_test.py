@@ -44,6 +44,17 @@ def scrub(text: str) -> str:
     return KEY_RE.sub(r'\1<redacted>', text or '')
 
 
+sys.path.insert(0, str(ROOT / 'backend' / 'src'))
+from lang_markers import ENGLISH, NEPALI, HINDI, _TOKEN_RE  # noqa: E402
+
+
+def marker_counts(text: str) -> dict:
+    """Language hint for a sample comment without storing its text."""
+    toks = [t.replace("'", '') for t in _TOKEN_RE.findall(text.lower())]
+    return {'ne': sum(t in NEPALI for t in toks), 'hi': sum(t in HINDI for t in toks),
+            'en': sum(t in ENGLISH for t in toks), 'tokens': len(toks)}
+
+
 def fingerprint(text: str) -> str:
     return hashlib.sha1(text.encode('utf-8')).hexdigest()[:12]
 
@@ -195,7 +206,7 @@ def analyze(base: str, video: dict, mode: str, max_comments: int, pid: int | Non
         # but never the comment text itself.
         for k, v in body.items():
             if k in ('top_positive', 'top_negative'):
-                rec[k] = [{'sha1': fingerprint(t), 'chars': len(t)} for t in v]
+                rec[k] = [{'sha1': fingerprint(t), 'chars': len(t), 'markers': marker_counts(t)} for t in v]
             elif k != 'thumbnail':
                 rec[k] = v
     else:
