@@ -17,7 +17,7 @@ import string
 import unicodedata
 import pickle
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 
 # ── Common romanized Nepali stopwords ──────────────────────────────────────
@@ -31,16 +31,65 @@ NEPALI_ROMAN_STOPWORDS = {
     'dherai', 'thora', 'ekdam', 'ekdamai',
 }
 
-# Common spam patterns in YouTube comments
+# Spam patterns in YouTube comments (matched case-insensitively).
+# Deliberately narrow: earlier versions dropped any comment that merely
+# *contained* "please subscribe" or "first comment", which also removed
+# legitimate comments such as "first comment I've ever written, love this".
 SPAM_PATTERNS = [
-    r'sub\s*4\s*sub',
-    r'sub\s*back',
-    r'check\s*out\s*my\s*channel',
-    r'visit\s*my\s*channel',
-    r'please\s*subscribe',
-    r'first\s*comment',
-    r'\b(?:f+i+r+s+t+|1st)\s+comment\b',
+    r'\bsub\s*(?:4|for)\s*sub\b',                                   # sub4sub / sub for sub
+    r'\bsub\s*back\b',                                              # "sub back"
+    r'\b(?:check\s*out|visit|subscribe\s*to)\s*my\s*channel\b',     # self-promotion
+    r'^\W*(?:please\s+|pls\s+|plz\s+)?subscribe(?:\s+(?:to\s+)?me)?\W*$',  # comment is only "subscribe"
+    r'^\W*(?:f+i+r+s+t+|1st)(?:\s+comment)?\W*$',                     # comment is only "first"
 ]
+# Module-level so that unpickled cleaners (whose compiled _spam_re was saved
+# at training time) also use the current patterns.
+SPAM_RE = re.compile('|'.join(SPAM_PATTERNS), re.IGNORECASE)
+
+_DEVANAGARI_RE = re.compile(r'[\u0900-\u097F]')
+
+
+def _is_latin_letter(ch: str) -> bool:
+    return ch.isascii() or unicodedata.name(ch, '').startswith('LATIN')
+
+
+def skip_reason(raw: str, cleaner: 'TextCleaner') -> Optional[str]:
+    """
+    Decide whether a fetched comment should be excluded from classification.
+
+    Returns None if the comment should be classified, otherwise one of:
+      'empty_from_api'   the API returned no text (e.g. sticker/GIF-only comments)
+      'spam'             matches SPAM_PATTERNS
+      'devanagari'       no usable Latin-script text, contains Devanagari (unsupported
+                         by the current models; audit DA-08)
+      'other_script'     only non-Latin letters (Malayalam, Arabic, ...)
+      'no_usable_text'   nothing left after cleaning (emoji-only, numbers, too short)
+
+    `cleaner` should be a cleaner WITHOUT stopword removal, so that a valid
+    comment is never skipped just because it consists of stopwords.
+    """
+    if not isinstance(raw, str) or not raw.strip():
+        return 'empty_from_api'
+    if SPAM_RE.search(unicodedata.normalize('NFKC', raw).strip()):
+        return 'spam'
+
+    letters = [c for c in raw if c.isalpha()]
+    n_latin = sum(_is_latin_letter(c) for c in letters)
+    cleaned = cleaner.clean(raw)
+
+    has_devanagari = bool(_DEVANAGARI_RE.search(raw))
+    if cleaned and not (letters and n_latin == 0):
+        return None
+    # Either nothing survived cleaning, or what survived is only emoji words /
+    # digits from a comment whose letters are all non-Latin.
+    if has_devanagari:
+        return 'devanagari'
+    if letters and n_latin == 0:
+        return 'other_script'
+    return 'no_usable_text'
+
+
+SKIP_REASONS = ('empty_from_api', 'spam', 'devanagari', 'other_script', 'no_usable_text')
 
 
 class TextCleaner:
@@ -122,7 +171,7 @@ class TextCleaner:
         text = text.lower()
 
         # 9. Spam detection — mark as neutral noise
-        if self.remove_spam and self._spam_re.search(text):
+        if self.remove_spam and SPAM_RE.search(text.strip()):
             return ''
 
         # 10. Normalize laughs
