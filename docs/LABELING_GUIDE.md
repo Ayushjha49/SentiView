@@ -1,6 +1,6 @@
 # Labelling guide — gold set v1 (draft)
 
-Status: **draft v0.1**. We refine it after comparing the blind double-labelled 100 rows (Cohen's κ, Stage 2.1). Any change is recorded at the bottom with the reason.
+Status: **v0.1**, used for both independent labelling passes of gold set v1 (method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
 
 ## The question
 **What attitude does the commenter express, overall, in this comment?** Judge only the text, as a typical viewer of that video would read it. The video title is shown for context; don't guess at intent the text doesn't show.
@@ -21,7 +21,7 @@ Decision rules:
 4. **Sarcasm:** label the intended meaning and set flag X ("Wow, great job ruining the song" → Negative + X).
 5. **Emoji:** count them as words (😂 on a joke = positive amusement; 😡 = negative). Emoji-only comments: label them if the meaning is clear; otherwise Neutral.
 6. **Attitude toward a third party** (e.g. a politician in a news video) counts: label the commenter's attitude.
-7. If you hesitate between two labels for more than a few seconds, pick the better one and set **U (unsure)**. Unsure rows are reviewed in the κ discussion.
+7. If you hesitate between two labels for more than a few seconds, pick the better one and set **U (unsure)**. Unsure rows get extra attention in review.
 
 ## Language (pick one; required unless skipping)
 | Key | Tag | Meaning |
@@ -41,7 +41,7 @@ Tips: single English loanwords (video, song, bro) don't make a comment "mixed". 
 - **U unsure:** you're not confident in the label.
 
 ## What not to do
-- Don't look at model predictions or the other annotator's labels before the blind round is finished.
+- Don't look at model predictions or the other annotator's labels while labelling.
 - Don't label the video; label the comment.
 - Don't spend more than ~15 s on one comment: use U.
 

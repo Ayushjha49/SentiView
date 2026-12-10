@@ -30,3 +30,10 @@ _Status: notes (Stage 2). Completed in Stage 3 (DA-06). The dataset itself is no
 
 ## Licence
 Unknown; to be confirmed by the owner before any public release of the data (the data is not published; only models trained on it).
+
+## Gold evaluation set v1 (Stage 2.1)
+- **Source:** 500 real top-level YouTube comments from 45 videos (`scripts/gold/videos_v1.json`), fetched 2026-12-11 with order=relevance. No synthetic or training-set text: comments identical (after normalisation) to a training row were excluded.
+- **Storage:** only `comment_id, video_id`, labels and flags are committed (`data/gold/gold_v1_labels.csv`, once final). Comment text stays in gitignored files and can be re-fetched by ID. No author names are stored.
+- **Sampling:** stratified by a heuristic language guess, ≤25 comments per video and ≤40 per channel. **Negative oversampling:** up to 35% of each Latin-script stratum was drawn from comments the v1 ML ensemble predicted as negative. Class proportions in the gold set therefore do **not** reflect real YouTube comment sections; use macro-F1, not accuracy, as the headline metric.
+- **Labelling method:** two independent passes over all 500 items following `docs/LABELING_GUIDE.md`: pass A by an LLM annotator, pass B by a separate subagent that saw only the guide and the comments (not pass A, its reasoning, model predictions or the sampling metadata). Agreement: Cohen's κ = 0.812 for sentiment (5 labels), 0.945 for language; lowest for Hinglish (0.615). The project owner resolves every disagreement and spot-checks 30 agreed items weighted to Romanized Nepali and Hinglish; if more than 4 of 30 are wrong, the guide is revised and that language group relabelled.
+- **Known limitation:** both passes are model judgements and may share blind spots; the owner's review is the human check. Romanized Hindi and NE-EN code-mixed are below their target counts in v1.
