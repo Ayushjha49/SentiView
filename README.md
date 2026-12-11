@@ -102,13 +102,15 @@ Open http://localhost:3000
 
 ## Models
 
-| Model | Test Accuracy |
-|-------|--------------|
-| ML Ensemble (LR + SVM + XGB) | ~82-86% |
-| BiLSTM + Attention | ~85-91% |
-| ML + DL combined (default) | ~87-92% |
+Measured on the hand-checked gold set (662 YouTube comments, `python -m eval.evaluate --model all`, see `reports/eval_baselines_2026-12-11.md`). Primary metric = macro-F1 averaged over Romanized Nepali, Nepali-English mix, Romanized Hindi and English.
 
-The BiLSTM model handles romanized/code-mixed text significantly better than the ML models because it learns word representations from scratch and processes context bidirectionally. The combined ensemble is used by default.
+| Model | Primary macro-F1 [95% CI] | Accuracy (Latin-script rows) |
+|-------|--------------|------|
+| ML Ensemble (LR + SVM + XGB) | 0.571 [0.520, 0.613] | 0.590 |
+| BiLSTM + Attention | 0.593 [0.543, 0.636] | 0.624 |
+| ML + DL combined (default) | 0.592 [0.541, 0.632] | 0.618 |
+
+The differences between the three are inside the confidence intervals. The combined ensemble is used by default. Devanagari-only comments are skipped (the models were not trained on Devanagari).
 
 ---
 

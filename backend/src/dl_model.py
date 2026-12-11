@@ -13,9 +13,7 @@ WHY BILSTM BEATS ML ON THIS DATASET?
   3. Attention focuses on "ramro", "loved" while ignoring filler words
   4. Handles OOV romanized words better (embedding interpolation)
 
-EXPECTED ACCURACY: 85-91% on 125k romanized/code-mixed dataset
-  vs Ensemble ML: 82-86%
-  → DL wins by ~3-5% on this type of multilingual text
+Measured accuracy: see reports/eval_baselines_*.md (gold set, Stage 2).
 """
 
 import os
