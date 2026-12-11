@@ -31,6 +31,7 @@ data/processed/
 # only the final IDs + labels file is committed (YouTube ToS-friendly).
 data/gold/*
 !data/gold/gold_v1_labels.csv
+!data/gold/gold_v1_split.csv
 
 # Logs
 logs/

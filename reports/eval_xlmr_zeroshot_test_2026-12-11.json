@@ -1,0 +1,493 @@
+{
+  "config": "xlmr_zeroshot",
+  "description": "external predictions: data/gold/preds_xlmr_zeroshot_raw.csv",
+  "split": "_test",
+  "gold_file": "data/gold/gold_v1.jsonl",
+  "gold_items": 513,
+  "date": "2026-12-11",
+  "primary_metric": {
+    "definition": "mean macro-F1 over ne_rom, ne_en_mix, hi_rom, en (equal weight)",
+    "value": 0.6133531853238734
+  },
+  "overall_latin": {
+    "n": 437,
+    "accuracy": 0.7093821510297483,
+    "macro_f1": 0.6407218177905415,
+    "per_class": {
+      "negative": {
+        "precision": 0.5576923076923077,
+        "recall": 0.725,
+        "f1": 0.6304347826086957,
+        "support": 80
+      },
+      "neutral": {
+        "precision": 0.6417910447761194,
+        "recall": 0.36134453781512604,
+        "f1": 0.46236559139784944,
+        "support": 119
+      },
+      "positive": {
+        "precision": 0.7857142857142857,
+        "recall": 0.8781512605042017,
+        "f1": 0.8293650793650794,
+        "support": 238
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "negative",
+        "neutral",
+        "positive"
+      ],
+      "rows_gold_cols_pred": [
+        [
+          58,
+          11,
+          11
+        ],
+        [
+          30,
+          43,
+          46
+        ],
+        [
+          16,
+          13,
+          209
+        ]
+      ]
+    },
+    "ece": 0.11867025171624714
+  },
+  "per_language": {
+    "ne_rom": {
+      "n": 71,
+      "accuracy": 0.6197183098591549,
+      "macro_f1": 0.5679824561403509,
+      "per_class": {
+        "negative": {
+          "precision": 0.4782608695652174,
+          "recall": 0.7333333333333333,
+          "f1": 0.5789473684210527,
+          "support": 15
+        },
+        "neutral": {
+          "precision": 0.6,
+          "recall": 0.2727272727272727,
+          "f1": 0.375,
+          "support": 22
+        },
+        "positive": {
+          "precision": 0.7105263157894737,
+          "recall": 0.7941176470588235,
+          "f1": 0.75,
+          "support": 34
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "negative",
+          "neutral",
+          "positive"
+        ],
+        "rows_gold_cols_pred": [
+          [
+            11,
+            2,
+            2
+          ],
+          [
+            7,
+            6,
+            9
+          ],
+          [
+            5,
+            2,
+            27
+          ]
+        ]
+      },
+      "ece": 0.1900591549295775
+    },
+    "ne_en_mix": {
+      "n": 73,
+      "accuracy": 0.8082191780821918,
+      "macro_f1": 0.6791855203619909,
+      "per_class": {
+        "negative": {
+          "precision": 0.7692307692307693,
+          "recall": 0.8333333333333334,
+          "f1": 0.8,
+          "support": 12
+        },
+        "neutral": {
+          "precision": 0.6,
+          "recall": 0.25,
+          "f1": 0.35294117647058826,
+          "support": 12
+        },
+        "positive": {
+          "precision": 0.8363636363636363,
+          "recall": 0.9387755102040817,
+          "f1": 0.8846153846153846,
+          "support": 49
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "negative",
+          "neutral",
+          "positive"
+        ],
+        "rows_gold_cols_pred": [
+          [
+            10,
+            2,
+            0
+          ],
+          [
+            0,
+            3,
+            9
+          ],
+          [
+            3,
+            0,
+            46
+          ]
+        ]
+      },
+      "ece": 0.2713575342465753
+    },
+    "hi_rom": {
+      "n": 85,
+      "accuracy": 0.5058823529411764,
+      "macro_f1": 0.49849344204182916,
+      "per_class": {
+        "negative": {
+          "precision": 0.53125,
+          "recall": 0.7083333333333334,
+          "f1": 0.6071428571428571,
+          "support": 24
+        },
+        "neutral": {
+          "precision": 0.5714285714285714,
+          "recall": 0.21052631578947367,
+          "f1": 0.3076923076923077,
+          "support": 38
+        },
+        "positive": {
+          "precision": 0.46153846153846156,
+          "recall": 0.782608695652174,
+          "f1": 0.5806451612903226,
+          "support": 23
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "negative",
+          "neutral",
+          "positive"
+        ],
+        "rows_gold_cols_pred": [
+          [
+            17,
+            4,
+            3
+          ],
+          [
+            12,
+            8,
+            18
+          ],
+          [
+            3,
+            2,
+            18
+          ]
+        ]
+      },
+      "ece": 0.0904529411764706
+    },
+    "en": {
+      "n": 181,
+      "accuracy": 0.7790055248618785,
+      "macro_f1": 0.7077513227513227,
+      "per_class": {
+        "negative": {
+          "precision": 0.5882352941176471,
+          "recall": 0.6896551724137931,
+          "f1": 0.6349206349206349,
+          "support": 29
+        },
+        "neutral": {
+          "precision": 0.6764705882352942,
+          "recall": 0.5609756097560976,
+          "f1": 0.6133333333333333,
+          "support": 41
+        },
+        "positive": {
+          "precision": 0.8672566371681416,
+          "recall": 0.8828828828828829,
+          "f1": 0.875,
+          "support": 111
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "negative",
+          "neutral",
+          "positive"
+        ],
+        "rows_gold_cols_pred": [
+          [
+            20,
+            3,
+            6
+          ],
+          [
+            9,
+            23,
+            9
+          ],
+          [
+            5,
+            8,
+            98
+          ]
+        ]
+      },
+      "ece": 0.0819138121546961
+    },
+    "other": {
+      "n": 27,
+      "accuracy": 0.8518518518518519,
+      "macro_f1": 0.7761904761904761,
+      "per_class": {
+        "negative": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 0
+        },
+        "neutral": {
+          "precision": 0.75,
+          "recall": 0.5,
+          "f1": 0.6,
+          "support": 6
+        },
+        "positive": {
+          "precision": 0.9523809523809523,
+          "recall": 0.9523809523809523,
+          "f1": 0.9523809523809523,
+          "support": 21
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "negative",
+          "neutral",
+          "positive"
+        ],
+        "rows_gold_cols_pred": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            2,
+            3,
+            1
+          ],
+          [
+            0,
+            1,
+            20
+          ]
+        ]
+      },
+      "ece": 0.1786259259259259
+    },
+    "ne_dev": {
+      "n": 48,
+      "accuracy": 0.875,
+      "macro_f1": 0.8193081573991475,
+      "per_class": {
+        "negative": {
+          "precision": 0.8,
+          "recall": 0.8888888888888888,
+          "f1": 0.8421052631578947,
+          "support": 9
+        },
+        "neutral": {
+          "precision": 0.6666666666666666,
+          "recall": 0.6666666666666666,
+          "f1": 0.6666666666666666,
+          "support": 9
+        },
+        "positive": {
+          "precision": 0.9655172413793104,
+          "recall": 0.9333333333333333,
+          "f1": 0.9491525423728814,
+          "support": 30
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "negative",
+          "neutral",
+          "positive"
+        ],
+        "rows_gold_cols_pred": [
+          [
+            8,
+            1,
+            0
+          ],
+          [
+            2,
+            6,
+            1
+          ],
+          [
+            0,
+            2,
+            28
+          ]
+        ]
+      },
+      "ece": 0.24343749999999997
+    },
+    "hi_dev": {
+      "n": 21,
+      "accuracy": 0.47619047619047616,
+      "macro_f1": 0.47313470842882605,
+      "per_class": {
+        "negative": {
+          "precision": 0.625,
+          "recall": 0.5555555555555556,
+          "f1": 0.5882352941176471,
+          "support": 9
+        },
+        "neutral": {
+          "precision": 0.4,
+          "recall": 0.2222222222222222,
+          "f1": 0.2857142857142857,
+          "support": 9
+        },
+        "positive": {
+          "precision": 0.375,
+          "recall": 1.0,
+          "f1": 0.5454545454545454,
+          "support": 3
+        }
+      },
+      "confusion_matrix": {
+        "labels": [
+          "negative",
+          "neutral",
+          "positive"
+        ],
+        "rows_gold_cols_pred": [
+          [
+            5,
+            3,
+            1
+          ],
+          [
+            3,
+            2,
+            4
+          ],
+          [
+            0,
+            0,
+            3
+          ]
+        ]
+      },
+      "ece": 0.1393333333333333
+    }
+  },
+  "devanagari": {
+    "n": 69,
+    "accuracy": 0.7536231884057971,
+    "macro_f1": 0.7026455026455026,
+    "per_class": {
+      "negative": {
+        "precision": 0.7222222222222222,
+        "recall": 0.7222222222222222,
+        "f1": 0.7222222222222222,
+        "support": 18
+      },
+      "neutral": {
+        "precision": 0.5714285714285714,
+        "recall": 0.4444444444444444,
+        "f1": 0.5,
+        "support": 18
+      },
+      "positive": {
+        "precision": 0.8378378378378378,
+        "recall": 0.9393939393939394,
+        "f1": 0.8857142857142857,
+        "support": 33
+      }
+    },
+    "confusion_matrix": {
+      "labels": [
+        "negative",
+        "neutral",
+        "positive"
+      ],
+      "rows_gold_cols_pred": [
+        [
+          13,
+          4,
+          1
+        ],
+        [
+          5,
+          8,
+          5
+        ],
+        [
+          0,
+          2,
+          31
+        ]
+      ]
+    },
+    "ece": 0.14615362318840586,
+    "share_skipped_by_app": 0.704225352112676,
+    "note": "metrics are on model output for all Devanagari rows; the app skips the share above and shows no prediction for them"
+  },
+  "latin_rows_skipped_by_app": {},
+  "mixed_rows": {
+    "n": 7,
+    "predicted": {
+      "negative": 5,
+      "neutral": 0,
+      "positive": 2
+    }
+  },
+  "bootstrap_95ci": {
+    "n_boot": 1000,
+    "seed": 0,
+    "primary_macro_f1": [
+      0.5543584645949591,
+      0.66164703227036
+    ],
+    "overall_macro_f1": [
+      0.5904431494489694,
+      0.688021579137182
+    ],
+    "overall_accuracy": [
+      0.6681350114416476,
+      0.7483409610983982
+    ]
+  },
+  "latency_ms_per_1k": 58538.53197282974,
+  "latency_note": "662 gold comments, one run after warm-up, batch 32, max_length 128, torch 2.15.0 CPU 4 threads, Apple M2, fp32"
+}

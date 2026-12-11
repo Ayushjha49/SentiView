@@ -181,15 +181,43 @@ def latency_per_1k(run, texts, repeats=3):
 
 
 # ── Main ─────────────────────────────────────────────────────────────────────
-def load_gold():
+SPLIT = ROOT / 'data' / 'gold' / 'gold_v1_split.csv'
+
+
+def load_gold(split='all'):
+    """Gold rows; split = all | dev | test (scripts/gold/split_gold.py). Tune on dev only."""
     if not GOLD.exists():
         sys.exit(f'{GOLD} not found: run scripts/gold/finalize.py first')
-    return [json.loads(line) for line in GOLD.open()]
+    rows = [json.loads(line) for line in GOLD.open()]
+    if split == 'all':
+        return rows
+    keep = {r['item_id'] for r in csv.DictReader(SPLIT.open()) if r['split'] == split}
+    return [r for r in rows if r['item_id'] in keep]
 
 
-def evaluate(config, rows, cache, n_boot):
+def external_runner(path, rows):
+    """Probabilities computed elsewhere (e.g. a transformer in another environment).
+
+    CSV columns: item_id, p_negative, p_neutral, p_positive. Optional sidecar
+    <path>.json with {"latency_ms_per_1k": ..., "latency_note": ...}.
+    """
+    probs = {r['item_id']: [float(r['p_' + lab]) for lab in LABELS] for r in csv.DictReader(open(path))}
+    missing = [r['item_id'] for r in rows if r['item_id'] not in probs]
+    if missing:
+        sys.exit(f'{path}: {len(missing)} gold items missing, e.g. {missing[:3]}')
+    side = Path(str(path) + '.json')
+    meta = json.loads(side.read_text()) if side.exists() else {}
+    arr = np.array([probs[r['item_id']] for r in rows])
+    return (lambda texts: arr[:len(texts)]), meta
+
+
+def evaluate(config, rows, cache, n_boot, external=None, tag=''):
     from src.preprocess import TextCleaner, skip_reason
-    run = make_runner(config, cache)
+    meta = None
+    if external:
+        run, meta = external_runner(external, rows)
+    else:
+        run = make_runner(config, cache)
     texts = [r['text'] for r in rows]
     proba = np.asarray(run(texts))
     pred = np.array(LABELS)[proba.argmax(1)]
@@ -205,7 +233,8 @@ def evaluate(config, rows, cache, n_boot):
 
     res = {
         'config': config,
-        'description': CONFIGS[config],
+        'description': CONFIGS.get(config, f'external predictions: {external}'),
+        'split': tag,
         'gold_file': str(GOLD.relative_to(ROOT)),
         'gold_items': len(rows),
         'date': dt.date.today().isoformat(),
@@ -228,11 +257,13 @@ def evaluate(config, rows, cache, n_boot):
         'mixed_rows': {'n': int((~scored).sum()),
                        'predicted': {lab: int((pred[~scored] == lab).sum()) for lab in LABELS}},
         'bootstrap_95ci': bootstrap(y, yhat, lg, n_boot) if n_boot else None,
-        'latency_ms_per_1k': latency_per_1k(run, texts),
-        'latency_note': f'{len(texts)} gold comments, median of 3 runs after warm-up, '
-                        'models loaded, single process, Apple M2 CPU',
+        'latency_ms_per_1k': (meta or {}).get('latency_ms_per_1k') if meta is not None
+        else latency_per_1k(run, texts),
+        'latency_note': (meta or {}).get('latency_note', 'not measured') if meta is not None
+        else f'{len(texts)} gold comments, median of 3 runs after warm-up, '
+             'models loaded, single process, Apple M2 CPU',
     }
-    preds_path = ROOT / 'data' / 'gold' / f'preds_{config}.csv'
+    preds_path = ROOT / 'data' / 'gold' / f'preds_{config}{tag}.csv'
     with preds_path.open('w', newline='') as f:
         w = csv.writer(f)
         w.writerow(['item_id', 'gold', 'lang', 'pred', 'p_negative', 'p_neutral', 'p_positive', 'skip_reason'])
@@ -261,7 +292,7 @@ def summary_md(results):
             f"{pl['other']['macro_f1']:.3f}",
             f"{r['devanagari']['macro_f1']:.3f}",
             f"{r['overall_latin']['ece']:.3f}",
-            f"{r['latency_ms_per_1k']:.0f}",
+            f"{r['latency_ms_per_1k']:.0f}" if r['latency_ms_per_1k'] is not None else '—',
         ]) + ' |')
     return '\n'.join(lines)
 
@@ -270,21 +301,28 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--model', default='all', help='all, or one of: ' + ', '.join(CONFIGS))
     ap.add_argument('--boot', type=int, default=1000, help='bootstrap resamples (0 = none)')
+    ap.add_argument('--split', default='all', choices=['all', 'dev', 'test'],
+                    help='gold split (tune on dev only; test is for final scores)')
+    ap.add_argument('--external', action='append', default=[], metavar='NAME=CSV',
+                    help='score predictions computed elsewhere (repeatable)')
+    ap.add_argument('--tag', default='', help='suffix for output files, e.g. _pre_emoji_fix')
     args = ap.parse_args()
-    configs = list(CONFIGS) if args.model == 'all' else [args.model]
+    configs = [] if args.model == 'none' else list(CONFIGS) if args.model == 'all' else args.model.split(',')
     for c in configs:
         if c not in CONFIGS:
             sys.exit(f'unknown config {c}')
+    externals = dict(e.split('=', 1) for e in args.external)
 
     os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')
-    rows = load_gold()
+    rows = load_gold(args.split)
+    tag = ('' if args.split == 'all' else f'_{args.split}') + args.tag
     cache, results = {}, []
     date = dt.date.today().isoformat()
-    for c in configs:
+    for c in configs + list(externals):
         t0 = time.time()
-        r = evaluate(c, rows, cache, args.boot)
+        r = evaluate(c, rows, cache, args.boot, externals.get(c), tag)
         results.append(r)
-        out = ROOT / 'reports' / f'eval_{c}_{date}.json'
+        out = ROOT / 'reports' / f'eval_{c}{tag}_{date}.json'
         out.write_text(json.dumps(r, indent=2))
         b = r['bootstrap_95ci'] or {}
         print(f"{c:12s} primary {fmt_ci(r['primary_metric']['value'], b.get('primary_macro_f1'))}  "
@@ -293,7 +331,7 @@ def main():
 
     table = summary_md(results)
     print('\n' + table)
-    if args.model == 'all':
+    if args.model == 'all' and not externals and not tag:
         n = results[0]['overall_latin']['n']
         md = (f'# Baselines on gold v1 ({date})\n\n'
               f'Generated by `python -m eval.evaluate --model all`. Latin-script rows scored: {n} '

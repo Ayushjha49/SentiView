@@ -35,3 +35,28 @@ def test_skip_reason(raw, expected):
 def test_spam_patterns_do_not_drop_real_comments(text):
     assert SPAM_RE.search(text) is None
     assert skip_reason(text, CLEANER) is None
+
+
+# ── Emoji forms (Stage 2b, docs/ERROR_ANALYSIS.md §3) ────────────────────────
+@pytest.mark.parametrize('raw, expected', [
+    ('Superstar ❤❤❤', 'superstar love'),       # plain U+2764, no variation selector
+    ('love it ❤️', 'love it love'),  # with U+FE0F, as before
+    ('miss you 😢', 'miss you sad'),
+    ('great show ♥', 'great show love'),
+    ('party 🎉', 'party happy'),
+])
+def test_emoji_forms_become_words(raw, expected):
+    assert CLEANER.clean(raw) == expected
+
+
+def test_own_emoji_map_wins_over_extras():
+    c = TextCleaner()
+    c._emoji_map = {'❤️': ' adore '}
+    assert c.clean('nice ❤') == 'nice adore'
+
+
+def test_emoji_cache_not_pickled():
+    import pickle
+    c = TextCleaner()
+    c.clean('hi ❤')
+    assert '_emoji_items_cache' not in pickle.loads(pickle.dumps(c)).__dict__
