@@ -13,8 +13,12 @@ match the training data, and anything already in items_v1; <=25 per video and <=
 INCLUDING the v1 picks; up to 35% of each Latin-script group drawn from comments the v1 ML
 ensemble predicts as negative (stored only in topup_meta_v1.json, never shown to labellers).
 
-Output (gitignored): data/gold/items_v1_topup.jsonl, data/gold/topup_meta_v1.json
+Output (gitignored): data/gold/items_v1_<suffix>.jsonl, data/gold/<suffix>_meta_v1.json
+Second run (NE-EN mix, new fetch): --pool pool_v1_mix.jsonl,pool_v1_mix2.jsonl,pool_v1.jsonl --videos videos_v1_mix.json,videos_v1.json
+  --pick '{"ne_en_mix": 55}' --start 608 --suffix topup2. Words "nepal"/"nepali" no longer count
+as Nepali markers: in the first top-up they made "Love from Nepal" English comments look mixed.
 """
+import argparse
 import json
 import random
 import re
@@ -33,7 +37,7 @@ from src.preprocess import TextCleaner, skip_reason  # noqa: E402
 SEED = 20261212
 PICK = {'hi_dev': 10, 'hi_rom': 55, 'ne_en_mix': 60, 'other': 45}
 HINDI_VIDEO_CATS = {'hi_song', 'hi_tech', 'hi_comedy', 'neg_hi'}
-NEPALI_VIDEO_CATS = {'ne_song', 'ne_trailer', 'ne_tech', 'ne_cricket', 'neg_ne', 'ne_vlog', 'ne_podcast'}
+NEPALI_VIDEO_CATS = {'ne_song', 'ne_trailer', 'ne_tech', 'ne_cricket', 'neg_ne', 'ne_vlog', 'ne_podcast', 'ne_comedy'}
 # Hindi words that are not also common Romanized-Nepali words (unlike ko, ka, ki, hai, bhai, yaar).
 HINDI_ONLY = frozenset('''
 nahi nahin kya bahut bohot bhot accha acha achha kuch mera meri tera teri aap tum hum yeh woh kaise
@@ -45,6 +49,11 @@ que de la el los las es y por para con una muy pero esta este eu voce você muit
 sao são como mais tudo lindas amo te quiero gracias hermosa canción cancion mejor nunca
 ang ng sa ko mga yang dan ini itu tidak saya sangat bagus aku kamu
 '''.split()) - ENGLISH
+# On Nepali videos, common Nepali particles are reliable evidence too (they are left out of
+# lang_markers.NEPALI only because Hindi shares some of them).
+NEPALI_FOR_MIX = (NEPALI | frozenset('''ko ma ni lai le ta ho ra yo xu chu pani dai vayo vako bhako garne
+gareko garnu herna hera ramro sanga sathi'''.split())) - {'nepal', 'nepali'}
+MIX_MIN_EN_SHARE = 0.15
 # For the NE-EN check: Hindi words that never occur in Romanized Nepali (ho, hai, bhi, pe... do).
 HINDI_STRONG = HINDI_ONLY - frozenset('ho hu hai hain kar pe bhi toh wala wali sach diya'.split())
 _DEV_TOKEN_RE = re.compile(r'[ऀ-ॿ]+')
@@ -64,13 +73,15 @@ def tag(c, reason):
     if not toks:
         return None
     hi = sum(t in HINDI_ONLY for t in toks)
-    ne = sum(t in NEPALI for t in toks)
+    ne = sum(t in NEPALI_FOR_MIX for t in toks)
     en = sum(t in ENGLISH and t not in NEPALI and t not in HINDI_ONLY for t in toks)
     fo = sum(t in FOREIGN for t in toks)
     if cat in HINDI_VIDEO_CATS and hi >= 2 and ne == 0:
         return 'hi_rom'
     hi_strong = sum(t in HINDI_STRONG for t in toks)
-    if cat in NEPALI_VIDEO_CATS and ne >= 2 and hi_strong == 0 and en >= 2 and en / len(toks) >= 0.35:
+    en_mix = sum(t in ENGLISH and t not in NEPALI_FOR_MIX for t in toks)
+    if (cat in NEPALI_VIDEO_CATS and len(toks) >= 4 and ne >= 2 and hi_strong == 0 and en_mix >= 2
+            and en_mix / len(toks) >= MIX_MIN_EN_SHARE):
         return 'ne_en_mix'
     if fo >= 2 and fo / len(toks) >= 0.2 and ne == 0 and hi == 0:
         return 'other'
@@ -78,11 +89,26 @@ def tag(c, reason):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--pool', default='pool_v1.jsonl')
+    ap.add_argument('--videos', default='videos_v1.json')
+    ap.add_argument('--pick', default=json.dumps(PICK))
+    ap.add_argument('--start', type=int, default=501)
+    ap.add_argument('--suffix', default='topup')
+    args = ap.parse_args()
+    pick = json.loads(args.pick)
     G = ROOT / 'data' / 'gold'
-    pool = [json.loads(l) for l in (G / 'pool_v1.jsonl').read_text(encoding='utf-8').splitlines() if l]
-    v1_items = [json.loads(l) for l in (G / 'items_v1.jsonl').read_text(encoding='utf-8').splitlines() if l]
-    v1_meta = json.loads((G / 'sample_meta_v1.json').read_text())['items']
-    titles = {v['id']: v['title'] for v in json.loads((ROOT / 'scripts/gold/videos_v1.json').read_text())['videos']}
+    pool = [json.loads(l) for name in args.pool.split(',')
+            for l in (G / name).read_text(encoding='utf-8').splitlines() if l]
+    # Everything already sampled (v1 and earlier top-ups) is excluded and counts toward the caps.
+    v1_items, v1_meta = [], {}
+    for items_name, meta_name in (('items_v1.jsonl', 'sample_meta_v1.json'),
+                                  ('items_v1_topup.jsonl', 'topup_meta_v1.json')):
+        if (G / items_name).exists() and not (args.suffix == 'topup' and items_name.endswith('topup.jsonl')):
+            v1_items += [json.loads(l) for l in (G / items_name).read_text(encoding='utf-8').splitlines() if l]
+            v1_meta.update(json.loads((G / meta_name).read_text())['items'])
+    titles = {v['id']: v['title'] for name in args.videos.split(',')
+              for v in json.loads((ROOT / 'scripts/gold' / name).read_text())['videos']}
     cleaner = TextCleaner(remove_stopwords=False)
 
     import pandas as pd
@@ -149,7 +175,7 @@ def main():
             vids = nxt
         return got
 
-    for g, k in PICK.items():
+    for g, k in pick.items():
         n_neg = 0
         if g != 'hi_dev':
             n_neg = take([c for c in cands[g] if c.get('pred_neg')], int(round(k * NEG_SHARE)))
@@ -160,17 +186,17 @@ def main():
 
     rng.shuffle(chosen)
     items, meta = [], {}
-    for i, c in enumerate(chosen, 501):
+    for i, c in enumerate(chosen, args.start):
         iid = f'g{i:03d}'
         items.append({'item_id': iid, 'comment_id': c['comment_id'], 'video_id': c['video_id'],
                       'video_title': titles.get(c['video_id'], ''), 'text': c['text']})
         meta[iid] = {'comment_id': c['comment_id'], 'video_id': c['video_id'], 'cat': c['cat'],
-                     'channel': c['channel'], 'stratum_guess': next(g for g in PICK if c in cands[g]),
+                     'channel': c['channel'], 'stratum_guess': next(g for g in pick if c in cands[g]),
                      'pred_neg': c.get('pred_neg'), 'neg_oversampled': bool(c.get('neg_oversampled'))}
-    with (G / 'items_v1_topup.jsonl').open('w', encoding='utf-8') as f:
+    with (G / f'items_v1_{args.suffix}.jsonl').open('w', encoding='utf-8') as f:
         for it in items:
             f.write(json.dumps(it, ensure_ascii=False) + '\n')
-    (G / 'topup_meta_v1.json').write_text(json.dumps({'seed': SEED, 'pick': PICK, 'items': meta}, indent=1))
+    (G / f'{args.suffix}_meta_v1.json').write_text(json.dumps({'seed': SEED, 'pick': pick, 'items': meta}, indent=1))
     print(f'top-up items: {len(items)}  max per video {max(per_video.values())}  '
           f'max per channel {max(per_channel.values())}')
 

@@ -27,6 +27,7 @@ def main():
     ap.add_argument('--per-video', type=int, default=200)
     ap.add_argument('--max-units', type=int, default=120)
     ap.add_argument('--out', default=str(ROOT / 'data' / 'gold' / 'pool_v1.jsonl'))
+    ap.add_argument('--videos', default=str(ROOT / 'scripts' / 'gold' / 'videos_v1.json'))
     args = ap.parse_args()
 
     load_dotenv(ROOT / 'backend' / '.env')
@@ -35,7 +36,7 @@ def main():
         sys.exit('YOUTUBE_API_KEY not set')
     headers = {'X-Goog-Api-Key': key}
 
-    spec = json.loads((ROOT / 'scripts' / 'gold' / 'videos_v1.json').read_text())
+    spec = json.loads(Path(args.videos).read_text())
     if not spec.get('approved'):
         sys.exit('videos_v1.json is not approved')
     videos = spec['videos']

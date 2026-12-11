@@ -1,0 +1,96 @@
+{
+ "approved": true,
+ "note": "Approved 2026-12-11: small extra fetch (<=30 units) to raise the NE-EN code-mixed group toward 75. New channels only (MRB Vlogs, Sushant Pradhan, Takmebuda). Second step: +4 MRB Vlogs uploads (uploads list 2 units).",
+ "videos": [
+  {
+   "id": "k5nQc8rs0DA",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: aaja podcast ma ft Sajan Shrestha",
+   "comments": 998
+  },
+  {
+   "id": "-hItNkUTVEY",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: Subscriber ko phone check garnu paryo",
+   "comments": 1202
+  },
+  {
+   "id": "imDH-RI5ziY",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: Pasal ma Tharkayera Nikaldeyo",
+   "comments": 646
+  },
+  {
+   "id": "SLKQFSR82s4",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: Lost my FPV drone in the jungle",
+   "comments": 143
+  },
+  {
+   "id": "XuDq4DUCqCc",
+   "cat": "ne_podcast",
+   "title": "Sushant Pradhan Podcast: Election Might Postpone",
+   "comments": 39
+  },
+  {
+   "id": "1aNGIYsVj8k",
+   "cat": "ne_podcast",
+   "title": "Sushant Pradhan Podcast: Nepal's Current Reality",
+   "comments": 27
+  },
+  {
+   "id": "ujwqwMXwdvY",
+   "cat": "ne_podcast",
+   "title": "Sushant Pradhan Podcast: EP 407",
+   "comments": 23
+  },
+  {
+   "id": "f7qLKOa-QA8",
+   "cat": "ne_podcast",
+   "title": "Sushant Pradhan Podcast: Episode 107",
+   "comments": 14
+  },
+  {
+   "id": "RDz5IDDHka0",
+   "cat": "ne_podcast",
+   "title": "Sushant Pradhan Podcast: Directly elected PM?",
+   "comments": 12
+  },
+  {
+   "id": "srIL5Sw3zo0",
+   "cat": "ne_comedy",
+   "title": "Takme Buda: Ko Banchha Tamotarpati",
+   "comments": 433
+  },
+  {
+   "id": "J2ZXO0gJpnc",
+   "cat": "ne_comedy",
+   "title": "Takme Buda: Yes Baje",
+   "comments": 249
+  },
+  {
+   "id": "UIjZZVsSveA",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: Upper Dolpa Ride",
+   "comments": 903
+  },
+  {
+   "id": "iK4GMdN7TEM",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: Village vlog",
+   "comments": 520
+  },
+  {
+   "id": "_KDtH_FVGR8",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: Ko sanga jani Dolpa",
+   "comments": 513
+  },
+  {
+   "id": "Lew6qazC-S4",
+   "cat": "ne_vlog",
+   "title": "MRB Vlogs: Untouched Hidden Village in Nepal",
+   "comments": 485
+  }
+ ]
+}
