@@ -1,6 +1,6 @@
 # Labelling guide — gold set v1 (draft)
 
-Status: **v0.2** (rule 7 added after the owner's resolutions; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
+Status: **v0.3** (rule 7 added after the owner's resolutions in v0.2; NE vs NE-EN language rule in v0.3; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
 
 ## The question
 **What attitude does the commenter express, overall, in this comment?** Judge only the text, as a typical viewer of that video would read it. The video title is shown for context; don't guess at intent the text doesn't show.
@@ -41,7 +41,7 @@ Decision rules:
 | I | `hi_dev` | Hindi in Devanagari |
 | O | `other` | Other languages, emoji-only, numbers-only |
 
-Tips: single English loanwords (video, song, bro) don't make a comment "mixed". Nepali vs Hindi markers: *cha/xa, xaina, ramro, garnu, malai* (Nepali) vs *hai, nahi, accha, bhai, kya, mein* (Hindi). If the comment is mixed Nepali + Hindi, pick the dominant one.
+**Nepali vs Nepali-English mix (rule added v0.3, owner decision):** a Nepali comment is `ne_en_mix` if it contains **at least one English phrase of two or more words** ("enjoy your trip", "best of luck", "keep it up"). Single everyday loanwords on their own (video, movie, phone, content, song, bro, vlog, collab, nice) keep it `ne_rom`. Nepali vs Hindi markers: *cha/xa, xaina, ramro, garnu, malai* (Nepali) vs *hai, nahi, accha, bhai, kya, mein* (Hindi). If the comment is mixed Nepali + Hindi, pick the dominant one.
 
 ## Flags (optional)
 - **X sarcasm/irony:** the intended meaning differs from the literal one.
@@ -54,4 +54,5 @@ Tips: single English loanwords (video, song, bro) don't make a comment "mixed". 
 
 ## Change log
 - v0.1 (2026-12-11): first draft.
+- v0.3 (2026-12-11): language rule for Nepali vs Nepali-English mix (an English phrase of 2+ words makes it mixed; single loanwords don't). Reason: the two passes disagreed on 16 of 55 items in the NE-EN top-up (language κ 0.488). Applied to all existing gold items.
 - v0.2 (2026-12-11): added rule 7 (Neutral vs Positive) and tightened rules 2 and 5. Reason: in gold set v1, 36 of 56 disagreements were "neutral vs positive" on laughter/heart emoji, fear reactions, requests and personal stories; the owner chose Neutral in 33 of the 36. Of the 6 cases where one pass said Negative and the other Neutral (mild complaints, suggestions), the owner chose Neutral in 5. Rule 5's old example "😂 on a joke = positive amusement" contradicted these resolutions and was removed.
