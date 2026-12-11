@@ -193,6 +193,11 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - Error analysis: `docs/ERROR_ANALYSIS.md`. Main finding: errors are mostly implicit praise/criticism. The strict-positive definition mismatch accounts for at most ~0.06 primary F1. Bare ❤ (U+2764) and 😢 are deleted by the cleaner (134/662 gold comments contain a bare ❤); this is an inference-only fix candidate.
 - 2.6: README accuracy table and the `dl_model.py` docstring now cite gold numbers; the acceptance grep is empty.
 
+### Stage 2b — relabelling for transformer fine-tuning (branch `stage-2b-relabel`, 2026-12-11)
+- Emoji fix (plain ❤ U+2764, 😢 and 45 other forms; inference only). Paired bootstrap, v1 ensemble: dev −0.032 [−0.081, +0.009], test +0.010 [−0.023, +0.044]; no measurable effect either way. Kept as a correctness fix.
+- Zero-shot multilingual transformer (XLM-R sentiment, no fine-tuning) vs app default (v1 ensemble), primary macro-F1: test 0.613 vs 0.582 (paired diff +0.031 [−0.033, +0.097]); dev 0.520 vs 0.619. Much better on English (0.708 vs 0.603) and Devanagari (0.703 vs 0.372), weaker on Romanized Hindi; ~58 s per 1k comments on CPU fp32 vs ~1 s.
+- Gold split dev 149 / test 513; relabelling scope, validation and time estimate: `docs/RELABEL_PLAN.md`.
+
 ## Stage 3 — Data quality (`stage-3-data`)
 **Goal:** cleaner, more representative training data. **Why after Stage 2:** gains must be measured on gold; the gold set must be excluded from training.
 - [ ] 3.1 DA-06: complete `docs/DATA_CARD.md` (provenance answered: see Decisions → Labels).

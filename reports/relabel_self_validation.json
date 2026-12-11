@@ -1,0 +1,80 @@
+{
+  "note": "non-English gold-dev, raw text, no video title; kappa over sentiment incl. mixed. Caveat: the gold labels partly come from an earlier pass by the same kind of annotator (pass A), so this is not a fully independent check; the owner-decided subset is.",
+  "groups": {
+    "hi_rom": {
+      "n": 24,
+      "sentiment_kappa": 0.873,
+      "sentiment_agreement": 0.917,
+      "lang_agreement": 1.0,
+      "disagreements": [
+        "g553: gold negative / mine neutral",
+        "g579: gold neutral / mine negative"
+      ]
+    },
+    "ALL non-English": {
+      "n": 93,
+      "sentiment_kappa": 0.847,
+      "sentiment_agreement": 0.903,
+      "lang_agreement": 0.914,
+      "disagreements": null
+    },
+    "ALL, not seen with label": {
+      "n": 80,
+      "sentiment_kappa": 0.818,
+      "sentiment_agreement": 0.887,
+      "lang_agreement": 0.9,
+      "disagreements": null
+    },
+    "other": {
+      "n": 8,
+      "sentiment_kappa": 1.0,
+      "sentiment_agreement": 1.0,
+      "lang_agreement": 1.0,
+      "disagreements": []
+    },
+    "ne_dev": {
+      "n": 14,
+      "sentiment_kappa": 0.466,
+      "sentiment_agreement": 0.643,
+      "lang_agreement": 1.0,
+      "disagreements": [
+        "g498: gold negative / mine neutral",
+        "g365: gold positive / mine neutral",
+        "g290: gold positive / mine neutral",
+        "g437: gold positive / mine neutral",
+        "g258: gold positive / mine neutral"
+      ]
+    },
+    "ne_en_mix": {
+      "n": 20,
+      "sentiment_kappa": 1.0,
+      "sentiment_agreement": 1.0,
+      "lang_agreement": 0.85,
+      "disagreements": []
+    },
+    "ne_rom": {
+      "n": 22,
+      "sentiment_kappa": 0.86,
+      "sentiment_agreement": 0.909,
+      "lang_agreement": 0.773,
+      "disagreements": [
+        "g400: gold neutral / mine negative",
+        "g468: gold neutral / mine negative"
+      ]
+    },
+    "ALL, owner-decided gold": {
+      "n": 24,
+      "sentiment_kappa": 0.746,
+      "sentiment_agreement": 0.833,
+      "lang_agreement": 0.75,
+      "disagreements": null
+    },
+    "hi_dev": {
+      "n": 5,
+      "sentiment_kappa": 1.0,
+      "sentiment_agreement": 1.0,
+      "lang_agreement": 1.0,
+      "disagreements": []
+    }
+  }
+}
