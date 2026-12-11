@@ -212,6 +212,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 
 ## Stage 4 — Model upgrade (`stage-4-models`)
 **Goal:** the best model **by gold-set numbers** at an acceptable CPU latency. **Why after Stage 3:** fine-tuning needs cleaned data and the gold set.
+- **Latency constraint (owner, 2026-12-11):** zero-shot XLM-R base measured ~58 s per 1k comments on CPU (fp32, M2), far over the budget of ≤30 s per 2,000 comments (≤15 s per 1k). Stage 4 must include smaller/distilled multilingual models (e.g. DistilmBERT, multilingual MiniLM) and ONNX/int8 speed-ups, and choose the model by accuracy **and** latency, both measured.
 - [ ] 4.1 Zero-shot benchmark on **Colab** (no local disk): `cardiffnlp/twitter-xlm-roberta-base-sentiment` (and one multilingual alternative) on gold.
 - [ ] 4.2 Fine-tune on Colab GPU: XLM-R base, MuRIL, IndicBERT (and DistilmBERT for speed) on Stage-3 data; 5-fold or a dev split; save configs, metrics and seeds. **Needs Colab (free or Pro)**.
 - [ ] 4.3 EV-04 + MC-11: decide ML ensemble members (likely drop XGB) and any blend weights on the dev split; keep the blend only if it beats the best single model by more than the CI.
