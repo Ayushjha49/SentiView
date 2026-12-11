@@ -86,12 +86,29 @@ class Client:
         self.usage['requests'] += 1
         USAGE.write_text(json.dumps(self.usage))
 
+    def _uncount(self):
+        """A 5xx (overload) answer is not counted locally; the service's own 429 stays the hard stop."""
+        self.usage = self._load_usage()
+        self.usage['requests'] = max(0, self.usage['requests'] - 1)
+        USAGE.write_text(json.dumps(self.usage))
+
     def may_send(self, retry=False):
         self.usage = self._load_usage()
         cap = self.cfg['daily_limit'] - (0 if retry else self.cfg['reserve'])
         return self.usage['requests'] < cap
 
-    def generate(self, system, user, schema):
+    def generate(self, system, user, schema, cooldowns=6, cooldown_s=300):
+        """Send one request; on repeated overload, cool down and try again before giving up."""
+        for round_ in range(cooldowns + 1):
+            try:
+                return self._generate(system, user, schema)
+            except ServiceUnavailable:
+                if round_ == cooldowns:
+                    raise
+                print(f'  service overloaded; cooling down {cooldown_s // 60} min ({round_ + 1}/{cooldowns})')
+                time.sleep(cooldown_s)
+
+    def _generate(self, system, user, schema):
         body = {
             'systemInstruction': {'parts': [{'text': system}]},
             'contents': [{'role': 'user', 'parts': [{'text': user}]}],
@@ -129,6 +146,7 @@ class Client:
                 time.sleep(delay)
                 continue
             if r.status_code >= 500:
+                self._uncount()
                 print(f'  server error {r.status_code}; retrying')
                 time.sleep(15 * (attempt + 1))
                 continue
