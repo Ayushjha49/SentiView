@@ -1,0 +1,43 @@
+{
+ "n": 55,
+ "sentiment": {
+  "kappa": 0.901,
+  "raw_agreement": 0.964,
+  "disagreements": 2,
+  "pass_A_counts": {
+   "positive": 42,
+   "neutral": 12,
+   "negative": 1
+  },
+  "pass_B_counts": {
+   "positive": 42,
+   "neutral": 12,
+   "negative": 1
+  }
+ },
+ "language_tag": {
+  "kappa": 0.488,
+  "raw_agreement": 0.709
+ },
+ "per_language_group": {
+  "en": {
+   "n": 1,
+   "kappa": null,
+   "raw_agreement": 1.0
+  },
+  "ne_en_mix": {
+   "n": 32,
+   "kappa": 0.801,
+   "raw_agreement": 0.938
+  },
+  "ne_rom": {
+   "n": 22,
+   "kappa": 1.0,
+   "raw_agreement": 1.0
+  }
+ },
+ "confusions": {
+  "A:positive / B:neutral": 1,
+  "A:neutral / B:positive": 1
+ }
+}
