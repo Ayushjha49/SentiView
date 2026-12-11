@@ -6,6 +6,7 @@ kappa for sentiment (5 labels, incl. mixed/skip), overall and per language group
 the language tag. Language group = the tag both passes agree on, else pass A's tag (stated in the
 report). Writes reports/gold_v1_agreement.json (counts and kappas only, no text).
 """
+import argparse
 import json
 from collections import Counter
 from pathlib import Path
@@ -27,7 +28,12 @@ def kappa(a, b):
 
 
 def main():
-    A, B = load('labels_passA.jsonl'), load('labels_passB.jsonl')
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--a', default='labels_passA.jsonl')
+    ap.add_argument('--b', default='labels_passB.jsonl')
+    ap.add_argument('--report', default='gold_v1_agreement.json')
+    args = ap.parse_args()
+    A, B = load(args.a), load(args.b)
     ids = sorted(A)
     assert set(ids) == set(B), 'passes cover different items'
     sa = [A[i]['sentiment'] for i in ids]
@@ -54,7 +60,7 @@ def main():
     report['confusions'] = dict(conf.most_common())
 
     (ROOT / 'reports').mkdir(exist_ok=True)
-    (ROOT / 'reports' / 'gold_v1_agreement.json').write_text(json.dumps(report, indent=1))
+    (ROOT / 'reports' / args.report).write_text(json.dumps(report, indent=1))
     print(json.dumps(report, indent=1))
 
 

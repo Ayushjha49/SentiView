@@ -1,0 +1,8 @@
+{
+ "suspects_pos_to_neu": 2788,
+ "decisions": {
+  "confirm_neutral": 2463,
+  "keep_positive": 325
+ },
+ "rule": "LABELING_GUIDE.md v0.2 rule 7 (explicit positive attitude marker present?)"
+}

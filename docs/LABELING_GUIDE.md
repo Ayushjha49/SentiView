@@ -1,6 +1,6 @@
 # Labelling guide — gold set v1 (draft)
 
-Status: **v0.1**, used for both independent labelling passes of gold set v1 (method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
+Status: **v0.2** (rule 7 added after the owner's resolutions; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
 
 ## The question
 **What attitude does the commenter express, overall, in this comment?** Judge only the text, as a typical viewer of that video would read it. The video title is shown for context; don't guess at intent the text doesn't show.
@@ -16,12 +16,19 @@ Status: **v0.1**, used for both independent labelling passes of gold set v1 (met
 
 Decision rules:
 1. **Dominant attitude wins.** If one side is clearly stronger, use it instead of Mixed ("Bit long, but honestly the best tutorial on this" → Positive).
-2. **Sadness ≠ negative.** Grief, nostalgia or "I cried" comments are usually affection or appreciation ("RIP legend, we miss you" → Positive). Use Negative only when the commenter disapproves of something.
+2. **Sadness ≠ negative.** Grief, nostalgia or "I cried" comments are not Negative unless the commenter disapproves of something. They are Positive only when appreciation or affection is stated ("RIP legend, we miss you", "this song makes me miss him… loved the lyrics" → Positive); a personal sad story or heartbreak with no stated appreciation is Neutral (rule 7).
 3. **Questions and requests are Neutral** unless they carry a clear attitude ("Why is this so bad?" → Negative; "Can you make part 2? Loved this" → Positive).
 4. **Sarcasm:** label the intended meaning and set flag X ("Wow, great job ruining the song" → Negative + X).
-5. **Emoji:** count them as words (😂 on a joke = positive amusement; 😡 = negative). Emoji-only comments: label them if the meaning is clear; otherwise Neutral.
+5. **Emoji:** count them as words, but they never create an attitude the text lacks (rule 7). 😡 on a complaint = Negative. Emoji-only comments: label them if the meaning is clear; otherwise Neutral.
 6. **Attitude toward a third party** (e.g. a politician in a news video) counts: label the commenter's attitude.
-7. If you hesitate between two labels for more than a few seconds, pick the better one and set **U (unsure)**. Unsure rows get extra attention in review.
+7. **Neutral vs Positive (added v0.2, from the owner's resolutions).** Positive needs an explicit positive attitude toward something: praise, approval, thanks, affection, excitement or agreement ("Lovely podcast", "Thank you for 255 subscribers ❤", "Marques entering his villain era. Holy shit", "Literally yrr hamro history 😮"). These are **Neutral**, whatever emoji they carry:
+   - jokes, memes, quotes, banter and teasing marked only by 😂🤣😅 ("Finally ye gold ka nhi he 😂😂😂", "7:55 chapri chacha entry😂");
+   - fear or shock reactions to horror/suspense content ("Dar lagyo 😮😮");
+   - requests, suggestions, greetings, religious phrases and tags, even with ❤ or 😊 ("Buddha was born in Nepal plz explore lumbini ❤❤", "Jay Bajarangbali 😊");
+   - personal stories, heartbreak or nostalgia without stated appreciation;
+   - mild complaints phrased as suggestions or observations ("Bring back the sd card and it will lower the price").
+   Mixed comments where one side clearly dominates take the dominant label (rule 1): "lovely, but please keep your old style" → Positive.
+8. If you hesitate between two labels for more than a few seconds, pick the better one and set **U (unsure)**. Unsure rows get extra attention in review.
 
 ## Language (pick one; required unless skipping)
 | Key | Tag | Meaning |
@@ -47,3 +54,4 @@ Tips: single English loanwords (video, song, bro) don't make a comment "mixed". 
 
 ## Change log
 - v0.1 (2026-12-11): first draft.
+- v0.2 (2026-12-11): added rule 7 (Neutral vs Positive) and tightened rules 2 and 5. Reason: in gold set v1, 36 of 56 disagreements were "neutral vs positive" on laughter/heart emoji, fear reactions, requests and personal stories; the owner chose Neutral in 33 of the 36. Of the 6 cases where one pass said Negative and the other Neutral (mild complaints, suggestions), the owner chose Neutral in 5. Rule 5's old example "😂 on a joke = positive amusement" contradicted these resolutions and was removed.

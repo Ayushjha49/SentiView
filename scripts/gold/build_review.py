@@ -7,6 +7,7 @@ Outputs (gitignored):
   data/gold/resolve_v1_key.json       which pass is shown as A / B (never sent to the browser)
   data/gold/spotcheck_v1_items.jsonl  30 agreed items, weighted to Romanized Nepali and Hinglish
 """
+import argparse
 import json
 import random
 from pathlib import Path
@@ -26,8 +27,15 @@ def lab(r):
 
 
 def main():
-    items = load('items_v1.jsonl')
-    A, B = load('labels_passA.jsonl'), load('labels_passB.jsonl')
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--items', default='items_v1.jsonl')
+    ap.add_argument('--a', default='labels_passA.jsonl')
+    ap.add_argument('--b', default='labels_passB.jsonl')
+    ap.add_argument('--prefix', default='v1', help='output names: resolve_<prefix>_items.jsonl, ...')
+    ap.add_argument('--no-spotcheck', action='store_true')
+    args = ap.parse_args()
+    items = load(args.items)
+    A, B = load(args.a), load(args.b)
     rng = random.Random(SEED)
     resolve, key, agreed = [], {}, []
     for iid in sorted(items):
@@ -53,9 +61,10 @@ def main():
                 f.write(json.dumps(r, ensure_ascii=False) + '\n')
 
     rng.shuffle(resolve)
-    write('resolve_v1_items.jsonl', resolve)
-    write('spotcheck_v1_items.jsonl', spot)
-    (GOLD / 'resolve_v1_key.json').write_text(json.dumps(key, indent=1))
+    write(f'resolve_{args.prefix}_items.jsonl', resolve)
+    if not args.no_spotcheck:
+        write(f'spotcheck_{args.prefix}_items.jsonl', spot)
+    (GOLD / f'resolve_{args.prefix}_key.json').write_text(json.dumps(key, indent=1))
     n_sent = sum('sentiment' in v['differs_on'] for v in key.values())
     n_lang_only = sum(v['differs_on'] == ['lang'] for v in key.values())
     print(f'resolve: {len(resolve)} items ({n_sent} sentiment disagreements, {n_lang_only} language-only)')

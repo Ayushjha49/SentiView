@@ -179,6 +179,14 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - Owner review ready: 73 items to resolve (56 sentiment + 17 language-only disagreements), 30 spot-check items.
 - 3.3 detection: 5-fold OOF TF-IDF+LR (accuracy 81.1%); 8,595 suspects (6.85%) → `data/processed/label_noise_v1.csv` (indices and labels only), counts in `reports/label_noise_v1.json`. Largest flows: positive→neutral 2,788, neutral→positive 1,621, negative→neutral 1,416.
 
+### Stage 2.1 — owner review and follow-ups (2026-12-11)
+- Owner resolved all 73 disagreements (pass A chosen 54×, pass B 19×; A/B shown in random order). Spot-check: **3 of 30 wrong** (hi_rom 2/10, ne_rom 1/10, others 0) — within the ≤4 threshold, so no group is relabelled.
+- Items g101–g200 check: their pass-A labels were first written before the text had been read, then rewritten from the text. A fresh independent pass C (guide v0.1) gives κ = 0.845 vs pass A (91/100 identical) and 0.892 vs pass B; A-vs-B κ per 100-item batch is 0.799 / **0.895** / 0.683 / 0.859 / 0.832, so that batch is not worse than the others: no relabel. `reports/gold_v1_passC_101_200.json`.
+- Guide v0.2: new rule 7 (Neutral vs Positive) derived from the resolutions (owner chose Neutral in 33 of 36 "neutral vs positive" disagreements).
+- Rule 7 applied to the 2,788 positive→neutral noise suspects with a word list of explicit positive markers (`scripts/data/recheck_pos_to_neu.py`). Manual audit (seed 23, 40+40 rows): "no marker → neutral" correct 25/40, "marker → keep positive" correct 23/40. Estimated ≈ 60% of these suspects are neutral under rule 7, but the word list cannot tell which ones, so **no correction is applied automatically**; these rows need per-row relabelling in Stage 3.
+- Top-up from the already-fetched pool (0 quota units), stricter tagging plus the video's language category, same caps and negative oversampling: 107 items. Two-pass agreement (guide v0.2): κ = 0.915, language κ = 1.0, 6 disagreements sent to the owner. By label: hi_rom +55, hi_dev +10, other +24, en +18, ne_en_mix +0.
+- Totals after top-up (before the owner resolves the 6): en 239, ne_rom 104, ne_dev 62, hi_rom 110, ne_en_mix 29, hi_dev 28, other 35. **Still short:** ne_en_mix 29/75 (the pool's NE-EN comments sit on videos already at the 25-per-video cap) and other 35/50.
+
 ## Stage 3 — Data quality (`stage-3-data`)
 **Goal:** cleaner, more representative training data. **Why after Stage 2:** gains must be measured on gold; the gold set must be excluded from training.
 - [ ] 3.1 DA-06: complete `docs/DATA_CARD.md` (provenance answered: see Decisions → Labels).
