@@ -2,7 +2,7 @@
 api_annotate.py: relabel the English rows with the API LLM annotator (Stage 2b).
 
     venv/bin/python scripts/relabel/api_annotate.py validate --batch-sizes 100,50,25 --repeats 2
-    venv/bin/python scripts/relabel/api_annotate.py run --batch-size 100
+    venv/bin/python scripts/relabel/api_annotate.py run          (prompt v3, batch 50: the production setting)
     venv/bin/python scripts/relabel/api_annotate.py status
 
 Free tier only: the script never needs billing. It counts every request it
@@ -208,8 +208,28 @@ def label_batch(client, items):
     return res
 
 
+# Production setting chosen on gold-dev (docs/RELABEL_PLAN.md). Labels made with
+# any other prompt or batch size (early validation filler) are redone.
+PRODUCTION = ('v3', 50)
+KEEP_CONFIDENCE = 0.9   # lower-confidence labels are kept in the file but not used for training
+MIN_FREE_DISK = 2 * 1024 ** 3
+
+
+def is_production(rec):
+    return (rec.get('prompt'), rec.get('batch_size')) == PRODUCTION or rec['batch'].startswith('validate_v3_50_')
+
+
+def production_labels():
+    """Latest production-setting label per row."""
+    out = {}
+    for r in read_jsonl(LABELS):
+        if is_production(r):
+            out[(r['source'], str(r['ref']))] = r
+    return out
+
+
 def done_keys():
-    return {(r['source'], str(r['ref'])) for r in read_jsonl(LABELS)}
+    return set(production_labels())
 
 
 def pending_rows():
@@ -219,8 +239,9 @@ def pending_rows():
     return rows
 
 
-def save_production(results, batch_id):
-    append_jsonl(LABELS, [{'source': k[0], 'ref': k[1], **v, 'batch': batch_id} for k, v in results.items()])
+def save_production(results, batch_id, batch_size):
+    append_jsonl(LABELS, [{'source': k[0], 'ref': k[1], **v, 'batch': batch_id, 'prompt': PROMPT,
+                           'batch_size': batch_size} for k, v in results.items()])
 
 
 # ── validate ─────────────────────────────────────────────────────────────────
@@ -252,7 +273,7 @@ def cmd_validate(args):
                             [((r['source'], r['ref']), text_of(r['source'], r['ref'])) for r in fill]
                     rng.shuffle(items)
                     res = label_batch(client, items)
-                    save_production({k: v for k, v in res.items() if k[0] != 'gold'}, f'validate_{PROMPT}_{bs}_{rep}')
+                    save_production({k: v for k, v in res.items() if k[0] != 'gold'}, f'validate_{PROMPT}_{bs}_{rep}', bs)
                     answers += [{'item_id': k[1], **v} for k, v in res.items() if k[0] == 'gold']
                     print(f'  batch size {bs} repeat {rep}: request {b + 1}/{n_batches}, '
                           f'{len(res)}/{len(items)} answered')
@@ -300,6 +321,11 @@ def _confusion(y, p):
 
 # ── run ──────────────────────────────────────────────────────────────────────
 def cmd_run(args):
+    import shutil
+    if (PROMPT, args.batch_size) != PRODUCTION:
+        sys.exit(f'production setting is prompt {PRODUCTION[0]}, batch size {PRODUCTION[1]}')
+    if shutil.disk_usage(ROOT).free < MIN_FREE_DISK:
+        sys.exit('less than 2 GB free disk; stopping (free some space, then run again)')
     client = Client()
     rows = pending_rows()
     print(f'pending: {len(rows)} rows; requests used today: {client.usage["requests"]}')
@@ -310,7 +336,7 @@ def cmd_run(args):
             items = [((r['source'], r['ref']), text_of(r['source'], r['ref'])) for r in batch]
             res = label_batch(client, items)
             bid = f'run_{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%S}'
-            save_production(res, bid)
+            save_production(res, bid, args.batch_size)
             answered = set(res)
             rows = [r for r in rows if (r['source'], r['ref']) not in answered]
             n_req += 1
@@ -326,14 +352,21 @@ def cmd_run(args):
         print(f'stopped: {e}; progress saved, run again later to continue')
     except KeyboardInterrupt:
         print('interrupted; progress saved')
+    cmd_status(None)
 
 
 def cmd_status(_):
     rows = scope_rows('api')
-    done = done_keys()
+    labels = production_labels()
+    got = [labels[(r['source'], r['ref'])] for r in rows if (r['source'], r['ref']) in labels]
+    kept = sum(x['confidence'] >= KEEP_CONFIDENCE for x in got)
     u = json.loads(USAGE.read_text()) if USAGE.exists() else {}
-    print(f'api scope {len(rows)}, labelled {sum((r["source"], r["ref"]) in done for r in rows)}, '
-          f'usage {u}')
+    today = u.get('requests', 0) if u.get('day') == Client.quota_day() else 0
+    left = len(rows) - len(got)
+    days = -(-left // PRODUCTION[1]) / 280 if left else 0
+    print(f'\nAPI stream: {len(got):,} of {len(rows):,} rows done ({len(got) / len(rows):.1%}); '
+          f'kept (confidence >= {KEEP_CONFIDENCE}) {kept:,}, low-confidence {len(got) - kept:,}; '
+          f'{left:,} left (~{days:.1f} more days); requests today {today}/300')
 
 
 def main():
@@ -344,13 +377,13 @@ def main():
     v.add_argument('--repeats', type=int, default=2)
     v.add_argument('--prompt', default='v1', choices=list(PROMPTS))
     r = sub.add_parser('run')
-    r.add_argument('--batch-size', type=int, required=True)
-    r.add_argument('--prompt', default='v1', choices=list(PROMPTS))
+    r.add_argument('--batch-size', type=int, default=PRODUCTION[1])
+    r.add_argument('--prompt', default=PRODUCTION[0], choices=list(PROMPTS))
     r.add_argument('--max-requests', type=int, default=0, help='stop after N requests (0 = until done or limit)')
     sub.add_parser('status')
     args = ap.parse_args()
     global PROMPT
-    PROMPT = getattr(args, 'prompt', 'v1')
+    PROMPT = getattr(args, 'prompt', PRODUCTION[0])
     {'validate': cmd_validate, 'run': cmd_run, 'status': cmd_status}[args.cmd](args)
 
 

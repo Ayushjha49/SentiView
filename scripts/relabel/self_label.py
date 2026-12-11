@@ -62,6 +62,9 @@ def gold_dev_items():
 
 
 def cmd_next(args):
+    import shutil
+    if shutil.disk_usage(ROOT).free < 2 * 1024 ** 3:
+        sys.exit('less than 2 GB free disk; stopping')
     BATCHES.mkdir(parents=True, exist_ok=True)
     if args.gold_dev:
         done = {r['item_id'] for r in read_jsonl(GOLD_DEV)}
@@ -151,7 +154,7 @@ def cmd_status(_):
     done = done_keys()
     n_done = sum((r['source'], r['ref']) in done for r in rows)
     batches = {r['batch'] for r in read_jsonl(LABELS)}
-    print(f'self scope {len(rows)}, labelled {n_done} in {len(batches)} batches, left {len(rows) - n_done}; '
+    print(f'self scope {len(rows)}, labelled {n_done} ({n_done / len(rows):.1%}) in {len(batches)} batches, left {len(rows) - n_done}; '
           f'gold-dev answers {len(read_jsonl(GOLD_DEV))}/{len(gold_dev_items())}')
 
 

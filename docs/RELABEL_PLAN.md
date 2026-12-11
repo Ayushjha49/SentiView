@@ -89,7 +89,7 @@ Report: `reports/relabel_self_validation.json`.
 ## Running it (after the owner's go)
 **API annotator:**
 ```
-venv/bin/python scripts/relabel/api_annotate.py run --batch-size 50 --prompt v3   # once per day; resumes
+cd ~/youtube-comment-sentiment-analysis && venv/bin/python scripts/relabel/api_annotate.py run   # once per day; resumes, prints rows done
 venv/bin/python scripts/relabel/api_annotate.py status
 ```
 - Vendor details live only in gitignored `data/relabel/annotator_config.json`; the key is read from `backend/.env`.

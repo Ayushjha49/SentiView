@@ -1,6 +1,6 @@
 # Labelling guide — gold set v1 (draft)
 
-Status: **v0.3** (rule 7 added after the owner's resolutions in v0.2; NE vs NE-EN language rule in v0.3; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
+Status: **v0.4** (support calls rule 8 in v0.4; rule 7 added after the owner's resolutions in v0.2; NE vs NE-EN language rule in v0.3; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
 
 ## The question
 **What attitude does the commenter express, overall, in this comment?** Judge only the text, as a typical viewer of that video would read it. The video title is shown for context; don't guess at intent the text doesn't show.
@@ -28,7 +28,8 @@ Decision rules:
    - personal stories, heartbreak or nostalgia without stated appreciation;
    - mild complaints phrased as suggestions or observations ("Bring back the sd card and it will lower the price").
    Mixed comments where one side clearly dominates take the dominant label (rule 1): "lovely, but please keep your old style" → Positive.
-8. If you hesitate between two labels for more than a few seconds, pick the better one and set **U (unsure)**. Unsure rows get extra attention in review.
+8. **Support calls and fan roll-calls are Positive (added v0.4, owner decision).** Urging others to watch or support ("let's all go watch it in the hall", "everyone support this song") and fan roll-calls ("X's fans, where are you? ❤") state support, so they are Positive, in any script. A bare request to the creator ("make part 2", "change the thumbnail") stays Neutral (rule 3).
+9. If you hesitate between two labels for more than a few seconds, pick the better one and set **U (unsure)**. Unsure rows get extra attention in review.
 
 ## Language (pick one; required unless skipping)
 | Key | Tag | Meaning |
@@ -53,6 +54,7 @@ Decision rules:
 - Don't spend more than ~15 s on one comment: use U.
 
 ## Change log
+- **v0.4 (2026-12-11):** rule 8 (support calls and fan roll-calls → Positive), from the owner's decision after the gold-dev check, where the in-session annotator had labelled such Devanagari comments Neutral. Old rule 8 is now rule 9.
 - v0.1 (2026-12-11): first draft.
 - v0.3 (2026-12-11): language rule for Nepali vs Nepali-English mix (an English phrase of 2+ words makes it mixed; single loanwords don't). Reason: the two passes disagreed on 16 of 55 items in the NE-EN top-up (language κ 0.488). Applied to all existing gold items.
 - v0.2 (2026-12-11): added rule 7 (Neutral vs Positive) and tightened rules 2 and 5. Reason: in gold set v1, 36 of 56 disagreements were "neutral vs positive" on laughter/heart emoji, fear reactions, requests and personal stories; the owner chose Neutral in 33 of the 36. Of the 6 cases where one pass said Negative and the other Neutral (mild complaints, suggestions), the owner chose Neutral in 5. Rule 5's old example "😂 on a joke = positive amusement" contradicted these resolutions and was removed.
