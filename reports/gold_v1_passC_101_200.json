@@ -1,0 +1,15 @@
+{
+ "purpose": "check items g101-g200, where pass-A labels were first written before the text had been read and then rewritten from the text",
+ "pass_C": "fresh independent subagent, guide v0.1 (same version as passes A and B), saw only the guide and these 100 items",
+ "kappa_C_vs_A": 0.845,
+ "raw_C_eq_A": 91,
+ "kappa_C_vs_B": 0.892,
+ "kappa_A_vs_B_by_batch": {
+  "1-100": 0.799,
+  "101-200": 0.895,
+  "201-300": 0.683,
+  "301-400": 0.859,
+  "401-500": 0.832
+ },
+ "decision": "no relabel: agreement on 101-200 is at or above the other batches"
+}
