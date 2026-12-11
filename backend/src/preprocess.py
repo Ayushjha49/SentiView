@@ -92,6 +92,30 @@ def skip_reason(raw: str, cleaner: 'TextCleaner') -> Optional[str]:
     return 'no_usable_text'
 
 
+# ── Emoji forms the original maps missed (Stage 2b) ─────────────────────────
+# YouTube mostly sends the plain heart U+2764 without the variation selector
+# U+FE0F, so the map key '❤️' never matched and the heart was deleted as
+# punctuation (docs/ERROR_ANALYSIS.md §3). clean() now strips U+FE0F first and
+# then applies the cleaner's own map followed by these extras, only for emoji
+# the cleaner's own map does not cover (pickled cleaners keep their mapping).
+# Emoji chosen from frequency in fetched non-gold comments; every word is in
+# both models' vocabularies. Ambiguous emoji (🙂 😅 🥺 😮 🌹) are left out.
+VARIATION_SELECTOR = '\ufe0f'
+EXTRA_EMOJI_WORDS = {
+    '❤': ' love ', '♥': ' love ', '❣': ' love ', '💗': ' love ', '💖': ' love ',
+    '💓': ' love ', '💘': ' love ', '💝': ' love ', '💕': ' love ', '💞': ' love ',
+    '🧡': ' love ', '💛': ' love ', '💚': ' love ', '💙': ' love ', '💜': ' love ',
+    '🤍': ' love ', '🖤': ' love ', '😘': ' love ', '🫶': ' love ',
+    '😊': ' happy ', '☺': ' happy ', '😀': ' happy ', '😃': ' happy ', '😄': ' happy ',
+    '😁': ' happy ', '🤗': ' happy ', '🎉': ' happy ', '🎊': ' happy ',
+    '😆': ' funny ', '😹': ' funny ',
+    '🤩': ' amazing ', '✨': ' amazing ', '🌟': ' amazing ', '👏': ' amazing ', '🙌': ' amazing ',
+    '👌': ' good ', '😎': ' cool ', '💪': ' strong ',
+    '😢': ' sad ', '😞': ' sad ', '😟': ' sad ', '🥹': ' emotional ',
+    '👎': ' bad ', '😠': ' angry ', '🤮': ' disgusting ', '🤢': ' disgusting ',
+}
+
+
 SKIP_REASONS = ('empty_from_api', 'spam', 'devanagari', 'other_script', 'no_usable_text')
 
 
@@ -145,6 +169,21 @@ class TextCleaner:
             '🙏': ' respect ', '✅': ' good ',
         }
 
+    def __getstate__(self):
+        # Never pickle the derived emoji cache: it must follow the current code.
+        state = self.__dict__.copy()
+        state.pop('_emoji_items_cache', None)
+        return state
+
+    def _emoji_items(self):
+        """This cleaner's own emoji map (without U+FE0F), then EXTRA_EMOJI_WORDS it lacks."""
+        items = getattr(self, '_emoji_items_cache', None)
+        if items is None:
+            own = {k.replace(VARIATION_SELECTOR, ''): v for k, v in self._emoji_map.items()}
+            items = list(own.items()) + [(k, v) for k, v in EXTRA_EMOJI_WORDS.items() if k not in own]
+            self._emoji_items_cache = items
+        return items
+
     def clean(self, text: str) -> str:
         """Clean a single comment."""
         if not isinstance(text, str) or not text.strip():
@@ -158,7 +197,8 @@ class TextCleaner:
 
         # 3. Emoji handling
         if self.keep_emojis_as_text:
-            for emoji, replacement in self._emoji_map.items():
+            text = text.replace(VARIATION_SELECTOR, '')
+            for emoji, replacement in self._emoji_items():
                 text = text.replace(emoji, replacement)
 
         # 4. Remove URLs
