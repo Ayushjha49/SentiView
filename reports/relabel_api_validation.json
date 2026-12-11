@@ -1,0 +1,108 @@
+{
+  "n_gold_items": 55,
+  "note": "English gold-dev, raw comment text, no video title; kappa over sentiment labels incl. mixed",
+  "by_batch_size": {
+    "v1 batch 25": {
+      "judgements": 110,
+      "answered_share": 1.0,
+      "sentiment_kappa_pooled": 0.706,
+      "sentiment_kappa_per_repeat": {
+        "0": 0.687,
+        "1": 0.724
+      },
+      "sentiment_agreement": 0.827,
+      "lang_agreement": 0.755,
+      "confusion_gold_to_pred": {
+        "mixed->positive": 2,
+        "negative->neutral": 4,
+        "neutral->negative": 2,
+        "neutral->positive": 1,
+        "positive->mixed": 1,
+        "positive->neutral": 9
+      }
+    },
+    "v1 batch 50": {
+      "judgements": 110,
+      "answered_share": 1.0,
+      "sentiment_kappa_pooled": 0.718,
+      "sentiment_kappa_per_repeat": {
+        "0": 0.717,
+        "1": 0.718
+      },
+      "sentiment_agreement": 0.836,
+      "lang_agreement": 0.791,
+      "confusion_gold_to_pred": {
+        "mixed->positive": 2,
+        "negative->neutral": 3,
+        "negative->positive": 1,
+        "neutral->negative": 1,
+        "neutral->positive": 2,
+        "positive->mixed": 3,
+        "positive->neutral": 6
+      }
+    },
+    "v1 batch 100": {
+      "judgements": 110,
+      "answered_share": 1.0,
+      "sentiment_kappa_pooled": 0.708,
+      "sentiment_kappa_per_repeat": {
+        "0": 0.709,
+        "1": 0.707
+      },
+      "sentiment_agreement": 0.836,
+      "lang_agreement": 0.636,
+      "confusion_gold_to_pred": {
+        "mixed->neutral": 1,
+        "mixed->positive": 1,
+        "negative->neutral": 3,
+        "negative->positive": 2,
+        "neutral->negative": 2,
+        "neutral->positive": 3,
+        "positive->neutral": 6
+      }
+    },
+    "v2 batch 100": {
+      "judgements": 110,
+      "answered_share": 1.0,
+      "sentiment_kappa_pooled": 0.645,
+      "sentiment_kappa_per_repeat": {
+        "0": 0.718,
+        "1": 0.567
+      },
+      "sentiment_agreement": 0.8,
+      "lang_agreement": 0.509,
+      "confusion_gold_to_pred": {
+        "mixed->neutral": 1,
+        "mixed->positive": 1,
+        "negative->neutral": 6,
+        "negative->positive": 2,
+        "neutral->negative": 2,
+        "neutral->positive": 3,
+        "positive->negative": 1,
+        "positive->neutral": 6
+      }
+    },
+    "v3 batch 50": {
+      "judgements": 110,
+      "answered_share": 1.0,
+      "sentiment_kappa_pooled": 0.73,
+      "sentiment_kappa_per_repeat": {
+        "0": 0.745,
+        "1": 0.715
+      },
+      "sentiment_agreement": 0.845,
+      "lang_agreement": 0.791,
+      "confusion_gold_to_pred": {
+        "mixed->neutral": 1,
+        "mixed->positive": 1,
+        "negative->neutral": 2,
+        "negative->positive": 2,
+        "neutral->negative": 1,
+        "neutral->positive": 2,
+        "positive->mixed": 1,
+        "positive->negative": 1,
+        "positive->neutral": 6
+      }
+    }
+  }
+}
