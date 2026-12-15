@@ -1,10 +1,10 @@
 """
-flag_synthetic.py: flag training rows that look like ChatGPT-generated Nepali
+flag_synthetic.py: flag training rows that look like LLM-generated Nepali
 text (Stage 3.1b, first pass). Nothing is deleted or edited.
 
     venv/bin/python scripts/data/flag_synthetic.py [--show 10]
 
-The owner reports that some Nepali rows were generated with ChatGPT. They read
+The owner reports that some Nepali rows were generated with an LLM chatbot. They read
 like news headlines or civic notices, not YouTube comments: "<English noun
 phrase> publish/update/explain gareko cha", "... <institution> le", "...
 ghatana", "<x> lai matlab chaina", formal spelling (cha/chha, not xa) and no

@@ -1,0 +1,99 @@
+{
+  "name": "stage4_new_include_f1",
+  "args": {
+    "labels": "new",
+    "synthetic": "include",
+    "frac": 1.0,
+    "seed": 42
+  },
+  "rows": 25709,
+  "train": 23138,
+  "val": 2571,
+  "origin": {
+    "api": 7954,
+    "self": 15795,
+    "hard_en": 1960
+  },
+  "synthetic_flagged_rows_in_set_before_filter": 1033,
+  "dropped": {
+    "label_mixed": 594,
+    "label_skip": 74
+  },
+  "label_by_lang_train": {
+    "ALL": {
+      "n": 23138,
+      "negative": "6437 (28%)",
+      "neutral": "7690 (33%)",
+      "positive": "9011 (39%)"
+    },
+    "en": {
+      "n": 9009,
+      "negative": "1825 (20%)",
+      "neutral": "3564 (40%)",
+      "positive": "3620 (40%)"
+    },
+    "hi_rom": {
+      "n": 1791,
+      "negative": "787 (44%)",
+      "neutral": "613 (34%)",
+      "positive": "391 (22%)"
+    },
+    "ne_en_mix": {
+      "n": 4766,
+      "negative": "1260 (26%)",
+      "neutral": "1351 (28%)",
+      "positive": "2155 (45%)"
+    },
+    "ne_rom": {
+      "n": 7564,
+      "negative": "2561 (34%)",
+      "neutral": "2158 (29%)",
+      "positive": "2845 (38%)"
+    },
+    "other": {
+      "n": 8,
+      "negative": "4 (50%)",
+      "neutral": "4 (50%)",
+      "positive": "0 (0%)"
+    }
+  },
+  "label_by_lang_val": {
+    "ALL": {
+      "n": 2571,
+      "negative": "715 (28%)",
+      "neutral": "855 (33%)",
+      "positive": "1001 (39%)"
+    },
+    "en": {
+      "n": 1001,
+      "negative": "203 (20%)",
+      "neutral": "396 (40%)",
+      "positive": "402 (40%)"
+    },
+    "hi_rom": {
+      "n": 199,
+      "negative": "87 (44%)",
+      "neutral": "68 (34%)",
+      "positive": "44 (22%)"
+    },
+    "ne_en_mix": {
+      "n": 529,
+      "negative": "140 (26%)",
+      "neutral": "150 (28%)",
+      "positive": "239 (45%)"
+    },
+    "ne_rom": {
+      "n": 840,
+      "negative": "284 (34%)",
+      "neutral": "240 (29%)",
+      "positive": "316 (38%)"
+    },
+    "other": {
+      "n": 2,
+      "negative": "1 (50%)",
+      "neutral": "1 (50%)",
+      "positive": "0 (0%)"
+    }
+  },
+  "min_class_share_train": 0.278
+}

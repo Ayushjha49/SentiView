@@ -220,6 +220,21 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 4.5b DA-08: proper Devanagari support. Compare (a) multilingual models on raw Devanagari, (b) transliteration to Roman script + the romanized model, on the gold Devanagari stratum; adopt the better one if it meets the latency/RAM goals, and stop skipping Devanagari comments.
 - [ ] 4.5 DA-05: using gold "mixed" rows, decide between a 4th output class, a margin-based "mixed" flag, or nothing.
 - [ ] 4.6 PF-04: export the chosen model to ONNX + int8 quantization; benchmark latency per 1k comments and RAM on your M2 and on a target free tier; save without optimizer state. **Local install of onnxruntime (~30–50 MB) needs OK; torch/transformers stay on Colab unless you approve ~2–3 GB locally.**
+- [ ] 4.6b *(prep done 2026-12-15)* Pipeline:
+  - `scripts/train/build_trainset.py` builds the training set: in-session labels, API labels at confidence ≥ 0.9, and the hard-English sample. Flags choose synthetic include/exclude, old/new labels and a fraction. The validation split comes from training data.
+  - `scripts/train/finetune.py` trains one model, used both locally and on Colab. It resumes after a disconnect, uses class-weighted loss when a class is under 20 %, and exports ONNX + int8.
+  - `notebooks/stage4_finetune.ipynb` runs the models on Colab (instructions in `docs/COLAB_STAGE4.md`).
+  - `eval/onnx_predict.py` scores on gold and measures speed and RAM on the M2.
+  - Pilot: `reports/stage4_pilot.md`.
+- [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
+  - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).
+  - If going from 50 % to 100 % gains less than the CI, more labelling is not the bottleneck: stop relabelling and spend effort on the model or the data mix.
+- [ ] 4.8 **Self-training** (after 4.7):
+  1. The best model predicts the ~68k API-route training rows that were not relabelled (`in_sample = 0` in the scope).
+  2. Keep predictions above a confidence threshold. Choose the threshold on the **training validation split, never gold**: the lowest threshold whose validation precision is at least that of the relabelled labels, per class.
+  3. Add the kept pseudo-labels to the training set and retrain with the same seed.
+  4. Compare with the model without pseudo-labels on gold-test (paired bootstrap). Keep self-training only if the gain is above the CI and English does not regress.
+- [ ] 4.9 **Seed variance** (final comparison, not the pilot): re-run the top 2 models with a second seed (43). Bootstrap CIs cover only the sampling of the test set, not training randomness. Report both seeds and their mean. Call one model better only if it wins on both seeds and the gap exceeds the seed-to-seed spread.
 
 **Acceptance:** comparison table on gold (primary metric ± CI, overall macro-F1, per-language F1 incl. Devanagari, English no worse than the Stage 2 baseline beyond the CI, latency/1k, RAM, size) for every candidate; default model chosen and justified in `docs/MODEL_SELECTION.md`; chosen model fits the deployment budget: **CPU-only, ≤2 GB RAM, ≤30 s for 2,000 comments** measured on a CPU-only environment limited to 2 GB (e.g. a Docker container with `--memory=2g --cpus=2`), since the host is chosen in Stage 9. **Risks:** transformer CPU latency may be too high for 20k comments, so cap the public max or use a hybrid (fast model for bulk, transformer for samples), decided by numbers. **Effort:** L. **Needs you:** Colab, RAM/latency budget, disk.
 
