@@ -13,20 +13,27 @@ context reset) loses nothing; the next session continues with `next`.
         sentiment: pos | neg | neu | mix | skip   flags: X (sarcasm), U (unsure)
     venv/bin/python scripts/relabel/self_label.py kappa      gold-dev agreement
     venv/bin/python scripts/relabel/self_label.py status
+    venv/bin/python scripts/relabel/self_label.py sample-hard [--n 2000]
+        stratified sample of API rows below the confidence bar (hard English)
+    venv/bin/python scripts/relabel/self_label.py next --pool hard_en [--n 100]
+        serves that sample blind (no API label, no old label); `save` sends its
+        answers to hard_en_labels.jsonl; `hard-report` writes the agreement report
 
 Production order is a fixed shuffle of the in-scope rows, so any prefix is a
 random sample. --gold-dev serves the non-English gold-dev items (shuffled, no
 video title) for validation; their answers go to self_gold_dev.jsonl.
 
-Outputs (gitignored, no text): data/relabel/self_labels.jsonl, self_gold_dev.jsonl
-Report (committed): reports/relabel_self_validation.json
+Outputs (gitignored, no text): data/relabel/self_labels.jsonl, self_gold_dev.jsonl,
+    hard_en_sample.csv, hard_en_labels.jsonl
+Reports (committed): reports/relabel_self_validation.json, reports/relabel_hard_en.json
 """
 import argparse
+import csv
 import datetime as dt
 import json
 import random
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -37,6 +44,10 @@ BATCHES = RELABEL / 'self_batches'
 LABELS = RELABEL / 'self_labels.jsonl'
 GOLD_DEV = RELABEL / 'self_gold_dev.jsonl'
 REPORT = ROOT / 'reports' / 'relabel_self_validation.json'
+HARD_SAMPLE = RELABEL / 'hard_en_sample.csv'
+HARD_LABELS = RELABEL / 'hard_en_labels.jsonl'
+HARD_REPORT = ROOT / 'reports' / 'relabel_hard_en.json'
+HARD_SEED = 20261215
 SHORT = {'pos': 'positive', 'neg': 'negative', 'neu': 'neutral', 'mix': 'mixed', 'skip': 'skip'}
 # Gold items whose gold label was displayed in this project's working sessions
 # after gold was final (error analysis sample, emoji-fix flips); reported
@@ -48,8 +59,64 @@ g413 g426 g450 g460 g464 g480 g487 g493 g494 g500 g524 g527 g530 g539 g551 g556 
 g623 g627 g633 g642 g647 g185 g238 g259 g266 g280 g337 g385 g451 g511 g531 g562'''.split())
 
 
-def done_keys():
-    return {(r['source'], str(r['ref'])) for r in read_jsonl(LABELS)}
+def done_keys(path=LABELS):
+    return {(r['source'], str(r['ref'])) for r in read_jsonl(path)}
+
+
+def hard_sample():
+    return [(r['source'], r['ref']) for r in csv.DictReader(HARD_SAMPLE.open())] if HARD_SAMPLE.exists() else []
+
+
+def cmd_sample_hard(args):
+    """Stratified (API label x old label) sample of API rows below the confidence bar, proportional allocation."""
+    from api_annotate import KEEP_CONFIDENCE, production_labels
+    if HARD_SAMPLE.exists():
+        sys.exit(f'{HARD_SAMPLE.relative_to(ROOT)} exists; delete it to redraw')
+    old = {(r['source'], r['ref']): r['old_label'] for r in scope_rows('api')}
+    low = [(k, v['sentiment']) for k, v in production_labels().items() if v['confidence'] < KEEP_CONFIDENCE]
+    strata = defaultdict(list)
+    for k, api in sorted(low):
+        strata[(api, old.get(k, '?'))].append(k)
+    rng = random.Random(HARD_SEED)
+    n = min(args.n, len(low))
+    # largest-remainder allocation so the total is exactly n
+    quota = {s: n * len(v) / len(low) for s, v in strata.items()}
+    alloc = {s: int(q) for s, q in quota.items()}
+    for s in sorted(quota, key=lambda s: quota[s] - alloc[s], reverse=True)[:n - sum(alloc.values())]:
+        alloc[s] += 1
+    picked = [k for s, v in strata.items() for k in rng.sample(v, alloc[s])]
+    rng.shuffle(picked)
+    with HARD_SAMPLE.open('w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['source', 'ref'])
+        w.writerows(picked)
+    print(f'{len(picked)} of {len(low)} low-confidence API rows -> {HARD_SAMPLE.relative_to(ROOT)}')
+    for s in sorted(strata):
+        print(f'  api {s[0]:9s} old {s[1]:9s} {len(strata[s]):5d} -> {alloc[s]}')
+
+
+def cmd_hard_report(_):
+    from api_annotate import production_labels
+    api = production_labels()
+    mine = {(r['source'], str(r['ref'])): r for r in read_jsonl(HARD_LABELS)}
+    old = {(r['source'], r['ref']): r['old_label'] for r in scope_rows('api')}
+    keys = [k for k in hard_sample() if k in mine]
+    use = [k for k in keys if mine[k]['sentiment'] not in ('skip',)]
+    y = [mine[k]['sentiment'] for k in use]
+    out = {
+        'note': 'Hard-English sample: API rows below the 0.9 confidence bar, labelled blind by the in-session '
+                'annotator (guide v0.4). Agreement shows how reliable the dropped low-confidence API labels were.',
+        'sample': len(hard_sample()), 'labelled': len(keys),
+        'mine': dict(Counter(mine[k]['sentiment'] for k in keys)),
+        'lang': dict(Counter(mine[k]['lang'] for k in keys)),
+        'unsure_flag': sum('U' in mine[k]['flags'] for k in keys),
+        'api_low_conf_vs_mine': {'kappa': round(kappa(y, [api[k]['sentiment'] for k in use]), 3),
+                                 'agreement': round(sum(a == api[k]['sentiment'] for a, k in zip(y, use)) / max(len(use), 1), 3)},
+        'old_label_vs_mine': {'kappa': round(kappa(y, [old.get(k, '?') for k in use]), 3),
+                              'agreement': round(sum(a == old.get(k) for a, k in zip(y, use)) / max(len(use), 1), 3)},
+    }
+    HARD_REPORT.write_text(json.dumps(out, indent=2) + '\n')
+    print(json.dumps(out, indent=2))
 
 
 def gold_dev_items():
@@ -66,7 +133,11 @@ def cmd_next(args):
     if shutil.disk_usage(ROOT).free < 2 * 1024 ** 3:
         sys.exit('less than 2 GB free disk; stopping')
     BATCHES.mkdir(parents=True, exist_ok=True)
-    if args.gold_dev:
+    if args.pool == 'hard_en':
+        done = done_keys(HARD_LABELS)
+        refs = [k for k in hard_sample() if k not in done][:args.n]
+        bid = f'h{len(done):06d}'
+    elif args.gold_dev:
         done = {r['item_id'] for r in read_jsonl(GOLD_DEV)}
         refs = [('gold', g['item_id']) for g in gold_dev_items() if g['item_id'] not in done][:args.n]
         bid = f'golddev_{len(done):04d}'
@@ -106,8 +177,9 @@ def cmd_save(args):
                                  'flags': answers[n][2], 'batch': args.batch, 'at': now}
                                 for n, (_, ref) in enumerate(refs, 1)])
     else:
-        done = done_keys()
-        append_jsonl(LABELS, [{'source': src, 'ref': ref, 'sentiment': answers[n][0], 'lang': answers[n][1],
+        path = HARD_LABELS if args.batch.startswith('h') else LABELS
+        done = done_keys(path)
+        append_jsonl(path, [{'source': src, 'ref': ref, 'sentiment': answers[n][0], 'lang': answers[n][1],
                                'flags': answers[n][2], 'batch': args.batch, 'at': now}
                               for n, (src, ref) in enumerate(refs, 1) if (src, str(ref)) not in done])
     (BATCHES / f'{args.batch}.json').unlink()   # batch file holds no text, but is no longer needed
@@ -156,6 +228,10 @@ def cmd_status(_):
     batches = {r['batch'] for r in read_jsonl(LABELS)}
     print(f'self scope {len(rows)}, labelled {n_done} ({n_done / len(rows):.1%}) in {len(batches)} batches, left {len(rows) - n_done}; '
           f'gold-dev answers {len(read_jsonl(GOLD_DEV))}/{len(gold_dev_items())}')
+    hard = hard_sample()
+    if hard:
+        hd = done_keys(HARD_LABELS)
+        print(f'hard_en sample {len(hard)}, labelled {sum(k in hd for k in hard)}')
 
 
 def main():
@@ -164,13 +240,18 @@ def main():
     n = sub.add_parser('next')
     n.add_argument('--n', type=int, default=100)
     n.add_argument('--gold-dev', action='store_true')
+    n.add_argument('--pool', choices=['self', 'hard_en'], default='self')
+    h = sub.add_parser('sample-hard')
+    h.add_argument('--n', type=int, default=2000)
+    sub.add_parser('hard-report')
     s = sub.add_parser('save')
     s.add_argument('batch')
     s.add_argument('answers')
     sub.add_parser('kappa')
     sub.add_parser('status')
     args = ap.parse_args()
-    {'next': cmd_next, 'save': cmd_save, 'kappa': cmd_kappa, 'status': cmd_status}[args.cmd](args)
+    {'next': cmd_next, 'save': cmd_save, 'kappa': cmd_kappa, 'status': cmd_status,
+     'sample-hard': cmd_sample_hard, 'hard-report': cmd_hard_report}[args.cmd](args)
 
 
 if __name__ == '__main__':

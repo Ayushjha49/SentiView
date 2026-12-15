@@ -1,0 +1,27 @@
+{
+  "note": "Hard-English sample: API rows below the 0.9 confidence bar, labelled blind by the in-session annotator (guide v0.4). Agreement shows how reliable the dropped low-confidence API labels were.",
+  "sample": 2000,
+  "labelled": 2000,
+  "mine": {
+    "neutral": 1297,
+    "positive": 302,
+    "negative": 361,
+    "mixed": 40
+  },
+  "lang": {
+    "en": 1902,
+    "hi_rom": 30,
+    "ne_rom": 47,
+    "ne_en_mix": 16,
+    "other": 5
+  },
+  "unsure_flag": 369,
+  "api_low_conf_vs_mine": {
+    "kappa": 0.445,
+    "agreement": 0.697
+  },
+  "old_label_vs_mine": {
+    "kappa": 0.177,
+    "agreement": 0.472
+  }
+}
