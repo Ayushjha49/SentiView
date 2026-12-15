@@ -13,7 +13,7 @@ _Status: notes (Stage 2). Completed in Stage 3 (DA-06). The dataset itself is no
   - Many rows were **labelled manually** by the team.
   - Many rows were **labelled by a model**; which model is unknown.
   - Rows cannot currently be told apart by label source. Original source files may exist (owner is checking).
-- **Synthetic text:** **some Nepali comments were generated with ChatGPT.** They are not real YouTube comments. How many, and which rows, is unknown.
+- **Synthetic text:** **some Nepali comments were generated with an LLM chatbot.** They are not real YouTube comments. How many, and which rows, is unknown.
 
 ## Known issues
 | Issue | Evidence | Plan |
