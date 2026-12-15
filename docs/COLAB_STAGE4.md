@@ -1,0 +1,53 @@
+# Running the Stage 4 fine-tune on Colab
+
+The notebook `notebooks/stage4_finetune.ipynb` fine-tunes three models on a free T4 GPU, one after another:
+- `minilm`: Multilingual-MiniLM-L12-H384, the small distilled model
+- `xlmr`: xlm-roberta-base
+- `muril`: MuRIL base
+
+All three use seed 42 and the same data. The notebook saves everything to your Google Drive. Expect about 3 hours in total; a disconnect only loses the work since the last checkpoint.
+
+## One-time setup (about 5 minutes)
+1. **Build the training file.** On your Mac, in the project folder, run:
+   `venv/bin/python scripts/train/build_trainset.py`
+   This writes `data/train/stage4_new_include_f1.csv`. The file contains comment text, so it stays out of git.
+2. **Create the Drive folder.** Open drive.google.com, then New → Folder → `SentiView`. Inside it, create another folder named `stage4`.
+3. **Upload two files to `SentiView/stage4`.** Drag them in from Finder:
+   - `data/train/stage4_new_include_f1.csv`
+   - `scripts/train/finetune.py`
+4. **Upload the notebook to the same folder.** Drag in `notebooks/stage4_finetune.ipynb`.
+
+## Running it
+1. In Drive, **double-click `stage4_finetune.ipynb`**. If it opens as text, choose **Open with → Google Colaboratory** instead. If Colab isn't listed, click "Connect more apps", search for "Colaboratory", install it, and try again.
+2. In the Colab menu, choose **Runtime → Change runtime type**, select **T4 GPU**, then **Save**.
+3. Choose **Runtime → Run all**.
+4. When Colab asks to **connect to Google Drive**, click **Connect to Google Drive**, pick your account and click **Allow**. Cell 3 continues after that.
+5. Keep the tab open; you don't need to watch it. Each model prints `=== name ===` and then a progress bar.
+6. **If it disconnects** (free Colab stops after a few hours or when idle): click **Reconnect**, then **Runtime → Run all** again. Finished models are skipped and the unfinished one resumes from its last checkpoint.
+7. When cell 7 shows the comparison table, it's done. The table is also saved as `SentiView/stage4/comparison.csv`.
+
+**Optional pilot first.** In cell 4, set `PILOT = True` before Run all. That trains 1 epoch of `minilm` only, which takes about 10 minutes.
+
+## Bringing the models back for scoring
+For each model, open `SentiView/stage4/models/<name>/` in Drive. Download these four files into `models/stage4/<name>/` in the project folder (create the folders if needed):
+- `model.int8.onnx`
+- `tokenizer.json`
+- `onnx_meta.json`
+- `metrics.json`
+
+`models/` is gitignored.
+
+Then tell me, or run the scoring yourself:
+```
+venv/bin/python eval/onnx_predict.py models/stage4/<name>
+venv/bin/python -m eval.evaluate --model none --split dev  --external <name>=data/gold/preds_<name>_raw.csv
+venv/bin/python -m eval.evaluate --model none --split test --external <name>=data/gold/preds_<name>_raw.csv
+```
+- **Choosing the model:** model choice uses gold-dev. Gold-dev was also used to validate the annotators, so choices made on it are slightly optimistic. Gold-test is the only final number.
+- **Speed and memory:** these are measured on your Mac (2 threads, the deployment target).
+
+## Troubleshooting
+- **"NO GPU" in cell 1:** do step 2 again (Runtime → Change runtime type → T4 GPU).
+- **"missing …" in cell 5:** the CSV or `finetune.py` isn't in `MyDrive/SentiView/stage4`, or its name doesn't match.
+- **Out of GPU memory:** in cell 6, add `'--bs', '16'` to the command list.
+- **"You cannot currently connect to a GPU":** the free daily GPU quota is used up. Try again later (usually the next day). Progress on Drive is kept.

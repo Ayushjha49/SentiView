@@ -59,3 +59,7 @@ Thumbs.db
 
 # Smoke-test / benchmark outputs (local only)
 baselines/
+
+# Stage 4 training data (has comment text) and trained models
+data/train/
+models/
