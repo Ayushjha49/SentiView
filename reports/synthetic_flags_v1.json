@@ -1,0 +1,23 @@
+{
+  "rows": 125519,
+  "flagged": 1038,
+  "share": 0.0083,
+  "flagged_old_labels": {
+    "neutral": 777,
+    "negative": 214,
+    "positive": 47
+  },
+  "reasons": {
+    "template+formal": 328,
+    "template+newsy+formal": 291,
+    "newsy+formal": 227,
+    "template": 51,
+    "template+newsy": 48,
+    "institution+newsy+formal": 48,
+    "institution+formal": 23,
+    "template+institution+newsy+formal": 20,
+    "institution+newsy": 1,
+    "template+institution+newsy": 1
+  },
+  "note": "Heuristic first pass (precision over recall); not yet checked against a hand-labelled sample."
+}

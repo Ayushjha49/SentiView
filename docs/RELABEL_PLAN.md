@@ -1,6 +1,6 @@
 # Stage 2b: relabelling plan (guide v0.3)
 
-Status: validated on gold-dev, **full run not started** (waiting for the owner's go).
+Status (2026-12-15): **in-session stream done** (16,247 of 16,247). **API stream 11,240 of 40,040** (about 3 more daily runs).
 Labellers are referred to only as *LLM annotators*.
 - **API annotator:** a free-tier API model; no billing is linked or needed.
 - **In-session annotator:** labels within the owner's subscription, with no API.
