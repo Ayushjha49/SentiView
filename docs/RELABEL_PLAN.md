@@ -79,7 +79,7 @@ Report: `reports/relabel_self_validation.json`.
 - The free tier allows 300 requests/day, of which 280 are planned and 20 kept for retries.
 - Batch 50 → 40,040 rows = 801 requests ≈ **3 days**. That yields about 32k kept labels (81%).
 - Topping up to 40k kept labels needs about 50k rows = 1,000 requests ≈ **4 days**.
-- **Overload risk:** during validation the service returned many 503 (overloaded) errors. Retries are counted against the local daily budget, which could add a day.
+- **Overload risk:** during validation the service returned many 503 (overloaded) errors. Since 2026-12-15 only requests that get a real answer count against the local daily budget; overload and network errors are retried with exponential backoff (15 s doubling, capped at 5 min, up to 10 attempts, then up to 3 five-minute cool-downs).
 
 **In-session annotator:**
 - 16,247 rows in batches of 100: about 163 batches.
@@ -102,3 +102,10 @@ venv/bin/python scripts/relabel/self_label.py next --n 100
 venv/bin/python scripts/relabel/self_label.py save <batch> <answers.tsv>
 ```
 Each batch is saved on its own, so an interrupted session loses at most the batch in progress.
+
+## Hard-English sample (2026-12-15)
+`self_label.py sample-hard` drew 2,000 of the 3,422 API rows below the 0.9 confidence bar, stratified by API label × old label. The in-session annotator labelled them blind (guide v0.4). Report: `reports/relabel_hard_en.json`.
+- My labels vs the API's low-confidence labels: κ 0.445 (agreement 0.70). Dropping those rows was right.
+- My labels vs the old training labels: κ 0.177 (agreement 0.47).
+- 1,297 neutral, 361 negative, 302 positive, 40 mixed; 369 (18 %) flagged unsure. These are genuinely hard rows.
+- In the training set (Stage 4) these labels replace the API label for the same rows.

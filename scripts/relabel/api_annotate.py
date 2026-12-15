@@ -5,12 +5,15 @@ api_annotate.py: relabel the English rows with the API LLM annotator (Stage 2b).
     venv/bin/python scripts/relabel/api_annotate.py run          (prompt v3, batch 50: the production setting)
     venv/bin/python scripts/relabel/api_annotate.py status
 
-Free tier only: the script never needs billing. It counts every request it
-sends per quota day (midnight US Pacific, when the free-tier counters reset),
+Free tier only: the script never needs billing. It counts the requests that get
+an answer per quota day (midnight US Pacific, when the free-tier counters reset),
 sends normal batches only while that count is below daily_limit - reserve,
 and keeps the reserve for retries. When the service reports the daily quota
 as exhausted, or the local count reaches daily_limit, it saves and exits;
-the next run continues where it stopped. Ctrl-C is safe: labels are appended
+the next run continues where it stopped. Only requests that got a real
+answer (HTTP < 500) are counted: overload (5xx) answers and network errors are
+retried with exponential backoff (15 s doubling, capped at 5 min) and do not
+use up the local budget. Ctrl-C is safe: labels are appended
 after every batch.
 
 Vendor details (endpoint, model, the .env variable holding the key) are kept
@@ -50,6 +53,9 @@ VALID = RELABEL / 'api_validation.jsonl'
 REPORT = ROOT / 'reports' / 'relabel_api_validation.json'
 
 
+MAX_ATTEMPTS = 10   # per request; overload backoff 15 s doubling to 5 min (~25 min worst case)
+
+
 class DailyLimit(Exception):
     pass
 
@@ -86,18 +92,17 @@ class Client:
         self.usage['requests'] += 1
         USAGE.write_text(json.dumps(self.usage))
 
-    def _uncount(self):
-        """A 5xx (overload) answer is not counted locally; the service's own 429 stays the hard stop."""
-        self.usage = self._load_usage()
-        self.usage['requests'] = max(0, self.usage['requests'] - 1)
-        USAGE.write_text(json.dumps(self.usage))
-
     def may_send(self, retry=False):
         self.usage = self._load_usage()
         cap = self.cfg['daily_limit'] - (0 if retry else self.cfg['reserve'])
         return self.usage['requests'] < cap
 
-    def generate(self, system, user, schema, cooldowns=6, cooldown_s=300):
+    @staticmethod
+    def backoff(k, base=15.0, cap=300.0):
+        """Wait before retry k (0-based) after an overload or network error: 15, 30, 60, ... s, capped at 5 min, +0-10 % jitter."""
+        return min(cap, base * 2 ** k) * (1 + random.random() * 0.1)
+
+    def generate(self, system, user, schema, cooldowns=3, cooldown_s=300):
         """Send one request; on repeated overload, cool down and try again before giving up."""
         for round_ in range(cooldowns + 1):
             try:
@@ -115,21 +120,31 @@ class Client:
             'generationConfig': {'temperature': 0, 'responseMimeType': 'application/json',
                                  'responseSchema': schema},
         }
-        for attempt in range(6):
+        fails = 0   # consecutive overload/network failures (not counted against the daily budget)
+        for attempt in range(MAX_ATTEMPTS):
             if not self.may_send(retry=attempt > 0):
                 raise DailyLimit('local daily request count reached')
             wait = self.min_gap - (time.time() - self.last)
             if wait > 0:
                 time.sleep(wait)
             self.last = time.time()
-            self._count()
             try:
                 r = requests.post(self.url, json=body, timeout=180,
                                   headers={self.cfg['key_header']: self._key, 'Content-Type': 'application/json'})
             except requests.RequestException as e:
-                print(f'  network error ({type(e).__name__}); retrying')
-                time.sleep(10 * (attempt + 1))
+                delay = self.backoff(fails)
+                fails += 1
+                print(f'  network error ({type(e).__name__}); retrying in {delay:.0f}s')
+                time.sleep(delay)
                 continue
+            if r.status_code >= 500:
+                delay = self.backoff(fails)
+                fails += 1
+                print(f'  server error {r.status_code}; retrying in {delay:.0f}s')
+                time.sleep(delay)
+                continue
+            self._count()   # only requests that got a real answer count against the daily budget
+            fails = 0
             if r.ok:
                 parts = r.json()['candidates'][0]['content']['parts']
                 return json.loads(''.join(p.get('text', '') for p in parts))
@@ -144,11 +159,6 @@ class Client:
                         delay = int(float(d.get('retryDelay', '30s').rstrip('s'))) + 1
                 print(f'  rate limited (per minute); waiting {delay}s')
                 time.sleep(delay)
-                continue
-            if r.status_code >= 500:
-                self._uncount()
-                print(f'  server error {r.status_code}; retrying')
-                time.sleep(15 * (attempt + 1))
                 continue
             sys.exit(f"request failed: HTTP {r.status_code} {err.get('status', '')}")
         raise ServiceUnavailable('service kept failing (overloaded or unreachable)')
