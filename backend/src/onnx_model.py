@@ -1,0 +1,124 @@
+"""
+onnx_model.py — serve a Stage 4 fine-tuned transformer with onnxruntime only
+(no torch, no transformers).
+
+A model folder (written by scripts/train/finetune.py) holds:
+  model.int8.onnx   int8-quantized graph: inputs input_ids + attention_mask, output logits
+  tokenizer.json    Hugging Face `tokenizers` file (adds the special tokens itself)
+  onnx_meta.json    {"labels": [...], "max_length": N}
+
+The folder is chosen with the ONNX_MODEL setting (src/config.py): a folder name
+under models/stage4/ or a path. Text gets the same light normalisation as the
+training rows (lowercase, single spaces).
+
+This class is the single implementation used by both the server and the gold
+scorer (eval/onnx_predict.py), so gold scores match what users get.
+
+Batch size 1 by default: the int8 model quantizes activations per batch, so
+with batch > 1 a comment's scores depend on which comments share its batch
+(about 2 % of labels changed with batch 32 on the pilot). With batch 1 every
+comment gets the same scores however comments are grouped into pages, and
+there is no padding. On the pilot (2,000 comments, 2 threads, M2) batch 1 was
+as fast as batch 32 (10.9 s each), since short comments padded to the longest
+in a batch waste as much work as batching saves.
+"""
+
+import json
+import logging
+from pathlib import Path
+from typing import List, Optional, Sequence
+
+import numpy as np
+
+logger = logging.getLogger(__name__)
+
+LABELS = ['negative', 'neutral', 'positive']
+MODEL_FILES = ('model.int8.onnx', 'model.onnx')  # first one found is used
+PAD_TOKENS = ('<pad>', '[PAD]')
+
+
+def normalise(text: str) -> str:
+    return ' '.join(str(text).lower().split())
+
+
+def resolve_model_dir(setting: str, models_dir: Path) -> Optional[Path]:
+    """ONNX_MODEL value → folder. A bare name is looked up under models_dir; '' means off."""
+    setting = (setting or '').strip()
+    if not setting:
+        return None
+    path = Path(setting).expanduser()
+    if not path.is_absolute() and len(path.parts) == 1:
+        path = models_dir / setting
+    return path
+
+
+class OnnxSentimentModel:
+    """Loads one model folder; `proba(texts)` returns (N, 3) in LABELS order."""
+
+    def __init__(
+        self, model_dir: Path, threads: int = 2, batch_size: int = 1, model_file: Optional[str] = None
+    ):
+        import onnxruntime as ort
+        from tokenizers import Tokenizer
+
+        model_dir = Path(model_dir)
+        if not model_dir.is_dir():
+            raise FileNotFoundError(f'ONNX model folder not found: {model_dir}')
+        meta_path, tok_path = model_dir / 'onnx_meta.json', model_dir / 'tokenizer.json'
+        for p in (meta_path, tok_path):
+            if not p.exists():
+                raise FileNotFoundError(f'{p.name} missing in {model_dir}')
+        names = (model_file,) if model_file else MODEL_FILES  # model_file: force one file
+        model_file = next((model_dir / f for f in names if (model_dir / f).exists()), None)
+        if model_file is None:
+            raise FileNotFoundError(f'no {" or ".join(names)} in {model_dir}')
+
+        meta = json.loads(meta_path.read_text())
+        labels = list(meta['labels'])
+        if sorted(labels) != sorted(LABELS):
+            raise ValueError(f'unexpected labels in onnx_meta.json: {labels}')
+        # Column index of each LABELS entry in the model's output.
+        self._col = [labels.index(lab) for lab in LABELS]
+        self.max_length = int(meta.get('max_length', 128))
+        self.batch_size = batch_size
+
+        self.tok = Tokenizer.from_file(str(tok_path))
+        self.tok.no_padding()
+        self.tok.enable_truncation(self.max_length)
+        pad = next((t for t in PAD_TOKENS if self.tok.token_to_id(t) is not None), None)
+        if pad is not None:
+            self.tok.enable_padding(pad_id=self.tok.token_to_id(pad), pad_token=pad)
+        else:
+            self.tok.enable_padding()
+
+        so = ort.SessionOptions()
+        so.intra_op_num_threads = max(1, int(threads))
+        so.inter_op_num_threads = 1
+        self.sess = ort.InferenceSession(str(model_file), so, providers=['CPUExecutionProvider'])
+        self._inputs = {i.name for i in self.sess.get_inputs()}
+
+        self.name = model_dir.name
+        self.file = model_file.name
+        self.size_mb = round(model_file.stat().st_size / 2**20, 1)
+        logger.info(f'[ONNX] loaded {self.name}/{self.file} ({self.size_mb} MB, {threads} threads)')
+
+    def proba(self, texts: Sequence[str]) -> np.ndarray:
+        """Probabilities in LABELS order. Batches are sorted by length (less padding)."""
+        texts: List[str] = [normalise(t) for t in texts]
+        out = np.zeros((len(texts), len(LABELS)), dtype=np.float32)
+        if not texts:
+            return out
+        order = np.argsort([len(t) for t in texts], kind='stable')
+        for i in range(0, len(texts), self.batch_size):
+            idx = order[i : i + self.batch_size]
+            enc = self.tok.encode_batch([texts[j] for j in idx])
+            feed = {
+                'input_ids': np.array([e.ids for e in enc], dtype=np.int64),
+                'attention_mask': np.array([e.attention_mask for e in enc], dtype=np.int64),
+            }
+            if 'token_type_ids' in self._inputs:
+                feed['token_type_ids'] = np.zeros_like(feed['input_ids'])
+            logits = self.sess.run(['logits'], feed)[0].astype(np.float32)
+            e = np.exp(logits - logits.max(axis=1, keepdims=True))
+            out[idx] = (e / e.sum(axis=1, keepdims=True))[:, self._col]
+        return out
