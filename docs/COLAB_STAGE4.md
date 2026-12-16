@@ -22,9 +22,10 @@ All three use seed 42 and the same data. The notebook saves everything to your G
 2. In the Colab menu, choose **Runtime → Change runtime type**, select **T4 GPU**, then **Save**.
 3. Choose **Runtime → Run all**.
 4. When Colab asks to **connect to Google Drive**, click **Connect to Google Drive**, pick your account and click **Allow**. Cell 3 continues after that.
-5. Keep the tab open; you don't need to watch it. Each model prints `=== name ===` and then a progress bar.
-6. **If it disconnects** (free Colab stops after a few hours or when idle): click **Reconnect**, then **Runtime → Run all** again. Finished models are skipped and the unfinished one resumes from its last checkpoint.
-7. When cell 7 shows the comparison table, it's done. The table is also saved as `SentiView/stage4/comparison.csv`.
+5. Cell 2 installs the tested versions and prints them (python, torch, transformers, …, GPU). It stops with **VERSION CHECK FAILED** if a version is wrong, the `kernels` package is still there, or torch can't see the GPU.
+6. Keep the tab open; you don't need to watch it. Each model prints `=== name ===`, then its output appears live in cell 6 (also saved as `train.log` in the model's Drive folder). At the end of each model you should see `CPU check passed` and `ONNX check passed`.
+7. **If it disconnects** (free Colab stops after a few hours or when idle): click **Reconnect**, then **Runtime → Run all** again. Finished models are skipped and the unfinished one resumes from its last checkpoint.
+8. When cell 7 shows the comparison table, it's done. The table is also saved as `SentiView/stage4/comparison.csv`.
 
 **Optional pilot first.** In cell 4, set `PILOT = True` before Run all. That trains 1 epoch of `minilm` only, which takes about 10 minutes.
 
@@ -47,6 +48,9 @@ venv/bin/python -m eval.evaluate --model none --split test --external <name>=dat
 - **Speed and memory:** these are measured on your Mac (2 threads, the deployment target).
 
 ## Troubleshooting
+- **A model fails:** cell 6 stops with "<name> failed" and the last lines of its output; the full output is in `train.log` in that model's Drive folder. If training had finished (the folder has `trained.flag`), Run all again only redoes the export, not the training.
+- **"EXPORT CHECK FAILED":** the trained model did not run correctly on CPU, so nothing was exported. Send me the message. (The Dec 2026 pilot failed this way: transformers 5 used a CUDA-only GELU "hub kernel" on the GPU. finetune.py now turns hub kernels off and cell 2 removes the `kernels` package.)
+- **"VERSION CHECK FAILED … cannot see the GPU":** first check the runtime type (T4 GPU). If it still fails, the Colab GPU driver is too old for torch 2.15 (CUDA 13); send me the driver version that cell 1 prints.
 - **"NO GPU" in cell 1:** do step 2 again (Runtime → Change runtime type → T4 GPU).
 - **"missing …" in cell 5:** the CSV or `finetune.py` isn't in `MyDrive/SentiView/stage4`, or its name doesn't match.
 - **Out of GPU memory:** in cell 6, add `'--bs', '16'` to the command list.
