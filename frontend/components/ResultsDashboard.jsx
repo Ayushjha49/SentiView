@@ -231,15 +231,20 @@ function StatItem({ label, value, sub, small }) {
   )
 }
 
+const MODEL_LABELS = {
+  'ml+dl_ensemble': 'ML + DL Ensemble',
+  dl_bilstm: 'BiLSTM Only',
+  ml_ensemble: 'ML Ensemble Only',
+  demo: 'Demo',
+}
+
+const modelName = (used = '') =>
+  used.startsWith('transformer:')
+    ? `Transformer (${used.slice('transformer:'.length)})`
+    : MODEL_LABELS[used] || used
+
 function StatsCard({ result }) {
-  const modelLabel =
-    result.model_used === 'ml+dl_ensemble'
-      ? 'ML + DL Ensemble'
-      : result.model_used === 'dl_bilstm'
-        ? 'BiLSTM Only'
-        : result.model_used === 'ml_ensemble'
-          ? 'ML Ensemble Only'
-          : result.model_used
+  const modelLabel = modelName(result.model_used)
 
   const SKIP_LABELS = {
     empty_from_api: 'empty',
@@ -485,7 +490,7 @@ export default function ResultsDashboard({ result, onReset }) {
           ← Analyze another video
         </button>
         <p className="font-mono" style={{ fontSize: 11.5, color: '#9CA3AF', marginTop: 14 }}>
-          Powered by BiLSTM + Attention + ML Ensemble · EN / NE / HI
+          Model: {modelName(result.model_used)} · EN / NE / HI
         </p>
       </div>
     </div>

@@ -29,6 +29,20 @@ COMMENT_ORDER = os.getenv('COMMENT_ORDER', 'relevance')  # 'relevance' or 'time'
 FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '120'))  # 0 = no limit
 
 
+# ── Stage 4 transformer served with onnxruntime (src/onnx_model.py) ─────────
+# ONNX_MODEL: a folder name under models/stage4/ (e.g. minilm_pilot) or a path.
+# Empty = off: the old ML + BiLSTM models are used. If the folder fails to
+# load, the server logs a warning and falls back to the old models.
+STAGE4_MODELS_DIR = ROOT_DIR / 'models' / 'stage4'
+ONNX_MODEL = os.getenv('ONNX_MODEL', '')
+ONNX_THREADS = int(os.getenv('ONNX_THREADS', '2'))  # the deployment target has 2 CPUs
+
+# ── Analysis jobs (progress over Server-Sent Events) ────────────────────────
+MAX_CONCURRENT_JOBS = int(os.getenv('MAX_CONCURRENT_JOBS', '2'))  # more → 429
+JOB_TTL_SECONDS = int(os.getenv('JOB_TTL_SECONDS', '1800'))  # finished jobs kept this long
+MAX_STORED_JOBS = int(os.getenv('MAX_STORED_JOBS', '50'))  # oldest finished jobs dropped first
+
+
 # ── Text Preprocessing ─────────────────────────────────────────────────────
 class PreprocessConfig:
     MIN_TEXT_LEN = 3
@@ -109,7 +123,7 @@ class DLConfig:
 
 # ── Inference / Prediction ─────────────────────────────────────────────────
 class InferenceConfig:
-    PRIMARY_MODEL = 'ensemble'
+    PRIMARY_MODEL = 'auto'  # transformer if ONNX_MODEL loads, else the ML + DL ensemble
     DL_WEIGHT = 0.7
     ML_WEIGHT = 0.3
     CONFIDENCE_THRESHOLD = 0.45

@@ -11,6 +11,7 @@ import LoadingAnimation from '../components/LoadingAnimation'
 import ResultsDashboard from '../components/ResultsDashboard'
 import EXAMPLES from '../lib/examples'
 import { checkUrl } from '../lib/youtube.mjs'
+import { followJob, initialProgress, reduceProgress } from '../lib/jobs.mjs'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -216,10 +217,13 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
     inputRef.current?.focus()
   }
 
+  // Labels say what each option is, not how good it is: measured accuracy
+  // per model comes with Stage 4 (docs/MODEL_SELECTION.md).
   const MODELS = [
-    { id: 'ensemble', label: 'ML + DL Ensemble', sub: 'Best accuracy' },
-    { id: 'dl', label: 'BiLSTM Only', sub: 'Best for code-mix' },
-    { id: 'ml', label: 'ML Ensemble Only', sub: 'Fastest' },
+    { id: 'auto', label: 'Default', sub: 'Newest model on the server' },
+    { id: 'ensemble', label: 'ML + BiLSTM', sub: 'Older models' },
+    { id: 'dl', label: 'BiLSTM only', sub: 'Older model' },
+    { id: 'ml', label: 'ML only', sub: 'Older model' },
   ]
 
   return (
@@ -564,22 +568,32 @@ function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
 }
 
 /* ─── Main page ──────────────────────────────────── */
+const errorMessage = (data, status) =>
+  typeof data.error === 'string'
+    ? data.error
+    : typeof data.detail === 'string'
+      ? data.detail
+      : `Server error (HTTP ${status})`
+
 export default function Home() {
   const [state, setState] = useState('idle') // idle | loading | results
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
-  const [lastUrl, setLastUrl] = useState('')
-  const [lastModel, setLastModel] = useState('ensemble')
-  const [model, setModel] = useState('ensemble') // lifted up — survives error remount
+  const [model, setModel] = useState('auto') // lifted up — survives error remount
   const [order, setOrder] = useState('relevance') // 'relevance' = top, 'time' = latest
   const [maxN, setMaxN] = useState(500) // lifted up — survives error remount
   const [elapsed, setElapsed] = useState(0)
+  const [progress, setProgress] = useState(initialProgress(500))
+  const [cancelling, setCancelling] = useState(false)
   const timerRef = useRef(null)
+  const streamRef = useRef(null) // { close } of the open event stream
+  const jobRef = useRef(null) // id of the running job
 
-  // Cleanup timer on unmount to prevent memory leak
+  // Stop the timer and the event stream on unmount
   useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
+      streamRef.current?.close()
     }
   }, [])
 
@@ -591,44 +605,61 @@ export default function Home() {
     clearInterval(timerRef.current)
     timerRef.current = null
   }
+  const endJob = () => {
+    stopTimer()
+    streamRef.current?.close()
+    streamRef.current = null
+    jobRef.current = null
+    setCancelling(false)
+  }
 
+  // Start a job, then follow its progress over Server-Sent Events.
   const handleAnalyze = async ({ url, model, max_comments, order }) => {
     setState('loading')
-    setLastUrl(url)
-    setLastModel(model)
     setError('')
     setResult(null)
+    setProgress(initialProgress(max_comments))
     startTimer()
 
     try {
-      const resp = await fetch(`${API_BASE}/api/analyze`, {
+      const resp = await fetch(`${API_BASE}/api/jobs`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url, model, max_comments, order }),
       })
       const data = await resp.json().catch(() => ({})) // error pages may not be JSON
-      stopTimer()
+      if (!resp.ok || !data.success) throw new Error(errorMessage(data, resp.status))
 
-      if (!resp.ok || !data.success) {
-        const msg =
-          typeof data.error === 'string'
-            ? data.error
-            : typeof data.detail === 'string'
-              ? data.detail
-              : `Server error (HTTP ${resp.status})`
-        throw new Error(msg)
-      }
-
-      setResult(data)
+      jobRef.current = data.job_id
+      const stream = followJob(`${API_BASE}${data.events_url}`, (name, d) =>
+        setProgress((p) => reduceProgress(p, name, d)),
+      )
+      streamRef.current = stream
+      const res = await stream.promise
+      endJob()
+      setResult(res)
       setState('results')
     } catch (err) {
-      stopTimer()
-      setError(err.message || 'Failed to connect to backend. Is the server running?')
+      endJob()
+      if (!err.cancelled) setError(err.message || 'Failed to connect to backend. Is the server running?')
+      setState('idle')
+    }
+  }
+
+  // Ask the server to stop; the stream then ends with 'cancelled'.
+  const handleCancel = async () => {
+    const id = jobRef.current
+    setCancelling(true)
+    try {
+      if (id) await fetch(`${API_BASE}/api/jobs/${id}`, { method: 'DELETE' })
+    } catch {
+      endJob() // server unreachable: just leave the loading screen
       setState('idle')
     }
   }
 
   const handleReset = () => {
+    endJob()
     setState('idle')
     setResult(null)
     setError('')
@@ -675,7 +706,12 @@ export default function Home() {
             <p className="sr-only" role="status">
               Analysing comments, please wait.
             </p>
-            <LoadingAnimation videoUrl={lastUrl} elapsed={elapsed} model={lastModel} />
+            <LoadingAnimation
+              progress={progress}
+              elapsed={elapsed}
+              onCancel={handleCancel}
+              cancelling={cancelling}
+            />
           </main>
         )}
 

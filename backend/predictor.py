@@ -5,6 +5,8 @@ predictor.py — Unified inference engine for ML + DL sentiment prediction
 
 PREDICTION FLOW:
   0. Comments without usable text are skipped and counted (preprocess.skip_reason)
+  Default ('auto'): the Stage 4 transformer (ONNX, src/onnx_model.py) when the
+  ONNX_MODEL setting names a model that loads; otherwise steps 1-3 below.
   1. Raw comment texts  →  each model's own TextCleaner  →  Cleaned texts
   2a. ML-cleaned texts  →  TF-IDF  →  ML Ensemble  →  probabilities
   2b. DL-cleaned texts  →  Tokenize/Pad  →  BiLSTM  →  probabilities
@@ -37,6 +39,14 @@ from src.lang_markers import is_supported_language  # noqa: E402
 
 class NoValidCommentsError(ValueError):
     """Every fetched comment was skipped (empty, spam, unsupported script)."""
+
+
+class AnalysisCancelled(Exception):
+    """The caller asked to stop (should_stop returned True)."""
+
+
+# Request modes. 'auto' = transformer if loaded, else the ML + DL ensemble.
+MODES = ('auto', 'transformer', 'ensemble', 'ml', 'dl')
 
 
 @lru_cache(maxsize=50_000)
@@ -72,6 +82,9 @@ class CommentPrediction:
     sentiment: str  # 'positive', 'negative', 'neutral'
     confidence: float
     scores: Dict[str, float]  # {'positive': 0.7, 'negative': 0.1, 'neutral': 0.2}
+    likes: int = 0
+    published: str = ''  # ISO time from the API ('' for demo comments)
+    language: str = 'unknown'  # lang_markers.guess_language (heuristic)
 
 
 @dataclass
@@ -181,6 +194,50 @@ class SentimentPredictor:
 
         self._ml_loaded = False
         self._dl_loaded = False
+        self._onnx = None  # OnnxSentimentModel
+        self._onnx_loaded = False
+        self.onnx_error: Optional[str] = None  # why the configured model did not load
+
+    # ── Stage 4 transformer (ONNX) ────────────────────────────────────────
+    def load_onnx(self, setting: Optional[str] = None):
+        """Load the folder named by ONNX_MODEL (or `setting`). Raises RuntimeError if unavailable."""
+        if self._onnx_loaded:
+            return
+        from src import config
+        from src.onnx_model import OnnxSentimentModel, resolve_model_dir
+
+        model_dir = resolve_model_dir(
+            config.ONNX_MODEL if setting is None else setting, config.STAGE4_MODELS_DIR
+        )
+        if model_dir is None:
+            raise RuntimeError('No transformer configured (ONNX_MODEL is empty).')
+        try:
+            self._onnx = OnnxSentimentModel(model_dir, threads=config.ONNX_THREADS)
+        except Exception as e:  # missing files, bad meta, onnxruntime not installed
+            self.onnx_error = f'{type(e).__name__}: {e}'
+            logger.error(f'[Predictor] Transformer not loaded ({self.onnx_error})')
+            raise RuntimeError(f'Transformer model unavailable ({type(e).__name__}).')
+        self._onnx_loaded = True
+        self.onnx_error = None
+
+    def predict_onnx(self, texts: List[str]) -> np.ndarray:
+        """Stage 4 transformer on raw texts. Returns (N, 3) probabilities."""
+        self.load_onnx()
+        return self._onnx.proba(texts)
+
+    @property
+    def transformer_name(self) -> Optional[str]:
+        return self._onnx.name if self._onnx_loaded else None
+
+    def loaded_models(self) -> List[str]:
+        loaded = []
+        if self._onnx_loaded:
+            loaded.append(f'transformer:{self._onnx.name}')
+        if self._ml_loaded:
+            loaded.append('ml_ensemble')
+        if self._dl_loaded:
+            loaded.append('dl_bilstm')
+        return loaded
 
     # ── Model Loading ─────────────────────────────────────────────────────
     def load_ml(self):
@@ -254,7 +311,20 @@ class SentimentPredictor:
             raise RuntimeError(f'DL model not found. Run training/train_dl.py first. ({e})')
 
     def load_all(self):
-        """Load all available models."""
+        """
+        Load the configured transformer; if it loads, the old ML/DL models are
+        loaded only when a request asks for them (saves ~1 GB of RAM).
+        Otherwise load the old models as the fallback.
+        """
+        from src import config
+
+        if config.ONNX_MODEL:
+            try:
+                self.load_onnx()
+                return ['transformer']
+            except RuntimeError as e:
+                logger.warning(f'[Predictor] {e} Falling back to the ML + DL models.')
+
         loaded = []
         try:
             self.load_ml()
@@ -330,7 +400,8 @@ class SentimentPredictor:
 
         Args:
             texts : Raw comment texts (NOT pre-cleaned)
-            mode  : 'ml', 'dl', or 'ensemble' (None = use config default)
+            mode  : one of MODES (None = use config default). 'auto' uses the
+                    transformer if it is loaded, else the ensemble below.
 
         Returns:
             proba     : (N, 3) array of [neg, neutral, pos] probabilities
@@ -338,6 +409,9 @@ class SentimentPredictor:
         """
         if mode is None:
             mode = self.cfg.PRIMARY_MODEL
+
+        if mode == 'transformer' or (mode == 'auto' and self._onnx_loaded):
+            return self.predict_onnx(texts), f'transformer:{self._onnx.name}'
 
         if mode == 'ml':
             return self.predict_ml(texts), 'ml_ensemble'
@@ -389,17 +463,25 @@ class SentimentPredictor:
         comments: List[Dict],
         metadata: Dict,
         mode: Optional[str] = None,
+        on_progress=None,
+        should_stop=None,
+        page_size: int = 100,
     ) -> VideoSentimentResult:
         """
         Analyse an already-fetched list of {'text': ..., ...} comment dicts.
-        Uses the same code path as the pipelined analysis (audit BE-07).
+        Uses the same code path as the pipelined analysis (audit BE-07), in
+        pages of `page_size` like the API, so progress is reported the same way.
         """
         import queue as Q
 
+        comments = list(comments)
         page_queue = Q.Queue()
-        page_queue.put(list(comments))
+        for i in range(0, len(comments), page_size):
+            page_queue.put(comments[i : i + page_size])
         page_queue.put(None)
-        return self.analyze_video_pipelined(page_queue, metadata, mode)
+        return self.analyze_video_pipelined(
+            page_queue, metadata, mode, on_progress=on_progress, should_stop=should_stop
+        )
 
     def analyze_video_pipelined(
         self,
@@ -407,6 +489,8 @@ class SentimentPredictor:
         metadata: Dict,
         mode: Optional[str] = None,
         on_stop=None,  # called if we stop reading before the end (e.g. FetchJob.stop)
+        on_progress=None,  # on_progress(event, counts) with event 'fetched' or 'classified'
+        should_stop=None,  # returns True to cancel (raises AnalysisCancelled)
     ) -> VideoSentimentResult:
         """
         Pipelined analysis: process each page of comments as it arrives
@@ -416,6 +500,9 @@ class SentimentPredictor:
         Comments without usable text (empty, spam, Devanagari-only,
         other scripts, emoji/number-only) are counted in `skipped` and
         are NOT classified.
+
+        on_progress receives {'fetched', 'classified', 'skipped'} counts after
+        each page is received ('fetched') and after it is classified ('classified').
         """
         import queue as Q
 
@@ -432,13 +519,33 @@ class SentimentPredictor:
 
         logger.info('[Predictor-Pipeline] Starting pipelined analysis...')
 
+        def progress(event):
+            if on_progress is not None:
+                on_progress(
+                    event,
+                    {
+                        'fetched': fetched_count,
+                        'classified': len(kept_comments),
+                        'skipped': sum(skipped.values()),
+                    },
+                )
+
+        def cancelled():
+            return should_stop is not None and should_stop()
+
         finished, consumer_timed_out = False, False
         try:
             while True:
-                try:
-                    # Block until next page arrives (timeout prevents hanging forever)
-                    item = page_queue.get(timeout=120)
-                except Q.Empty:
+                # Wait for the next page (120 s at most), checking for a cancel.
+                item, waited = Q.Empty, 0.0
+                while item is Q.Empty and waited < 120:
+                    if cancelled():
+                        raise AnalysisCancelled()
+                    try:
+                        item = page_queue.get(timeout=0.5)
+                    except Q.Empty:
+                        waited += 0.5
+                if item is Q.Empty:
                     logger.error('[Predictor-Pipeline] Timed out waiting for next page')
                     consumer_timed_out = True
                     break
@@ -460,13 +567,17 @@ class SentimentPredictor:
                         skipped[reason] += 1
                     else:
                         page_batch.append(c)
+                progress('fetched')
                 if not page_batch:
                     continue
+                if cancelled():
+                    raise AnalysisCancelled()
 
                 batch_proba, model_used = self.predict([c['text'] for c in page_batch], mode=mode)
                 kept_comments.extend(page_batch)
                 all_proba.append(batch_proba)
                 pages_processed += 1
+                progress('classified')
         finally:
             # Stopping early (error or timeout): tell the producer, so its
             # thread exits instead of blocking on a full queue (audit BE-04).
@@ -502,12 +613,17 @@ class SentimentPredictor:
         pred_labels = [self.LABELS[i] for i in proba.argmax(axis=1)]
         confidences = proba.max(axis=1)
 
+        from src.lang_markers import guess_language
+
         comment_preds = [
             CommentPrediction(
                 text=c['text'],
                 sentiment=pred_labels[i],
-                confidence=float(confidences[i]),
-                scores={lab: float(proba[i, j]) for j, lab in enumerate(self.LABELS)},
+                confidence=round(float(confidences[i]), 4),
+                scores={lab: round(float(proba[i, j]), 4) for j, lab in enumerate(self.LABELS)},
+                likes=int(c.get('likes') or 0),
+                published=c.get('published') or '',
+                language=guess_language(c['text']),
             )
             for i, c in enumerate(comments)
         ]
