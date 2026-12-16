@@ -19,6 +19,7 @@ Steps
    drawn from comments the v1 ML ensemble predicts as negative; the rest is drawn at random.
    Model predictions are stored only in sample_meta_v1.json and never shown to labellers.
 """
+
 import json
 import random
 import re
@@ -30,18 +31,21 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'backend'))
 sys.path.insert(0, str(ROOT / 'backend' / 'src'))
 
-from src.lang_markers import ENGLISH, HINDI, NEPALI, _TOKEN_RE  # noqa: E402
+from src.lang_markers import _TOKEN_RE, ENGLISH, HINDI, NEPALI  # noqa: E402
 from src.preprocess import TextCleaner, skip_reason  # noqa: E402
 
 SEED = 20261211
-TARGETS = {'hi_dev': 25, 'ne_dev': 50, 'hi_rom': 100, 'ne_en_mix': 75, 'ne_rom': 100,
-           'en': 100, 'other': 50}
+TARGETS = {'hi_dev': 25, 'ne_dev': 50, 'hi_rom': 100, 'ne_en_mix': 75, 'ne_rom': 100, 'en': 100, 'other': 50}
 PER_VIDEO, PER_CHANNEL = 25, 40
 NEG_SHARE = 0.35
 MAX_CHARS = 600
 
-DEV_NE = set('छ छन् छैन छु हो भयो राम्रो मेरो तपाई तपाईं हजुर गर्न गर्नु हुन्छ थियो पनि नि त्यो यो हाम्रो दाइ दिदी रहेछ लाग्यो'.split())
-DEV_HI = set('है हैं नहीं क्या बहुत अच्छा मेरा मेरी तुम आप भाई यह वह और लेकिन था थी हूं हूँ रहा रही बहुत'.split())
+DEV_NE = set(
+    'छ छन् छैन छु हो भयो राम्रो मेरो तपाई तपाईं हजुर गर्न गर्नु हुन्छ थियो पनि नि त्यो यो हाम्रो दाइ दिदी रहेछ लाग्यो'.split()
+)
+DEV_HI = set(
+    'है हैं नहीं क्या बहुत अच्छा मेरा मेरी तुम आप भाई यह वह और लेकिन था थी हूं हूँ रहा रही बहुत'.split()
+)
 _DEV_RE = re.compile(r'[ऀ-ॿ]')
 _DEV_TOKEN_RE = re.compile(r'[ऀ-ॿ]+')
 
@@ -62,7 +66,7 @@ def guess_stratum(text: str, reason) -> str:
         if hi > ne:
             return 'hi_dev'
         return 'other'
-    if reason is not None:            # other_script etc.
+    if reason is not None:  # other_script etc.
         return 'other'
     toks = [t.replace("'", '') for t in _TOKEN_RE.findall(text.lower())]
     if not toks:
@@ -80,14 +84,25 @@ def guess_stratum(text: str, reason) -> str:
 
 
 def main():
-    pool = [json.loads(l) for l in (ROOT / 'data/gold/pool_v1.jsonl').read_text(encoding='utf-8').splitlines() if l]
-    titles = {v['id']: v['title'] for v in json.loads((ROOT / 'scripts/gold/videos_v1.json').read_text())['videos']}
+    pool = [
+        json.loads(l)
+        for l in (ROOT / 'data/gold/pool_v1.jsonl').read_text(encoding='utf-8').splitlines()
+        if l
+    ]
+    titles = {
+        v['id']: v['title'] for v in json.loads((ROOT / 'scripts/gold/videos_v1.json').read_text())['videos']
+    }
     cleaner = TextCleaner(remove_stopwords=False)
 
     # Training texts, normalized, in memory only.
     import pandas as pd
-    train_norm = set(norm(t) for t in pd.read_csv(ROOT / 'data/processed/comments_cleaned.csv',
-                                                  usecols=['comment_text'])['comment_text'].astype(str))
+
+    train_norm = set(
+        norm(t)
+        for t in pd.read_csv(ROOT / 'data/processed/comments_cleaned.csv', usecols=['comment_text'])[
+            'comment_text'
+        ].astype(str)
+    )
 
     drop, seen, cands = Counter(), set(), []
     for c in pool:
@@ -112,6 +127,7 @@ def main():
 
     # v1 ML predictions for Latin-script candidates (used only to oversample negatives).
     from predictor import SentimentPredictor
+
     pred = SentimentPredictor()
     latin = [c for c in cands if c['stratum'] not in ('ne_dev', 'hi_dev')]
     proba = pred.predict_ml([c['text'] for c in latin])
@@ -165,26 +181,52 @@ def main():
             for c in chosen[-n_neg:] if n_neg else []:
                 c['neg_oversampled'] = True
         rest = take([c for c in group if not c.get('_chosen')], target - n_neg)
-        print(f'{stratum:<10} available {len(group):>5}  chosen {n_neg + rest:>4} '
-              f'(via negative oversampling {n_neg})')
+        print(
+            f'{stratum:<10} available {len(group):>5}  chosen {n_neg + rest:>4} '
+            f'(via negative oversampling {n_neg})'
+        )
 
     rng.shuffle(chosen)
     items, meta = [], {}
     for i, c in enumerate(chosen, 1):
         iid = f'g{i:03d}'
-        items.append({'item_id': iid, 'comment_id': c['comment_id'], 'video_id': c['video_id'],
-                      'video_title': titles.get(c['video_id'], ''), 'text': c['text']})
-        meta[iid] = {'comment_id': c['comment_id'], 'video_id': c['video_id'], 'cat': c['cat'],
-                     'channel': c['channel'], 'stratum_guess': c['stratum'],
-                     'pred_neg': c.get('pred_neg'), 'neg_oversampled': bool(c.get('neg_oversampled'))}
+        items.append(
+            {
+                'item_id': iid,
+                'comment_id': c['comment_id'],
+                'video_id': c['video_id'],
+                'video_title': titles.get(c['video_id'], ''),
+                'text': c['text'],
+            }
+        )
+        meta[iid] = {
+            'comment_id': c['comment_id'],
+            'video_id': c['video_id'],
+            'cat': c['cat'],
+            'channel': c['channel'],
+            'stratum_guess': c['stratum'],
+            'pred_neg': c.get('pred_neg'),
+            'neg_oversampled': bool(c.get('neg_oversampled')),
+        }
 
     out = ROOT / 'data/gold'
     with (out / 'items_v1.jsonl').open('w', encoding='utf-8') as f:
         for it in items:
             f.write(json.dumps(it, ensure_ascii=False) + '\n')
-    (out / 'sample_meta_v1.json').write_text(json.dumps(
-        {'seed': SEED, 'targets': TARGETS, 'per_video_cap': PER_VIDEO, 'per_channel_cap': PER_CHANNEL,
-         'neg_share': NEG_SHARE, 'dropped': drop, 'items': meta}, indent=1))
+    (out / 'sample_meta_v1.json').write_text(
+        json.dumps(
+            {
+                'seed': SEED,
+                'targets': TARGETS,
+                'per_video_cap': PER_VIDEO,
+                'per_channel_cap': PER_CHANNEL,
+                'neg_share': NEG_SHARE,
+                'dropped': drop,
+                'items': meta,
+            },
+            indent=1,
+        )
+    )
     print(f'\npool {len(pool)}  dropped {dict(drop)}  candidates {len(cands)}  sampled {len(items)}')
     print(f'max per video {max(per_video.values())}  max per channel {max(per_channel.values())}')
 

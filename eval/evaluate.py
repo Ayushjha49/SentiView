@@ -22,6 +22,7 @@ Outputs (no comment text):
   reports/eval_baselines_<date>.md             summary table (when --model all)
   data/gold/preds_<config>.csv                 per-item predictions (gitignored)
 """
+
 import argparse
 import csv
 import datetime as dt
@@ -45,11 +46,11 @@ DEV_GROUPS = ['ne_dev', 'hi_dev']
 GOLD = ROOT / 'data' / 'gold' / 'gold_v1.jsonl'
 
 CONFIGS = {
-    'v0_ml':       'v0 ML ensemble (LR+SVM+XGB, v0 cleaner)',
-    'v0_dl':       'v0 BiLSTM (v0 spam rule)',
+    'v0_ml': 'v0 ML ensemble (LR+SVM+XGB, v0 cleaner)',
+    'v0_dl': 'v0 BiLSTM (v0 spam rule)',
     'v0_ensemble': 'v0 ensemble 0.3 ML + 0.7 DL, both fed ML-cleaned text (bug MC-01)',
-    'v1_ml':       'Stage-1b ML ensemble (v1 stopwords)',
-    'v1_dl':       'Stage-1b BiLSTM (same weights as v0, current spam rule)',
+    'v1_ml': 'Stage-1b ML ensemble (v1 stopwords)',
+    'v1_dl': 'Stage-1b BiLSTM (same weights as v0, current spam rule)',
     'v1_ensemble': 'Stage-1b ensemble 0.3 ML + 0.7 DL, each with its own cleaner',
 }
 
@@ -62,24 +63,31 @@ def _predictor(version):
 
     class Files(ModelFiles):
         pass
+
     if version == 'v0':
         d = ROOT / 'backend' / 'saved_ml_models' / 'v0'
-        for attr, name in [('TFIDF_WORD', 'tfidf_word.pkl'), ('TFIDF_CHAR', 'tfidf_char.pkl'),
-                           ('LABEL_ENCODER', 'label_encoder.pkl'), ('ML_ENSEMBLE', 'ml_ensemble.pkl')]:
+        for attr, name in [
+            ('TFIDF_WORD', 'tfidf_word.pkl'),
+            ('TFIDF_CHAR', 'tfidf_char.pkl'),
+            ('LABEL_ENCODER', 'label_encoder.pkl'),
+            ('ML_ENSEMBLE', 'ml_ensemble.pkl'),
+        ]:
             setattr(Files, attr, str(d / name))
     p = SentimentPredictor({'inference': InferenceConfig, 'files': Files})
     p.load_ml()
     p.load_dl()
     if version == 'v0':
-        from legacy_v0 import v0_ml_cleaner, V0_SPAM_RE
-        p._ml_cleaner = v0_ml_cleaner()          # v0 stopwords + v0 spam patterns
-        p._dl_cleaner.spam_re = V0_SPAM_RE       # v0 used the spam regex pickled at training
+        from legacy_v0 import V0_SPAM_RE, v0_ml_cleaner
+
+        p._ml_cleaner = v0_ml_cleaner()  # v0 stopwords + v0 spam patterns
+        p._dl_cleaner.spam_re = V0_SPAM_RE  # v0 used the spam regex pickled at training
     return p
 
 
 def _dl_on_cleaned(p, cleaned):
     """BiLSTM on already-cleaned text (reproduces the v0 ensemble bug)."""
     from tensorflow.keras.preprocessing.sequence import pad_sequences
+
     seqs = p._dl_tokenizer.texts_to_sequences(cleaned)
     padded = pad_sequences(seqs, maxlen=p._dl_model.input_shape[1], padding='post', truncating='post')
     return p._align_proba(p._dl_model.predict(padded, batch_size=256, verbose=0), p._dl_le.classes_)
@@ -102,6 +110,7 @@ def make_runner(config, cache):
         ml = p._ml_model.predict_proba(p._tfidf.transform(cleaned))
         ml = p._align_proba(ml, p._ml_le.classes_)
         return p.cfg.ML_WEIGHT * ml + p.cfg.DL_WEIGHT * _dl_on_cleaned(p, cleaned)
+
     return v0_ensemble
 
 
@@ -138,10 +147,14 @@ def block(y, yhat, proba):
         'n': int(len(y)),
         'accuracy': float((y == yhat).mean()),
         'macro_f1': macro_f1(y, yhat),
-        'per_class': {lab: {'precision': float(p[i]), 'recall': float(r[i]), 'f1': float(f[i]),
-                            'support': int(s[i])} for i, lab in enumerate(LABELS)},
-        'confusion_matrix': {'labels': LABELS, 'rows_gold_cols_pred':
-                             confusion_matrix(y, yhat, labels=LABELS).tolist()},
+        'per_class': {
+            lab: {'precision': float(p[i]), 'recall': float(r[i]), 'f1': float(f[i]), 'support': int(s[i])}
+            for i, lab in enumerate(LABELS)
+        },
+        'confusion_matrix': {
+            'labels': LABELS,
+            'rows_gold_cols_pred': confusion_matrix(y, yhat, labels=LABELS).tolist(),
+        },
         'ece': ece(y, proba),
     }
 
@@ -165,8 +178,14 @@ def bootstrap(y, yhat, lang, n_boot, seed=0):
 
     def ci(v):
         return [float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))]
-    return {'n_boot': n_boot, 'seed': seed, 'primary_macro_f1': ci(prim),
-            'overall_macro_f1': ci(overall), 'overall_accuracy': ci(acc)}
+
+    return {
+        'n_boot': n_boot,
+        'seed': seed,
+        'primary_macro_f1': ci(prim),
+        'overall_macro_f1': ci(overall),
+        'overall_accuracy': ci(acc),
+    }
 
 
 def latency_per_1k(run, texts, repeats=3):
@@ -208,11 +227,12 @@ def external_runner(path, rows):
     side = Path(str(path) + '.json')
     meta = json.loads(side.read_text()) if side.exists() else {}
     arr = np.array([probs[r['item_id']] for r in rows])
-    return (lambda texts: arr[:len(texts)]), meta
+    return (lambda texts: arr[: len(texts)]), meta
 
 
 def evaluate(config, rows, cache, n_boot, external=None, tag=''):
     from src.preprocess import TextCleaner, skip_reason
+
     meta = None
     if external:
         run, meta = external_runner(external, rows)
@@ -243,30 +263,44 @@ def evaluate(config, rows, cache, n_boot, external=None, tag=''):
             'value': primary(y, yhat, lg),
         },
         'overall_latin': block(y, yhat, pr),
-        'per_language': {g: block(gold[scored & (lang == g)], pred[scored & (lang == g)],
-                                  proba[scored & (lang == g)]) for g in LATIN_GROUPS + DEV_GROUPS},
+        'per_language': {
+            g: block(gold[scored & (lang == g)], pred[scored & (lang == g)], proba[scored & (lang == g)])
+            for g in LATIN_GROUPS + DEV_GROUPS
+        },
         'devanagari': {
-            **block(gold[scored & np.isin(lang, DEV_GROUPS)], pred[scored & np.isin(lang, DEV_GROUPS)],
-                    proba[scored & np.isin(lang, DEV_GROUPS)]),
+            **block(
+                gold[scored & np.isin(lang, DEV_GROUPS)],
+                pred[scored & np.isin(lang, DEV_GROUPS)],
+                proba[scored & np.isin(lang, DEV_GROUPS)],
+            ),
             'share_skipped_by_app': float((skip[np.isin(lang, DEV_GROUPS)] != '').mean()),
             'note': 'metrics are on model output for all Devanagari rows; the app skips '
-                    'the share above and shows no prediction for them',
+            'the share above and shows no prediction for them',
         },
-        'latin_rows_skipped_by_app': {k: int(v) for k, v in
-                                      zip(*np.unique(skip[lat][skip[lat] != ''], return_counts=True))},
-        'mixed_rows': {'n': int((~scored).sum()),
-                       'predicted': {lab: int((pred[~scored] == lab).sum()) for lab in LABELS}},
+        'latin_rows_skipped_by_app': {
+            k: int(v) for k, v in zip(*np.unique(skip[lat][skip[lat] != ''], return_counts=True))
+        },
+        'mixed_rows': {
+            'n': int((~scored).sum()),
+            'predicted': {lab: int((pred[~scored] == lab).sum()) for lab in LABELS},
+        },
         'bootstrap_95ci': bootstrap(y, yhat, lg, n_boot) if n_boot else None,
-        'latency_ms_per_1k': (meta or {}).get('latency_ms_per_1k') if meta is not None
-        else latency_per_1k(run, texts),
-        'latency_note': (meta or {}).get('latency_note', 'not measured') if meta is not None
-        else f'{len(texts)} gold comments, median of 3 runs after warm-up, '
-             'models loaded, single process, Apple M2 CPU',
+        'latency_ms_per_1k': (
+            (meta or {}).get('latency_ms_per_1k') if meta is not None else latency_per_1k(run, texts)
+        ),
+        'latency_note': (
+            (meta or {}).get('latency_note', 'not measured')
+            if meta is not None
+            else f'{len(texts)} gold comments, median of 3 runs after warm-up, '
+            'models loaded, single process, Apple M2 CPU'
+        ),
     }
     preds_path = ROOT / 'data' / 'gold' / f'preds_{config}{tag}.csv'
     with preds_path.open('w', newline='') as f:
         w = csv.writer(f)
-        w.writerow(['item_id', 'gold', 'lang', 'pred', 'p_negative', 'p_neutral', 'p_positive', 'skip_reason'])
+        w.writerow(
+            ['item_id', 'gold', 'lang', 'pred', 'p_negative', 'p_neutral', 'p_positive', 'skip_reason']
+        )
         for r, pd, pb, sk in zip(rows, pred, proba, skip):
             w.writerow([r['item_id'], r['sentiment'], r['lang'], pd, *[f'{x:.4f}' for x in pb], sk])
     return res
@@ -277,23 +311,32 @@ def fmt_ci(v, ci):
 
 
 def summary_md(results):
-    lines = ['| Config | Primary macro-F1 [95% CI] | Overall macro-F1 [95% CI] | Accuracy | '
-             + ' | '.join(f'F1 {g}' for g in PRIMARY_GROUPS) + ' | F1 other | Devanagari F1 | ECE | ms / 1k |',
-             '|' + '---|' * 12]
+    lines = [
+        '| Config | Primary macro-F1 [95% CI] | Overall macro-F1 [95% CI] | Accuracy | '
+        + ' | '.join(f'F1 {g}' for g in PRIMARY_GROUPS)
+        + ' | F1 other | Devanagari F1 | ECE | ms / 1k |',
+        '|' + '---|' * 12,
+    ]
     for r in results:
         b = r['bootstrap_95ci'] or {}
         pl = r['per_language']
-        lines.append('| ' + ' | '.join([
-            r['config'],
-            fmt_ci(r['primary_metric']['value'], b.get('primary_macro_f1')),
-            fmt_ci(r['overall_latin']['macro_f1'], b.get('overall_macro_f1')),
-            f"{r['overall_latin']['accuracy']:.3f}",
-            *[f"{pl[g]['macro_f1']:.3f}" for g in PRIMARY_GROUPS],
-            f"{pl['other']['macro_f1']:.3f}",
-            f"{r['devanagari']['macro_f1']:.3f}",
-            f"{r['overall_latin']['ece']:.3f}",
-            f"{r['latency_ms_per_1k']:.0f}" if r['latency_ms_per_1k'] is not None else '—',
-        ]) + ' |')
+        lines.append(
+            '| '
+            + ' | '.join(
+                [
+                    r['config'],
+                    fmt_ci(r['primary_metric']['value'], b.get('primary_macro_f1')),
+                    fmt_ci(r['overall_latin']['macro_f1'], b.get('overall_macro_f1')),
+                    f"{r['overall_latin']['accuracy']:.3f}",
+                    *[f"{pl[g]['macro_f1']:.3f}" for g in PRIMARY_GROUPS],
+                    f"{pl['other']['macro_f1']:.3f}",
+                    f"{r['devanagari']['macro_f1']:.3f}",
+                    f"{r['overall_latin']['ece']:.3f}",
+                    f"{r['latency_ms_per_1k']:.0f}" if r['latency_ms_per_1k'] is not None else '—',
+                ]
+            )
+            + ' |'
+        )
     return '\n'.join(lines)
 
 
@@ -301,10 +344,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--model', default='all', help='all, or one of: ' + ', '.join(CONFIGS))
     ap.add_argument('--boot', type=int, default=1000, help='bootstrap resamples (0 = none)')
-    ap.add_argument('--split', default='all', choices=['all', 'dev', 'test'],
-                    help='gold split (tune on dev only; test is for final scores)')
-    ap.add_argument('--external', action='append', default=[], metavar='NAME=CSV',
-                    help='score predictions computed elsewhere (repeatable)')
+    ap.add_argument(
+        '--split',
+        default='all',
+        choices=['all', 'dev', 'test'],
+        help='gold split (tune on dev only; test is for final scores)',
+    )
+    ap.add_argument(
+        '--external',
+        action='append',
+        default=[],
+        metavar='NAME=CSV',
+        help='score predictions computed elsewhere (repeatable)',
+    )
     ap.add_argument('--tag', default='', help='suffix for output files, e.g. _pre_emoji_fix')
     args = ap.parse_args()
     configs = [] if args.model == 'none' else list(CONFIGS) if args.model == 'all' else args.model.split(',')
@@ -325,19 +377,23 @@ def main():
         out = ROOT / 'reports' / f'eval_{c}{tag}_{date}.json'
         out.write_text(json.dumps(r, indent=2))
         b = r['bootstrap_95ci'] or {}
-        print(f"{c:12s} primary {fmt_ci(r['primary_metric']['value'], b.get('primary_macro_f1'))}  "
-              f"overall {fmt_ci(r['overall_latin']['macro_f1'], b.get('overall_macro_f1'))}  "
-              f"({time.time() - t0:.0f}s) -> {out.relative_to(ROOT)}")
+        print(
+            f"{c:12s} primary {fmt_ci(r['primary_metric']['value'], b.get('primary_macro_f1'))}  "
+            f"overall {fmt_ci(r['overall_latin']['macro_f1'], b.get('overall_macro_f1'))}  "
+            f"({time.time() - t0:.0f}s) -> {out.relative_to(ROOT)}"
+        )
 
     table = summary_md(results)
     print('\n' + table)
     if args.model == 'all' and not externals and not tag:
         n = results[0]['overall_latin']['n']
-        md = (f'# Baselines on gold v1 ({date})\n\n'
-              f'Generated by `python -m eval.evaluate --model all`. Latin-script rows scored: {n} '
-              f"(mixed-sentiment rows excluded: {results[0]['mixed_rows']['n']}). "
-              'Primary = mean macro-F1 over ne_rom, ne_en_mix, hi_rom, en. '
-              'CI = stratified bootstrap, 1000 resamples.\n\n' + table + '\n')
+        md = (
+            f'# Baselines on gold v1 ({date})\n\n'
+            f'Generated by `python -m eval.evaluate --model all`. Latin-script rows scored: {n} '
+            f"(mixed-sentiment rows excluded: {results[0]['mixed_rows']['n']}). "
+            'Primary = mean macro-F1 over ne_rom, ne_en_mix, hi_rom, en. '
+            'CI = stratified bootstrap, 1000 resamples.\n\n' + table + '\n'
+        )
         (ROOT / 'reports' / f'eval_baselines_{date}.md').write_text(md)
 
 

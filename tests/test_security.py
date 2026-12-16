@@ -1,4 +1,5 @@
 """API key never reaches clients (audit SC-01/SC-02) and endpoint error mapping."""
+
 import logging
 
 import pytest
@@ -38,6 +39,7 @@ def test_metadata_request_sends_key_in_header_not_url(monkeypatch):
 def test_network_error_message_has_no_url(monkeypatch):
     def boom(*a, **k):
         raise requests.exceptions.ConnectionError(f'https://x/videos?id=1&key={FAKE_KEY}')
+
     monkeypatch.setattr(YF.requests, 'get', boom)
     with pytest.raises(YF.YouTubeAPIError) as ei:
         YF.get_video_metadata('dQw4w9WgXcQ', FAKE_KEY)
@@ -56,6 +58,7 @@ def test_log_filter_scrubs_message_and_traceback(monkeypatch):
         raise RuntimeError(f'url ...&key={FAKE_KEY}')
     except RuntimeError:
         import sys
+
         rec = logging.LogRecord('t', logging.ERROR, __file__, 1, 'failed %s', (FAKE_KEY,), sys.exc_info())
     A.SecretScrubFilter().filter(rec)
     out = logging.Formatter().format(rec)
@@ -65,7 +68,12 @@ def test_log_filter_scrubs_message_and_traceback(monkeypatch):
 class FakeJob:
     def __init__(self):
         import queue
-        self.pages, self.metadata, self.status = queue.Queue(), {}, {'stop_reason': 'all_fetched', 'fetched': 0}
+
+        self.pages, self.metadata, self.status = (
+            queue.Queue(),
+            {},
+            {'stop_reason': 'all_fetched', 'fetched': 0},
+        )
 
     def stop(self):
         pass
@@ -85,11 +93,13 @@ class StubPredictor:
 def client(monkeypatch):
     monkeypatch.setattr(A, 'YOUTUBE_API_KEY', FAKE_KEY)
     monkeypatch.setattr(A, 'DEMO_MODE', False)
-    return TestClient(A.app, raise_server_exceptions=False)   # no `with`: models not loaded
+    return TestClient(A.app, raise_server_exceptions=False)  # no `with`: models not loaded
 
 
 def _post(client):
-    return client.post('/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 50, 'model': 'ml'})
+    return client.post(
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 50, 'model': 'ml'}
+    )
 
 
 def test_unexpected_error_returns_generic_500(client, monkeypatch):
@@ -111,6 +121,7 @@ def test_model_error_returns_503_without_details(client, monkeypatch):
 def test_youtube_error_status_passthrough(client, monkeypatch):
     def fail(**k):
         raise YF.YouTubeAPIError('YouTube API returned HTTP 400.')
+
     monkeypatch.setattr(A, 'get_predictor', lambda: StubPredictor())
     monkeypatch.setattr(YF, 'fetch_comments_pipelined', fail)
     r = _post(client)
@@ -132,13 +143,21 @@ def test_invalid_url_does_not_echo_input(client, monkeypatch):
 
 def test_analyze_endpoint_is_sync():
     import inspect
+
     assert not inspect.iscoroutinefunction(A.analyze_video)
 
 
 def test_log_filter_keeps_args_shape_for_uvicorn_access_log(monkeypatch):
     monkeypatch.setattr(A, 'YOUTUBE_API_KEY', FAKE_KEY)
-    rec = logging.LogRecord('uvicorn.access', logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
-                            ('127.0.0.1:1', 'GET', f'/api/health?key={FAKE_KEY}', '1.1', 200), None)
+    rec = logging.LogRecord(
+        'uvicorn.access',
+        logging.INFO,
+        __file__,
+        1,
+        '%s - "%s %s HTTP/%s" %d',
+        ('127.0.0.1:1', 'GET', f'/api/health?key={FAKE_KEY}', '1.1', 200),
+        None,
+    )
     A.SecretScrubFilter().filter(rec)
     assert isinstance(rec.args, tuple) and len(rec.args) == 5
     assert FAKE_KEY not in rec.getMessage()

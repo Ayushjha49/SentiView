@@ -8,6 +8,7 @@ so every model version is scored on identical rows that none trained on.
 (This is still a validation set used during development, not a test set:
 see audit EV-01; real evaluation is the Stage 2 gold set.)
 """
+
 from typing import Tuple
 
 import numpy as np
@@ -27,6 +28,7 @@ def load_labelled(data_path: str) -> pd.DataFrame:
 def v0_split(df: pd.DataFrame, val_size: float = 0.01, seed: int = 42) -> Tuple[np.ndarray, np.ndarray]:
     """Return (train_index, val_index) into `df`, identical to v0's split."""
     from legacy_v0 import v0_ml_cleaner
+
     cleaned = v0_ml_cleaner().batch_clean(df['comment_text'].tolist())
     keep = np.array([c.strip() != '' for c in cleaned])
     idx = np.flatnonzero(keep)

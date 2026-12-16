@@ -8,6 +8,7 @@ distribution, verdict, verdict metrics, wall time, health-probe latency and how
 many sample comments are shared (by SHA-1 fingerprint, no text is stored).
 Fields that did not exist in an older stage are shown as "—".
 """
+
 import json
 import sys
 from pathlib import Path
@@ -55,7 +56,9 @@ def verdict_str(rec):
         return f"HTTP {rec.get('http_status')}"
     v = rec.get('overall_sentiment', '—')
     if 'verdict_strength' in rec:
-        return f"{v} ({rec['verdict_strength']}, net {rec['net_score']:+.2f}, margin {rec['margin_pp']:.1f} pp)"
+        return (
+            f"{v} ({rec['verdict_strength']}, net {rec['net_score']:+.2f}, margin {rec['margin_pp']:.1f} pp)"
+        )
     if 'overall_confidence' in rec:
         return f"{v} (old 'confidence' {rec['overall_confidence']:.2f})"
     return v
@@ -85,6 +88,7 @@ def nepali_samples(rec):
 def sample_overlap(a, b):
     def fps(rec):
         return {x['sha1'] for k in ('top_positive', 'top_negative') for x in rec.get(k, [])}
+
     fa, fb = fps(a), fps(b)
     if not fa and not fb:
         return '—'
@@ -99,14 +103,18 @@ def main():
     print(f"## Smoke comparison: {old['name']} → {new['name']}\n")
     for label, s in (('old', old['summary']), ('new', new['summary'])):
         git = s.get('git', {})
-        print(f"- {label}: {s.get('timestamp_utc', '?')} · {git.get('branch', '?')}@{git.get('commit', '?')}"
-              f"{' (dirty)' if git.get('dirty') else ''} · cold start {fmt(s.get('cold_start_s'), 2)} s"
-              f" · idle RSS {fmt(s.get('idle_rss_mb'), 0)} MB · final RSS {fmt(s.get('final_rss_mb'), 0)} MB")
+        print(
+            f"- {label}: {s.get('timestamp_utc', '?')} · {git.get('branch', '?')}@{git.get('commit', '?')}"
+            f"{' (dirty)' if git.get('dirty') else ''} · cold start {fmt(s.get('cold_start_s'), 2)} s"
+            f" · idle RSS {fmt(s.get('idle_rss_mb'), 0)} MB · final RSS {fmt(s.get('final_rss_mb'), 0)} MB"
+        )
     print()
 
     keys = sorted(set(old['runs']) | set(new['runs']))
-    print('| Video | Mode | Run | Fetched | Classified | Skipped | Pos / Neg / Neu % | Verdict '
-          '| Avg model conf | Stop | Wall s | Health during run | Shared samples | NE-looking samples |')
+    print(
+        '| Video | Mode | Run | Fetched | Classified | Skipped | Pos / Neg / Neu % | Verdict '
+        '| Avg model conf | Stop | Wall s | Health during run | Shared samples | NE-looking samples |'
+    )
     print('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|')
     for key in keys:
         a, b = old['runs'].get(key), new['runs'].get(key)
@@ -115,16 +123,20 @@ def main():
                 print(f'| {key[0]} | {key[1]} | {tag} | (missing) |||||||||||')
                 continue
             shared = sample_overlap(a, b) if (tag == 'new' and a and b) else ''
-            print(f"| {key[0]} | {key[1]} | {tag} | {fmt(rec.get('fetched_count'))} "
-                  f"| {fmt(rec.get('analyzed_count'))} | {skipped_str(rec)} | {dist_str(rec)} "
-                  f"| {verdict_str(rec)} | {fmt(rec.get('mean_model_confidence'), 2)} "
-                  f"| {stop_str(rec)} | {fmt(rec.get('wall_time_s'), 2)} | {health_str(rec)} | {shared} "
-                  f"| {nepali_samples(rec)} |")
+            print(
+                f"| {key[0]} | {key[1]} | {tag} | {fmt(rec.get('fetched_count'))} "
+                f"| {fmt(rec.get('analyzed_count'))} | {skipped_str(rec)} | {dist_str(rec)} "
+                f"| {verdict_str(rec)} | {fmt(rec.get('mean_model_confidence'), 2)} "
+                f"| {stop_str(rec)} | {fmt(rec.get('wall_time_s'), 2)} | {health_str(rec)} | {shared} "
+                f"| {nepali_samples(rec)} |"
+            )
 
     order_note = {r.get('comment_order') for r in new['runs'].values()} - {None}
     if order_note:
-        print(f"\nNew run comment order: {', '.join(sorted(order_note))} "
-              f"(old run did not record it; Stage 0 used 'time').")
+        print(
+            f"\nNew run comment order: {', '.join(sorted(order_note))} "
+            f"(old run did not record it; Stage 0 used 'time')."
+        )
 
 
 if __name__ == '__main__':

@@ -17,35 +17,35 @@ PRODUCTION:
   (each worker loads its own copy of the models, ~1 GB RSS measured in Stage 0)
 """
 
+import logging
 import os
 import re
 import sys
 import time
 import uuid
-import logging
 from contextlib import asynccontextmanager
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from dotenv import load_dotenv
 
 load_dotenv()
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
+from predictor import NoValidCommentsError, get_predictor
 from schemas import AnalyzeRequest, AnalyzeResponse, ErrorResponse, HealthResponse, SentimentDistribution
-from predictor import SentimentPredictor, get_predictor, NoValidCommentsError
 
 logging.basicConfig(
-    level  = logging.INFO,
-    format = '%(asctime)s [%(levelname)s] %(name)s — %(message)s',
+    level=logging.INFO,
+    format='%(asctime)s [%(levelname)s] %(name)s — %(message)s',
 )
 logger = logging.getLogger(__name__)
 
 # ── Load environment ──────────────────────────────────────────────────────
 YOUTUBE_API_KEY = os.getenv('YOUTUBE_API_KEY', '')
-DEMO_MODE       = os.getenv('DEMO_MODE', 'false').lower() == 'true'
+DEMO_MODE = os.getenv('DEMO_MODE', 'false').lower() == 'true'
 ALLOWED_ORIGINS = os.getenv('ALLOWED_ORIGINS', 'http://localhost:3000').split(',')
 
 
@@ -75,11 +75,11 @@ class SecretScrubFilter(logging.Filter):
             if isinstance(record.msg, str):
                 record.msg = scrub_secrets(record.msg)
             if isinstance(record.args, tuple):
-                record.args = tuple(scrub_secrets(a) if isinstance(a, str) else a
-                                    for a in record.args)
+                record.args = tuple(scrub_secrets(a) if isinstance(a, str) else a for a in record.args)
             elif isinstance(record.args, dict):
-                record.args = {k: scrub_secrets(v) if isinstance(v, str) else v
-                               for k, v in record.args.items()}
+                record.args = {
+                    k: scrub_secrets(v) if isinstance(v, str) else v for k, v in record.args.items()
+                }
             if record.exc_info and not record.exc_text:
                 record.exc_text = self._formatter.formatException(record.exc_info)
             if record.exc_text:
@@ -105,7 +105,7 @@ install_log_scrubber()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Pre-load models when server starts."""
-    install_log_scrubber()   # uvicorn may have added handlers after import
+    install_log_scrubber()  # uvicorn may have added handlers after import
     logger.info('🚀 Server starting — loading ML/DL models...')
     if DEMO_MODE:
         logger.warning('DEMO_MODE=true — /api/analyze returns canned demo comments.')
@@ -113,7 +113,7 @@ async def lifespan(app: FastAPI):
         logger.warning('YOUTUBE_API_KEY is not set — /api/analyze will return 503.')
     try:
         predictor = get_predictor()
-        loaded    = []
+        loaded = []
         if predictor._ml_loaded:
             loaded.append('ml_ensemble')
         if predictor._dl_loaded:
@@ -129,18 +129,18 @@ async def lifespan(app: FastAPI):
 
 # ── FastAPI app ───────────────────────────────────────────────────────────
 app = FastAPI(
-    title       = 'YouTube Sentiment Analysis API',
-    description = 'Analyze sentiment of YouTube video comments using ML + DL',
-    version     = '1.0.0',
-    lifespan    = lifespan,
+    title='YouTube Sentiment Analysis API',
+    description='Analyze sentiment of YouTube video comments using ML + DL',
+    version='1.0.0',
+    lifespan=lifespan,
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins     = ALLOWED_ORIGINS,
-    allow_credentials = True,
-    allow_methods     = ['*'],
-    allow_headers     = ['*'],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=['*'],
+    allow_headers=['*'],
 )
 
 
@@ -160,9 +160,9 @@ async def health_check():
         loaded.append('dl_bilstm')
 
     return HealthResponse(
-        status           = 'ok' if loaded else 'degraded',
-        models_loaded    = loaded,
-        ml_model_version = getattr(predictor, 'ml_version', None),
+        status='ok' if loaded else 'degraded',
+        models_loaded=loaded,
+        ml_model_version=getattr(predictor, 'ml_version', None),
     )
 
 
@@ -181,15 +181,15 @@ def analyze_video(request: AnalyzeRequest):
             "model": "ensemble"
         }
     """
+    from src.config import COMMENT_ORDER, FETCH_TIMEOUT_SECONDS
     from src.youtube_fetcher import (
-        extract_video_id,
-        fetch_comments_pipelined,
-        fetch_comments_mock,
-        stop_message,
-        YouTubeAPIError,
         PARTIAL_REASONS,
+        YouTubeAPIError,
+        extract_video_id,
+        fetch_comments_mock,
+        fetch_comments_pipelined,
+        stop_message,
     )
-    from src.config import FETCH_TIMEOUT_SECONDS, COMMENT_ORDER
 
     total_start = time.time()
 
@@ -197,8 +197,8 @@ def analyze_video(request: AnalyzeRequest):
     if not video_id:
         raise HTTPException(status_code=400, detail='Invalid YouTube URL.')
 
-    max_n     = request.max_comments          # already clamped to config.MAX_COMMENTS
-    order     = request.order or COMMENT_ORDER  # 'relevance' (top) or 'time' (latest)
+    max_n = request.max_comments  # already clamped to config.MAX_COMMENTS
+    order = request.order or COMMENT_ORDER  # 'relevance' (top) or 'time' (latest)
     predictor = get_predictor()
     stop_reason, stop_msg = 'demo', None
 
@@ -211,26 +211,27 @@ def analyze_video(request: AnalyzeRequest):
             result = predictor.analyze_video(comments, metadata, mode=request.model)
         elif not YOUTUBE_API_KEY:
             raise HTTPException(
-                status_code = 503,
-                detail      = 'The server has no YouTube API key configured. '
-                              'Set YOUTUBE_API_KEY (or DEMO_MODE=true for canned demo data).',
+                status_code=503,
+                detail='The server has no YouTube API key configured. '
+                'Set YOUTUBE_API_KEY (or DEMO_MODE=true for canned demo data).',
             )
         else:
             job = fetch_comments_pipelined(
-                video_id      = video_id,
-                api_key       = YOUTUBE_API_KEY,
-                max_comments  = max_n,
-                fetch_timeout = FETCH_TIMEOUT_SECONDS,  # 0 = no limit
-                order         = order,
+                video_id=video_id,
+                api_key=YOUTUBE_API_KEY,
+                max_comments=max_n,
+                fetch_timeout=FETCH_TIMEOUT_SECONDS,  # 0 = no limit
+                order=order,
             )
             job.metadata['video_id'] = video_id
-            result = predictor.analyze_video_pipelined(job.pages, job.metadata, mode=request.model,
-                                                       on_stop=job.stop)
+            result = predictor.analyze_video_pipelined(
+                job.pages, job.metadata, mode=request.model, on_stop=job.stop
+            )
             status = dict(job.status)
             if result.consumer_timed_out:
                 status['stop_reason'] = 'consumer_timeout'
             stop_reason = status.get('stop_reason') or 'all_fetched'
-            stop_msg    = stop_message(status, job.metadata, FETCH_TIMEOUT_SECONDS)
+            stop_msg = stop_message(status, job.metadata, FETCH_TIMEOUT_SECONDS)
 
     except HTTPException:
         raise
@@ -252,36 +253,36 @@ def analyze_video(request: AnalyzeRequest):
     )
 
     return AnalyzeResponse(
-        success               = True,
-        video_id              = result.video_id,
-        video_title           = result.video_title,
-        channel               = result.channel,
-        thumbnail             = result.thumbnail,
-        total_comments_video  = result.total_comments_video,
-        fetched_count         = result.fetched_count,
-        analyzed_count        = result.analyzed_count,
-        skipped               = result.skipped,
-        overall_sentiment     = result.overall_sentiment,
-        verdict_strength      = result.verdict_strength,
-        net_score             = result.net_score,
-        agreement             = result.agreement,
-        margin_pp             = result.margin_pp,
-        mean_model_confidence = result.mean_model_confidence,
-        distribution          = SentimentDistribution(
-            positive = result.distribution.get('positive', 0),
-            negative = result.distribution.get('negative', 0),
-            neutral  = result.distribution.get('neutral', 0),
+        success=True,
+        video_id=result.video_id,
+        video_title=result.video_title,
+        channel=result.channel,
+        thumbnail=result.thumbnail,
+        total_comments_video=result.total_comments_video,
+        fetched_count=result.fetched_count,
+        analyzed_count=result.analyzed_count,
+        skipped=result.skipped,
+        overall_sentiment=result.overall_sentiment,
+        verdict_strength=result.verdict_strength,
+        net_score=result.net_score,
+        agreement=result.agreement,
+        margin_pp=result.margin_pp,
+        mean_model_confidence=result.mean_model_confidence,
+        distribution=SentimentDistribution(
+            positive=result.distribution.get('positive', 0),
+            negative=result.distribution.get('negative', 0),
+            neutral=result.distribution.get('neutral', 0),
         ),
-        top_positive          = result.top_positive,
-        top_negative          = result.top_negative,
-        processing_time_s     = round(total_elapsed, 2),
-        model_used            = result.model_used,
-        comment_order         = 'demo' if DEMO_MODE else order,
-        is_demo               = DEMO_MODE,
-        partial               = stop_reason in PARTIAL_REASONS,
-        stop_reason           = stop_reason,
-        stop_message          = stop_msg,
-        ml_model_version      = getattr(predictor, 'ml_version', None),
+        top_positive=result.top_positive,
+        top_negative=result.top_negative,
+        processing_time_s=round(total_elapsed, 2),
+        model_used=result.model_used,
+        comment_order='demo' if DEMO_MODE else order,
+        is_demo=DEMO_MODE,
+        partial=stop_reason in PARTIAL_REASONS,
+        stop_reason=stop_reason,
+        stop_message=stop_msg,
+        ml_model_version=getattr(predictor, 'ml_version', None),
     )
 
 
@@ -292,26 +293,25 @@ async def demo():
     models needed). All numbers are illustrative, not measured.
     """
     return {
-        'success'              : True,
-        'video_id'             : 'demo_video',
-        'video_title'          : 'Demo Video — illustrative example',
-        'channel'              : 'Demo Channel',
-        'thumbnail'            : '',
-        'total_comments_video' : 12500,
-        'fetched_count'        : 520,
-        'analyzed_count'       : 500,
-        'skipped'              : {'empty_from_api': 12, 'spam': 3, 'devanagari': 4,
-                                  'other_script': 0, 'no_usable_text': 1},
-        'overall_sentiment'    : 'positive',
-        'verdict_strength'     : 'clear',
-        'net_score'            : 0.426,
-        'agreement'            : 0.614,
-        'margin_pp'            : 41.6,
+        'success': True,
+        'video_id': 'demo_video',
+        'video_title': 'Demo Video — illustrative example',
+        'channel': 'Demo Channel',
+        'thumbnail': '',
+        'total_comments_video': 12500,
+        'fetched_count': 520,
+        'analyzed_count': 500,
+        'skipped': {'empty_from_api': 12, 'spam': 3, 'devanagari': 4, 'other_script': 0, 'no_usable_text': 1},
+        'overall_sentiment': 'positive',
+        'verdict_strength': 'clear',
+        'net_score': 0.426,
+        'agreement': 0.614,
+        'margin_pp': 41.6,
         'mean_model_confidence': 0.78,
-        'distribution'         : {
-            'positive' : 61.4,
-            'negative' : 18.8,
-            'neutral'  : 19.8,
+        'distribution': {
+            'positive': 61.4,
+            'negative': 18.8,
+            'neutral': 19.8,
         },
         'top_positive': [
             'This video is absolutely amazing! Best content ever 🔥',
@@ -323,13 +323,13 @@ async def demo():
             'Worst video ever, completely misleading',
         ],
         'processing_time_s': 0.0,
-        'model_used'       : 'demo',
-        'comment_order'    : 'demo',
-        'is_demo'          : True,
-        'partial'          : False,
-        'stop_reason'      : 'demo',
-        'stop_message'     : None,
-        'ml_model_version' : None,
+        'model_used': 'demo',
+        'comment_order': 'demo',
+        'is_demo': True,
+        'partial': False,
+        'stop_reason': 'demo',
+        'stop_message': None,
+        'ml_model_version': None,
     }
 
 
@@ -337,10 +337,10 @@ async def demo():
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request, exc):
     return JSONResponse(
-        status_code = exc.status_code,
-        content     = ErrorResponse(
-            success = False,
-            error   = scrub_secrets(str(exc.detail)),
+        status_code=exc.status_code,
+        content=ErrorResponse(
+            success=False,
+            error=scrub_secrets(str(exc.detail)),
         ).model_dump(),
     )
 
@@ -352,21 +352,22 @@ async def general_exception_handler(request, exc):
     request_id = uuid.uuid4().hex[:8]
     logger.exception(f'Unhandled exception [request_id={request_id}]')
     return JSONResponse(
-        status_code = 500,
-        content     = ErrorResponse(
-            success = False,
-            error   = 'Internal server error',
-            detail  = f'request_id={request_id}',
+        status_code=500,
+        content=ErrorResponse(
+            success=False,
+            error='Internal server error',
+            detail=f'request_id={request_id}',
         ).model_dump(),
     )
 
 
 if __name__ == '__main__':
     import uvicorn
+
     uvicorn.run(
         'app:app',
-        host      = '0.0.0.0',
-        port      = 8000,
-        reload    = True,
-        log_level = 'info',
+        host='0.0.0.0',
+        port=8000,
+        reload=True,
+        log_level='info',
     )

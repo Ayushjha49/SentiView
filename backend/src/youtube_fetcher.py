@@ -28,17 +28,18 @@ PERFORMANCE NOTES:
     page 2 is still being fetched, overlapping network I/O with model compute.
 """
 
-import os
-import re
-import time
-import queue
 import logging
+import os
+import queue
+import re
 import threading
-from typing import List, Dict, Optional, Tuple
-from urllib.parse import urlparse, parse_qs
+import time
+from typing import Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlparse
 
 import requests
 from dotenv import load_dotenv
+
 from src.utils import timing_decorator
 
 load_dotenv()
@@ -63,6 +64,7 @@ def _auth_headers(api_key: str) -> Dict[str, str]:
     # Header auth keeps the key out of URLs, so it can't leak via exception
     # messages, proxies or access logs.
     return {'X-Goog-Api-Key': api_key}
+
 
 # Delay between page requests. Default 0.0 — no delay.
 # The original 0.1s sleep wasted ~19s per 190-page fetch for no benefit.
@@ -128,10 +130,10 @@ def extract_video_id(url: str) -> Optional[str]:
 @timing_decorator
 def get_video_metadata(video_id: str, api_key: str) -> Dict:
     """Fetch video title, channel, view count, like count, comment count."""
-    url    = f'{YOUTUBE_API_BASE}/videos'
+    url = f'{YOUTUBE_API_BASE}/videos'
     params = {
         'part': 'snippet,statistics',
-        'id'  : video_id,
+        'id': video_id,
     }
     try:
         resp = requests.get(url, params=params, headers=_auth_headers(api_key), timeout=10)
@@ -143,19 +145,19 @@ def get_video_metadata(video_id: str, api_key: str) -> Dict:
     if not data.get('items'):
         raise YouTubeAPIError('Video not found (it may be private or deleted).', 404)
 
-    item    = data['items'][0]
+    item = data['items'][0]
     snippet = item.get('snippet', {})
-    stats   = item.get('statistics', {})
+    stats = item.get('statistics', {})
 
     return {
-        'video_id'     : video_id,
-        'title'        : snippet.get('title', 'Unknown'),
-        'channel'      : snippet.get('channelTitle', 'Unknown'),
-        'published_at' : snippet.get('publishedAt', ''),
-        'view_count'   : int(stats.get('viewCount', 0)),
-        'like_count'   : int(stats.get('likeCount', 0)),
+        'video_id': video_id,
+        'title': snippet.get('title', 'Unknown'),
+        'channel': snippet.get('channelTitle', 'Unknown'),
+        'published_at': snippet.get('publishedAt', ''),
+        'view_count': int(stats.get('viewCount', 0)),
+        'like_count': int(stats.get('likeCount', 0)),
         'comment_count': int(stats.get('commentCount', 0)),
-        'thumbnail'    : snippet.get('thumbnails', {}).get('medium', {}).get('url', ''),
+        'thumbnail': snippet.get('thumbnails', {}).get('medium', {}).get('url', ''),
     }
 
 
@@ -163,21 +165,29 @@ def _parse_comment_item(item: Dict) -> Dict:
     """Extract comment fields from a YouTube API commentThread item."""
     top = item['snippet']['topLevelComment']['snippet']
     return {
-        'text'       : top.get('textDisplay', ''),
-        'likes'      : top.get('likeCount', 0),
-        'author'     : top.get('authorDisplayName', 'Anonymous'),
-        'published'  : top.get('publishedAt', ''),
+        'text': top.get('textDisplay', ''),
+        'likes': top.get('likeCount', 0),
+        'author': top.get('authorDisplayName', 'Anonymous'),
+        'published': top.get('publishedAt', ''),
         'reply_count': item['snippet'].get('totalReplyCount', 0),
     }
 
 
 # Reason codes from the API's error body (error.errors[].reason / error.details[].reason).
 _QUOTA_REASONS = {'quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded', 'userRateLimitExceeded'}
-_KEY_REASONS   = {'keyInvalid', 'keyExpired', 'API_KEY_INVALID', 'API_KEY_EXPIRED', 'ipRefererBlocked',
-                  'API_KEY_SERVICE_BLOCKED', 'accessNotConfigured', 'SERVICE_DISABLED'}
-_RETRY_STATUS  = {429, 500, 502, 503, 504}
-MAX_RETRIES    = 3          # per request, for timeouts / connection errors / 5xx / 429
-BACKOFF_BASE_S = 1.0        # 1 s, 2 s, 4 s
+_KEY_REASONS = {
+    'keyInvalid',
+    'keyExpired',
+    'API_KEY_INVALID',
+    'API_KEY_EXPIRED',
+    'ipRefererBlocked',
+    'API_KEY_SERVICE_BLOCKED',
+    'accessNotConfigured',
+    'SERVICE_DISABLED',
+}
+_RETRY_STATUS = {429, 500, 502, 503, 504}
+MAX_RETRIES = 3  # per request, for timeouts / connection errors / 5xx / 429
+BACKOFF_BASE_S = 1.0  # 1 s, 2 s, 4 s
 
 
 def _error_reasons(resp: requests.Response) -> set:
@@ -202,11 +212,14 @@ def _handle_error_response(resp: requests.Response, video_id: str) -> None:
     if 'commentsDisabled' in reasons:
         raise YouTubeAPIError('Comments are disabled for this video.', 403)
     if reasons & _QUOTA_REASONS:
-        raise YouTubeAPIError('The YouTube API quota for this server is used up. '
-                              'Please try again later (it resets daily).', 503)
+        raise YouTubeAPIError(
+            'The YouTube API quota for this server is used up. ' 'Please try again later (it resets daily).',
+            503,
+        )
     if reasons & _KEY_REASONS:
-        raise YouTubeAPIError('The server\'s YouTube API key was rejected. '
-                              'This is a server configuration problem.', 503)
+        raise YouTubeAPIError(
+            'The server\'s YouTube API key was rejected. ' 'This is a server configuration problem.', 503
+        )
     if resp.status_code == 404 or reasons & {'videoNotFound', 'notFound'}:
         raise YouTubeAPIError('Video not found (it may be private or deleted).', 404)
     if resp.status_code == 403:
@@ -214,8 +227,9 @@ def _handle_error_response(resp: requests.Response, video_id: str) -> None:
     raise YouTubeAPIError(f'YouTube API returned HTTP {resp.status_code}.')
 
 
-def _get_with_retries(session, url: str, params: Dict, deadline: Optional[float],
-                      stop_event: Optional[threading.Event] = None) -> requests.Response:
+def _get_with_retries(
+    session, url: str, params: Dict, deadline: Optional[float], stop_event: Optional[threading.Event] = None
+) -> requests.Response:
     """GET with up to MAX_RETRIES retries (exponential backoff) on transient errors."""
     for attempt in range(MAX_RETRIES + 1):
         last_exc = None
@@ -228,13 +242,15 @@ def _get_with_retries(session, url: str, params: Dict, deadline: Optional[float]
         except requests.exceptions.RequestException as e:
             raise YouTubeAPIError(f'YouTube API request failed ({type(e).__name__}).')
 
-        delay = BACKOFF_BASE_S * (2 ** attempt)
+        delay = BACKOFF_BASE_S * (2**attempt)
         out_of_time = deadline is not None and time.time() + delay >= deadline
         if attempt == MAX_RETRIES or out_of_time or (stop_event and stop_event.is_set()):
             if resp is not None:
-                return resp           # let _handle_error_response map the status
+                return resp  # let _handle_error_response map the status
             raise YouTubeAPIError(f'Could not reach the YouTube API ({type(last_exc).__name__}).')
-        logger.warning(f'[YT] transient error (attempt {attempt + 1}/{MAX_RETRIES + 1}); retrying in {delay:.0f}s')
+        logger.warning(
+            f'[YT] transient error (attempt {attempt + 1}/{MAX_RETRIES + 1}); retrying in {delay:.0f}s'
+        )
         if stop_event is not None:
             stop_event.wait(delay)
         else:
@@ -245,13 +261,15 @@ def _get_with_retries(session, url: str, params: Dict, deadline: Optional[float]
 # Why fetching stopped. 'partial' means the user got fewer comments than
 # asked for although the video has more (audit BE-05, BE-15).
 STOP_MESSAGES = {
-    'max_reached'        : None,
-    'all_fetched'        : None,
-    'relevance_exhausted': ('YouTube returns only a limited number of "most relevant" comments '
-                            '({fetched:,} here) although this video has about {total:,} comments '
-                            'including replies. To analyse more, use the latest comments instead.'),
-    'fetch_timeout'      : 'Fetching stopped after the {timeout}s time limit; {fetched:,} comments were analysed.',
-    'consumer_timeout'   : 'Fetching stalled; only the {fetched:,} comments received so far were analysed.',
+    'max_reached': None,
+    'all_fetched': None,
+    'relevance_exhausted': (
+        'YouTube returns only a limited number of "most relevant" comments '
+        '({fetched:,} here) although this video has about {total:,} comments '
+        'including replies. To analyse more, use the latest comments instead.'
+    ),
+    'fetch_timeout': 'Fetching stopped after the {timeout}s time limit; {fetched:,} comments were analysed.',
+    'consumer_timeout': 'Fetching stalled; only the {fetched:,} comments received so far were analysed.',
 }
 PARTIAL_REASONS = {'relevance_exhausted', 'fetch_timeout', 'consumer_timeout'}
 
@@ -265,10 +283,10 @@ class FetchJob:
     """
 
     def __init__(self, metadata: Dict, queue_maxsize: int):
-        self.metadata   = metadata
-        self.pages      = queue.Queue(maxsize=queue_maxsize)
+        self.metadata = metadata
+        self.pages = queue.Queue(maxsize=queue_maxsize)
         self.stop_event = threading.Event()
-        self.status     = {'stop_reason': None, 'fetched': 0}
+        self.status = {'stop_reason': None, 'fetched': 0}
         self.thread: Optional[threading.Thread] = None
 
     def stop(self) -> None:
@@ -300,16 +318,17 @@ def stop_message(status: Dict, metadata: Dict, fetch_timeout: int) -> Optional[s
     tmpl = STOP_MESSAGES.get(status.get('stop_reason'))
     if not tmpl:
         return None
-    return tmpl.format(fetched=status.get('fetched', 0), total=metadata.get('comment_count', 0),
-                       timeout=fetch_timeout)
+    return tmpl.format(
+        fetched=status.get('fetched', 0), total=metadata.get('comment_count', 0), timeout=fetch_timeout
+    )
 
 
 @timing_decorator
 def fetch_comments_pipelined(
-    video_id     : str,
-    api_key      : str,
-    max_comments : int = 500,
-    order        : str = 'relevance',
+    video_id: str,
+    api_key: str,
+    max_comments: int = 500,
+    order: str = 'relevance',
     fetch_timeout: int = 0,
     queue_maxsize: int = 5,
 ) -> FetchJob:
@@ -326,16 +345,18 @@ def fetch_comments_pipelined(
         raise YouTubeAPIError('YouTube API key not set.', 503)
 
     metadata = get_video_metadata(video_id, api_key)
-    logger.info(f'[YT-Pipeline] Fetching: "{metadata["title"]}" | '
-                f'{metadata["comment_count"]:,} total comments | order={order}')
+    logger.info(
+        f'[YT-Pipeline] Fetching: "{metadata["title"]}" | '
+        f'{metadata["comment_count"]:,} total comments | order={order}'
+    )
 
     job = FetchJob(metadata, queue_maxsize)
 
     def _worker():
         fetched, page_token = 0, None
-        start    = time.time()
+        start = time.time()
         deadline = start + fetch_timeout if fetch_timeout > 0 else None
-        reason   = None
+        reason = None
         try:
             with requests.Session() as session:
                 session.headers.update(_auth_headers(api_key))
@@ -344,22 +365,25 @@ def fetch_comments_pipelined(
                         reason = 'cancelled'
                         break
                     if deadline is not None and time.time() >= deadline:
-                        logger.info(f'[YT-Pipeline] Time limit {fetch_timeout}s reached at {fetched} comments')
+                        logger.info(
+                            f'[YT-Pipeline] Time limit {fetch_timeout}s reached at {fetched} comments'
+                        )
                         reason = 'fetch_timeout'
                         break
 
                     params = {
-                        'part'      : 'snippet',
-                        'videoId'   : video_id,
+                        'part': 'snippet',
+                        'videoId': video_id,
                         'maxResults': min(100, max_comments - fetched),
-                        'order'     : order,
+                        'order': order,
                         'textFormat': 'plainText',
                     }
                     if page_token:
                         params['pageToken'] = page_token
 
-                    resp = _get_with_retries(session, f'{YOUTUBE_API_BASE}/commentThreads',
-                                             params, deadline, job.stop_event)
+                    resp = _get_with_retries(
+                        session, f'{YOUTUBE_API_BASE}/commentThreads', params, deadline, job.stop_event
+                    )
                     _handle_error_response(resp, video_id)
                     data = resp.json()
 
@@ -378,7 +402,8 @@ def fetch_comments_pipelined(
                         time.sleep(REQUEST_DELAY_S)
 
             job.status['stop_reason'] = reason or _stop_reason(
-                order, fetched, max_comments, metadata.get('comment_count', 0))
+                order, fetched, max_comments, metadata.get('comment_count', 0)
+            )
         except YouTubeAPIError as e:
             job.status['stop_reason'] = 'error'
             job.put(e)
@@ -387,9 +412,11 @@ def fetch_comments_pipelined(
             job.status['stop_reason'] = 'error'
             job.put(YouTubeAPIError(f'Comment fetch failed ({type(e).__name__}).'))
         finally:
-            job.put(None)   # no-op if the consumer has stopped
-            logger.info(f'[YT-Pipeline] Fetch thread done: {fetched} comments in '
-                        f'{time.time() - start:.1f}s ({job.status["stop_reason"]})')
+            job.put(None)  # no-op if the consumer has stopped
+            logger.info(
+                f'[YT-Pipeline] Fetch thread done: {fetched} comments in '
+                f'{time.time() - start:.1f}s ({job.status["stop_reason"]})'
+            )
 
     job.thread = threading.Thread(target=_worker, daemon=True)
     job.thread.start()
@@ -397,10 +424,10 @@ def fetch_comments_pipelined(
 
 
 def fetch_comments(
-    video_id     : str,
-    api_key      : str,
-    max_comments : int = 500,
-    order        : str = 'relevance',
+    video_id: str,
+    api_key: str,
+    max_comments: int = 500,
+    order: str = 'relevance',
     fetch_timeout: int = 0,
 ) -> Tuple[List[Dict], Dict]:
     """Blocking convenience wrapper: fetch everything, return (comments, metadata)."""
@@ -427,26 +454,26 @@ def comments_to_texts(comments: List[Dict]) -> List[str]:
 # ── Mock fetcher for testing without API key ──────────────────────────────
 MOCK_COMMENTS = [
     {"text": "This video is absolutely amazing! Best content on YouTube 🔥", "likes": 245},
-    {"text": "vayo ni yaar ekdam ramro video thiyo, dherai helpful",           "likes": 89},
-    {"text": "kasto bakwas video ho, time waste bhayo mero",                   "likes": 12},
-    {"text": "Great explanation, finally understood this topic properly",       "likes": 156},
-    {"text": "ekdam bekar content, subscribe nai garnuparena",                 "likes": 3},
-    {"text": "Bro your videos are always so helpful, keep it up! 👍",          "likes": 78},
-    {"text": "okay video ho, not bad not great",                               "likes": 45},
-    {"text": "ramro thiyo tara aru ramro garna sakincha ni",                   "likes": 34},
-    {"text": "Worst video I've ever watched, completely misleading",            "likes": 67},
-    {"text": "Thank you so much for this! It really helped me 🙏",             "likes": 203},
+    {"text": "vayo ni yaar ekdam ramro video thiyo, dherai helpful", "likes": 89},
+    {"text": "kasto bakwas video ho, time waste bhayo mero", "likes": 12},
+    {"text": "Great explanation, finally understood this topic properly", "likes": 156},
+    {"text": "ekdam bekar content, subscribe nai garnuparena", "likes": 3},
+    {"text": "Bro your videos are always so helpful, keep it up! 👍", "likes": 78},
+    {"text": "okay video ho, not bad not great", "likes": 45},
+    {"text": "ramro thiyo tara aru ramro garna sakincha ni", "likes": 34},
+    {"text": "Worst video I've ever watched, completely misleading", "likes": 67},
+    {"text": "Thank you so much for this! It really helped me 🙏", "likes": 203},
 ]
 
 MOCK_METADATA = {
-    "video_id"     : "demo_video",
-    "title"        : "Demo Video — Mock Mode",
-    "channel"      : "Test Channel",
-    "view_count"   : 50000,
-    "like_count"   : 2000,
+    "video_id": "demo_video",
+    "title": "Demo Video — Mock Mode",
+    "channel": "Test Channel",
+    "view_count": 50000,
+    "like_count": 2000,
     "comment_count": 850,
-    "thumbnail"    : "",
-    "published_at" : "2024-01-01T00:00:00Z",
+    "thumbnail": "",
+    "published_at": "2024-01-01T00:00:00Z",
 }
 
 

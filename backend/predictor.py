@@ -15,16 +15,17 @@ CACHING:
   Models are loaded once and kept in memory for fast repeated inference.
 """
 
-import os
-import sys
-import re
-import pickle
 import logging
+import os
+import pickle
+import re
+import sys
 import time
-import numpy as np
-from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass, field
 from functools import lru_cache
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
@@ -36,6 +37,7 @@ from src.lang_markers import is_supported_language  # noqa: E402
 
 class NoValidCommentsError(ValueError):
     """Every fetched comment was skipped (empty, spam, unsupported script)."""
+
 
 @lru_cache(maxsize=50_000)
 def _is_displayable_comment(text: str) -> bool:
@@ -66,43 +68,43 @@ def _is_displayable_comment(text: str) -> bool:
 
 @dataclass
 class CommentPrediction:
-    text      : str
-    sentiment : str   # 'positive', 'negative', 'neutral'
+    text: str
+    sentiment: str  # 'positive', 'negative', 'neutral'
     confidence: float
-    scores    : Dict[str, float]  # {'positive': 0.7, 'negative': 0.1, 'neutral': 0.2}
+    scores: Dict[str, float]  # {'positive': 0.7, 'negative': 0.1, 'neutral': 0.2}
 
 
 @dataclass
 class VideoSentimentResult:
-    video_id             : str
-    video_title          : str
-    channel              : str
-    thumbnail            : str
-    total_comments_video : int
-    fetched_count        : int               # comments received from the API
-    analyzed_count       : int               # comments actually classified
-    skipped              : Dict[str, int]    # reason -> count (see preprocess.SKIP_REASONS)
-    overall_sentiment    : str               # plurality label
-    verdict_strength     : str               # 'clear' | 'lean' | 'split'
-    net_score            : float             # (positive - negative) / analysed, in [-1, 1]
-    agreement            : float             # share of comments in the plurality label, [0, 1]
-    margin_pp            : float             # plurality share minus runner-up share, percentage points
-    mean_model_confidence: float             # mean of per-comment max probability, [0, 1]
-    distribution         : Dict[str, float]  # percentages
-    avg_scores           : Dict[str, float]  # average probabilities
-    top_positive         : List[str]
-    top_negative         : List[str]
-    processing_time_s    : float
-    model_used           : str
-    comment_predictions  : List[CommentPrediction] = field(default_factory=list)
-    consumer_timed_out   : bool = False      # stopped waiting for the fetcher (partial result)
+    video_id: str
+    video_title: str
+    channel: str
+    thumbnail: str
+    total_comments_video: int
+    fetched_count: int  # comments received from the API
+    analyzed_count: int  # comments actually classified
+    skipped: Dict[str, int]  # reason -> count (see preprocess.SKIP_REASONS)
+    overall_sentiment: str  # plurality label
+    verdict_strength: str  # 'clear' | 'lean' | 'split'
+    net_score: float  # (positive - negative) / analysed, in [-1, 1]
+    agreement: float  # share of comments in the plurality label, [0, 1]
+    margin_pp: float  # plurality share minus runner-up share, percentage points
+    mean_model_confidence: float  # mean of per-comment max probability, [0, 1]
+    distribution: Dict[str, float]  # percentages
+    avg_scores: Dict[str, float]  # average probabilities
+    top_positive: List[str]
+    top_negative: List[str]
+    processing_time_s: float
+    model_used: str
+    comment_predictions: List[CommentPrediction] = field(default_factory=list)
+    consumer_timed_out: bool = False  # stopped waiting for the fetcher (partial result)
 
 
 # Verdict-strength thresholds, in percentage points between the top two labels.
 # These are presentation thresholds, not accuracy claims: a 'clear' verdict
 # still inherits the model's own error rate (see docs/AUDIT.md EV-01).
 CLEAR_MARGIN_PP = 10.0
-LEAN_MARGIN_PP  = 5.0
+LEAN_MARGIN_PP = 5.0
 
 # Deterministic tie-break for the plurality label: on an exact tie prefer
 # the less extreme reading.
@@ -132,21 +134,21 @@ def summarize_predictions(labels: List[str], proba: np.ndarray, label_order: Lis
         strength = 'split'
 
     return {
-        'overall_sentiment'    : top,
-        'verdict_strength'     : strength,
-        'margin_pp'            : margin_pp,
-        'agreement'            : round(shares[top], 3),
-        'net_score'            : round(shares.get('positive', 0) - shares.get('negative', 0), 3),
+        'overall_sentiment': top,
+        'verdict_strength': strength,
+        'margin_pp': margin_pp,
+        'agreement': round(shares[top], 3),
+        'net_score': round(shares.get('positive', 0) - shares.get('negative', 0), 3),
         'mean_model_confidence': round(float(proba.max(axis=1).mean()), 3),
-        'distribution'         : {lab: round(shares[lab] * 100, 1) for lab in label_order},
-        'avg_scores'           : {lab: float(proba[:, j].mean()) for j, lab in enumerate(label_order)},
+        'distribution': {lab: round(shares[lab] * 100, 1) for lab in label_order},
+        'avg_scores': {lab: float(proba[:, j].mean()) for j, lab in enumerate(label_order)},
     }
 
 
 class SentimentPredictor:
     """
     Unified predictor that loads and runs ML and/or DL models.
-    
+
     Lazy-loads models on first use and caches them.
     Thread-safe for FastAPI concurrent requests (models are read-only after load).
     """
@@ -156,25 +158,26 @@ class SentimentPredictor:
     def __init__(self, config=None):
         if config is None:
             from src.config import InferenceConfig, ModelFiles
-            self.cfg   = InferenceConfig
+
+            self.cfg = InferenceConfig
             self.files = ModelFiles
         else:
-            self.cfg   = config['inference']
+            self.cfg = config['inference']
             self.files = config['files']
 
         from src.preprocess import TextCleaner
 
-        self._ml_model       = None
-        self._tfidf          = None
-        self._ml_le          = None
-        self._dl_model       = None
-        self._dl_tokenizer   = None
-        self._dl_cleaner     = None
-        self._dl_le          = None
-        self._ml_cleaner     = None
+        self._ml_model = None
+        self._tfidf = None
+        self._ml_le = None
+        self._dl_model = None
+        self._dl_tokenizer = None
+        self._dl_cleaner = None
+        self._dl_le = None
+        self._ml_cleaner = None
         # Model-independent cleaner (no stopword removal) used only to decide
         # whether a comment has any usable text (preprocess.skip_reason).
-        self._base_cleaner   = TextCleaner()
+        self._base_cleaner = TextCleaner()
 
         self._ml_loaded = False
         self._dl_loaded = False
@@ -186,11 +189,16 @@ class SentimentPredictor:
             return
         logger.info('[Predictor] Loading ML ensemble...')
         try:
-            from src.preprocess import TFIDFExtractor, TextCleaner
+            from src.preprocess import TextCleaner, TFIDFExtractor
+
             meta = self._read_ml_meta()
             tfidf_meta = meta.get('tfidf', {})
-            self._tfidf    = TFIDFExtractor.load(self.files.TFIDF_WORD, self.files.TFIDF_CHAR,
-                                                 tfidf_meta.get('word_weight'), tfidf_meta.get('char_weight'))
+            self._tfidf = TFIDFExtractor.load(
+                self.files.TFIDF_WORD,
+                self.files.TFIDF_CHAR,
+                tfidf_meta.get('word_weight'),
+                tfidf_meta.get('char_weight'),
+            )
             with open(self.files.ML_ENSEMBLE, 'rb') as f:
                 self._ml_model = pickle.load(f)
             with open(self.files.LABEL_ENCODER, 'rb') as f:
@@ -198,21 +206,21 @@ class SentimentPredictor:
             # Clean exactly as at training time (stopword list recorded in ml_meta.json).
             if meta.get('cleaner') == 'legacy_v0':
                 from src.legacy_v0 import V0_STOPWORDS
+
                 stopwords = V0_STOPWORDS
             else:
                 stopwords = meta.get('stopwords')
             self._ml_cleaner = TextCleaner(remove_stopwords=True, stopwords=stopwords)
-            self.ml_version  = meta.get('version', 'unknown (no ml_meta.json)')
-            self._ml_loaded  = True
+            self.ml_version = meta.get('version', 'unknown (no ml_meta.json)')
+            self._ml_loaded = True
             logger.info(f'[Predictor] ML models loaded ✓ (version {self.ml_version})')
         except FileNotFoundError as e:
             logger.error(f'[Predictor] ML model file missing: {e}')
-            raise RuntimeError(
-                f'ML models not found. Run training/train_ml.py first. ({e})'
-            )
+            raise RuntimeError(f'ML models not found. Run training/train_ml.py first. ({e})')
 
     def _read_ml_meta(self) -> Dict:
         import json
+
         path = os.path.join(os.path.dirname(self.files.ML_ENSEMBLE), 'ml_meta.json')
         if not os.path.exists(path):
             logger.warning('[Predictor] ml_meta.json not found; using config defaults')
@@ -226,7 +234,8 @@ class SentimentPredictor:
             return
         logger.info('[Predictor] Loading DL model...')
         try:
-            from src.dl_model import load_dl_model, AttentionLayer
+            from src.dl_model import load_dl_model
+
             self._dl_model = load_dl_model(self.files.DL_MODEL)
             with open(self.files.DL_TOKENIZER, 'rb') as f:
                 self._dl_tokenizer = pickle.load(f)
@@ -234,15 +243,15 @@ class SentimentPredictor:
                 self._dl_le = pickle.load(f)
             with open(self.files.DL_TEXT_CLEANER, 'rb') as f:
                 self._dl_cleaner = pickle.load(f)
-            self._dl_loaded  = True
+            self._dl_loaded = True
             # The trained model, not config.DLConfig, is the source of truth (audit MC-09).
-            logger.info(f'[Predictor] DL model loaded ✓ (seq_len={self._dl_model.input_shape[1]}, '
-                        f'tokenizer num_words={self._dl_tokenizer.num_words})')
+            logger.info(
+                f'[Predictor] DL model loaded ✓ (seq_len={self._dl_model.input_shape[1]}, '
+                f'tokenizer num_words={self._dl_tokenizer.num_words})'
+            )
         except FileNotFoundError as e:
             logger.error(f'[Predictor] DL model file missing: {e}')
-            raise RuntimeError(
-                f'DL model not found. Run training/train_dl.py first. ({e})'
-            )
+            raise RuntimeError(f'DL model not found. Run training/train_dl.py first. ({e})')
 
     def load_all(self):
         """Load all available models."""
@@ -270,18 +279,19 @@ class SentimentPredictor:
     def predict_ml(self, texts: List[str]) -> np.ndarray:
         """Run ML ensemble inference on raw texts. Returns (N, 3) probabilities."""
         self.load_ml()
-        cleaned  = self._ml_cleaner.batch_clean(texts)
+        cleaned = self._ml_cleaner.batch_clean(texts)
         features = self._tfidf.transform(cleaned)
-        proba    = self._ml_model.predict_proba(features)
+        proba = self._ml_model.predict_proba(features)
         return self._align_proba(proba, self._ml_le.classes_)
 
     def predict_dl(self, texts: List[str]) -> np.ndarray:
         """Run BiLSTM inference on raw texts. Returns (N, 3) probabilities."""
         from tensorflow.keras.preprocessing.sequence import pad_sequences
+
         from src.config import DLConfig
 
         self.load_dl()
-        cleaned   = self._dl_cleaner.batch_clean(texts)
+        cleaned = self._dl_cleaner.batch_clean(texts)
         sequences = self._dl_tokenizer.texts_to_sequences(cleaned)
         # Read sequence length from the model's actual input shape.
         # Using DLConfig.MAX_SEQ_LEN would break after retraining with
@@ -291,11 +301,11 @@ class SentimentPredictor:
         except Exception:
             model_seq_len = DLConfig.MAX_SEQ_LEN
 
-        padded    = pad_sequences(
+        padded = pad_sequences(
             sequences,
-            maxlen     = model_seq_len,
-            padding    = 'post',
-            truncating = 'post',
+            maxlen=model_seq_len,
+            padding='post',
+            truncating='post',
         )
         proba = self._dl_model.predict(padded, batch_size=256, verbose=0)
         return self._align_proba(proba, self._dl_le.classes_)
@@ -303,7 +313,7 @@ class SentimentPredictor:
     def _align_proba(self, proba: np.ndarray, model_classes) -> np.ndarray:
         """Reorder probability columns to match ['negative', 'neutral', 'positive']."""
         target_order = self.LABELS  # ['negative', 'neutral', 'positive']
-        class_list   = list(model_classes)
+        class_list = list(model_classes)
         idx = [class_list.index(c) for c in target_order if c in class_list]
         if len(idx) == proba.shape[1]:
             return proba[:, idx]
@@ -347,13 +357,10 @@ class SentimentPredictor:
             with ThreadPoolExecutor(max_workers=2) as executor:
                 future_ml = executor.submit(self.predict_ml, texts)
                 future_dl = executor.submit(self.predict_dl, texts)
-                ml_proba  = future_ml.result()
-                dl_proba  = future_dl.result()
+                ml_proba = future_ml.result()
+                dl_proba = future_dl.result()
 
-            combined = (
-                self.cfg.ML_WEIGHT * ml_proba +
-                self.cfg.DL_WEIGHT * dl_proba
-            )
+            combined = self.cfg.ML_WEIGHT * ml_proba + self.cfg.DL_WEIGHT * dl_proba
             return combined, 'ml+dl_ensemble'
         elif dl_ok:
             return self.predict_dl(texts), 'dl_bilstm'
@@ -388,6 +395,7 @@ class SentimentPredictor:
         Uses the same code path as the pipelined analysis (audit BE-07).
         """
         import queue as Q
+
         page_queue = Q.Queue()
         page_queue.put(list(comments))
         page_queue.put(None)
@@ -395,10 +403,10 @@ class SentimentPredictor:
 
     def analyze_video_pipelined(
         self,
-        page_queue,           # FetchJob.pages from fetch_comments_pipelined()
-        metadata : Dict,
-        mode     : Optional[str] = None,
-        on_stop  = None,      # called if we stop reading before the end (e.g. FetchJob.stop)
+        page_queue,  # FetchJob.pages from fetch_comments_pipelined()
+        metadata: Dict,
+        mode: Optional[str] = None,
+        on_stop=None,  # called if we stop reading before the end (e.g. FetchJob.stop)
     ) -> VideoSentimentResult:
         """
         Pipelined analysis: process each page of comments as it arrives
@@ -410,16 +418,17 @@ class SentimentPredictor:
         are NOT classified.
         """
         import queue as Q
-        from src.preprocess import skip_reason, SKIP_REASONS
+
+        from src.preprocess import SKIP_REASONS, skip_reason
 
         t0 = time.time()
 
-        kept_comments   : List[Dict]       = []
-        all_proba       : List[np.ndarray] = []
-        model_used      : str              = 'unknown'
-        pages_processed : int              = 0
-        fetched_count   : int              = 0
-        skipped         : Dict[str, int]   = {r: 0 for r in SKIP_REASONS}
+        kept_comments: List[Dict] = []
+        all_proba: List[np.ndarray] = []
+        model_used: str = 'unknown'
+        pages_processed: int = 0
+        fetched_count: int = 0
+        skipped: Dict[str, int] = {r: 0 for r in SKIP_REASONS}
 
         logger.info('[Predictor-Pipeline] Starting pipelined analysis...')
 
@@ -464,37 +473,41 @@ class SentimentPredictor:
             if not finished and on_stop is not None:
                 on_stop()
 
-        logger.info(f'[Predictor-Pipeline] Fetched {fetched_count}, '
-                    f'classified {len(kept_comments)}, skipped {skipped}')
+        logger.info(
+            f'[Predictor-Pipeline] Fetched {fetched_count}, '
+            f'classified {len(kept_comments)}, skipped {skipped}'
+        )
 
         if not kept_comments:
             raise NoValidCommentsError(
-                f'No classifiable comments: {fetched_count} fetched, all skipped ({skipped}).')
+                f'No classifiable comments: {fetched_count} fetched, all skipped ({skipped}).'
+            )
 
-        result = self._aggregate(kept_comments, np.vstack(all_proba), model_used,
-                                 metadata, fetched_count, skipped, t0)
+        result = self._aggregate(
+            kept_comments, np.vstack(all_proba), model_used, metadata, fetched_count, skipped, t0
+        )
         result.consumer_timed_out = consumer_timed_out
         return result
 
     def _aggregate(
         self,
-        comments     : List[Dict],
-        proba        : np.ndarray,
-        model_used   : str,
-        metadata     : Dict,
+        comments: List[Dict],
+        proba: np.ndarray,
+        model_used: str,
+        metadata: Dict,
         fetched_count: int,
-        skipped      : Dict[str, int],
-        t0           : float,
+        skipped: Dict[str, int],
+        t0: float,
     ) -> VideoSentimentResult:
         pred_labels = [self.LABELS[i] for i in proba.argmax(axis=1)]
         confidences = proba.max(axis=1)
 
         comment_preds = [
             CommentPrediction(
-                text       = c['text'],
-                sentiment  = pred_labels[i],
-                confidence = float(confidences[i]),
-                scores     = {lab: float(proba[i, j]) for j, lab in enumerate(self.LABELS)},
+                text=c['text'],
+                sentiment=pred_labels[i],
+                confidence=float(confidences[i]),
+                scores={lab: float(proba[i, j]) for j, lab in enumerate(self.LABELS)},
             )
             for i, c in enumerate(comments)
         ]
@@ -529,21 +542,22 @@ class SentimentPredictor:
         )
 
         return VideoSentimentResult(
-            video_id             = metadata.get('video_id', ''),
-            video_title          = metadata.get('title', 'Unknown'),
-            channel              = metadata.get('channel', 'Unknown'),
-            thumbnail            = metadata.get('thumbnail', ''),
-            total_comments_video = metadata.get('comment_count', 0),
-            fetched_count        = fetched_count,
-            analyzed_count       = len(comments),
-            skipped              = skipped,
-            top_positive         = top_comments('positive'),
-            top_negative         = top_comments('negative'),
-            processing_time_s    = elapsed,
-            model_used           = model_used,
-            comment_predictions  = comment_preds,
+            video_id=metadata.get('video_id', ''),
+            video_title=metadata.get('title', 'Unknown'),
+            channel=metadata.get('channel', 'Unknown'),
+            thumbnail=metadata.get('thumbnail', ''),
+            total_comments_video=metadata.get('comment_count', 0),
+            fetched_count=fetched_count,
+            analyzed_count=len(comments),
+            skipped=skipped,
+            top_positive=top_comments('positive'),
+            top_negative=top_comments('negative'),
+            processing_time_s=elapsed,
+            model_used=model_used,
+            comment_predictions=comment_preds,
             **summary,
         )
+
 
 # ── Singleton for FastAPI ──────────────────────────────────────────────────
 _predictor_instance: Optional[SentimentPredictor] = None

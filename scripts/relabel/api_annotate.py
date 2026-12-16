@@ -30,6 +30,7 @@ Outputs (gitignored, no text):
     data/relabel/api_validation.jsonl   gold-dev answers from validate
     reports/relabel_api_validation.json kappa per batch size (committed)
 """
+
 import argparse
 import datetime as dt
 import json
@@ -43,8 +44,21 @@ import requests
 from dotenv import dotenv_values
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (LANGS, RELABEL, ROOT, SENTIMENTS, append_jsonl, gold_rows, gold_split,  # noqa: E402
-                    guide_body, guide_contaminated_gold_ids, kappa, read_jsonl, scope_rows, text_of)
+from common import (  # noqa: E402
+    LANGS,
+    RELABEL,
+    ROOT,
+    SENTIMENTS,
+    append_jsonl,
+    gold_rows,
+    gold_split,
+    guide_body,
+    guide_contaminated_gold_ids,
+    kappa,
+    read_jsonl,
+    scope_rows,
+    text_of,
+)
 
 CONFIG = RELABEL / 'annotator_config.json'
 LABELS = RELABEL / 'api_labels.jsonl'
@@ -53,7 +67,7 @@ VALID = RELABEL / 'api_validation.jsonl'
 REPORT = ROOT / 'reports' / 'relabel_api_validation.json'
 
 
-MAX_ATTEMPTS = 10   # per request; overload backoff 15 s doubling to 5 min (~25 min worst case)
+MAX_ATTEMPTS = 10  # per request; overload backoff 15 s doubling to 5 min (~25 min worst case)
 
 
 class DailyLimit(Exception):
@@ -100,7 +114,7 @@ class Client:
     @staticmethod
     def backoff(k, base=15.0, cap=300.0):
         """Wait before retry k (0-based) after an overload or network error: 15, 30, 60, ... s, capped at 5 min, +0-10 % jitter."""
-        return min(cap, base * 2 ** k) * (1 + random.random() * 0.1)
+        return min(cap, base * 2**k) * (1 + random.random() * 0.1)
 
     def generate(self, system, user, schema, cooldowns=3, cooldown_s=300):
         """Send one request; on repeated overload, cool down and try again before giving up."""
@@ -117,10 +131,13 @@ class Client:
         body = {
             'systemInstruction': {'parts': [{'text': system}]},
             'contents': [{'role': 'user', 'parts': [{'text': user}]}],
-            'generationConfig': {'temperature': 0, 'responseMimeType': 'application/json',
-                                 'responseSchema': schema},
+            'generationConfig': {
+                'temperature': 0,
+                'responseMimeType': 'application/json',
+                'responseSchema': schema,
+            },
         }
-        fails = 0   # consecutive overload/network failures (not counted against the daily budget)
+        fails = 0  # consecutive overload/network failures (not counted against the daily budget)
         for attempt in range(MAX_ATTEMPTS):
             if not self.may_send(retry=attempt > 0):
                 raise DailyLimit('local daily request count reached')
@@ -129,8 +146,12 @@ class Client:
                 time.sleep(wait)
             self.last = time.time()
             try:
-                r = requests.post(self.url, json=body, timeout=180,
-                                  headers={self.cfg['key_header']: self._key, 'Content-Type': 'application/json'})
+                r = requests.post(
+                    self.url,
+                    json=body,
+                    timeout=180,
+                    headers={self.cfg['key_header']: self._key, 'Content-Type': 'application/json'},
+                )
             except requests.RequestException as e:
                 delay = self.backoff(fails)
                 fails += 1
@@ -143,7 +164,7 @@ class Client:
                 print(f'  server error {r.status_code}; retrying in {delay:.0f}s')
                 time.sleep(delay)
                 continue
-            self._count()   # only requests that got a real answer count against the daily budget
+            self._count()  # only requests that got a real answer count against the daily budget
             fails = 0
             if r.ok:
                 parts = r.json()['candidates'][0]['content']['parts']
@@ -190,7 +211,7 @@ NOTES_V2 = """- Positive also covers support and encouragement (wishes, "keep it
   or a single loanword does not make a comment Nepali or Hindi; ne_en_mix needs Nepali words.
 """
 PROMPTS = {'v1': (SYSTEM, False), 'v2': (SYSTEM + NOTES_V2, False), 'v3': (SYSTEM + NOTES_V2, True)}
-PROMPT = 'v1'   # set by --prompt
+PROMPT = 'v1'  # set by --prompt
 
 SCHEMA = {
     'type': 'ARRAY',
@@ -211,40 +232,60 @@ SCHEMA = {
 def schema():
     if not PROMPTS[PROMPT][1]:
         return SCHEMA
-    props = {'id': {'type': 'INTEGER'}, 'reason': {'type': 'STRING'}, **{k: v for k, v in
-             SCHEMA['items']['properties'].items() if k != 'id'}}
-    return {'type': 'ARRAY', 'items': {'type': 'OBJECT', 'properties': props,
-                                       'propertyOrdering': list(props),
-                                       'required': ['id', 'reason', 'sentiment', 'lang', 'confidence']}}
+    props = {
+        'id': {'type': 'INTEGER'},
+        'reason': {'type': 'STRING'},
+        **{k: v for k, v in SCHEMA['items']['properties'].items() if k != 'id'},
+    }
+    return {
+        'type': 'ARRAY',
+        'items': {
+            'type': 'OBJECT',
+            'properties': props,
+            'propertyOrdering': list(props),
+            'required': ['id', 'reason', 'sentiment', 'lang', 'confidence'],
+        },
+    }
 
 
 def label_batch(client, items):
     """items: list of (key, text). Returns {key: result} for the ids answered correctly."""
     payload = json.dumps([{'id': i + 1, 'text': t} for i, (_, t) in enumerate(items)], ensure_ascii=False)
     system, reasons = PROMPTS[PROMPT]
-    ask = (f'Label these {len(items)} comments. Return a JSON array'
-           + (' (for each, first a reason of at most 12 words).' if reasons else '.'))
+    ask = f'Label these {len(items)} comments. Return a JSON array' + (
+        ' (for each, first a reason of at most 12 words).' if reasons else '.'
+    )
     out = client.generate(system.format(guide=guide_body()), f'{ask}\n{payload}', schema())
     res = {}
     for o in out if isinstance(out, list) else []:
         i = o.get('id')
-        if isinstance(i, int) and 1 <= i <= len(items) and o.get('sentiment') in SENTIMENTS \
-                and o.get('lang') in LANGS and items[i - 1][0] not in res:
-            res[items[i - 1][0]] = {'sentiment': o['sentiment'], 'lang': o['lang'],
-                                    'sarcasm': bool(o.get('sarcasm', False)),
-                                    'confidence': float(o.get('confidence', 0))}
+        if (
+            isinstance(i, int)
+            and 1 <= i <= len(items)
+            and o.get('sentiment') in SENTIMENTS
+            and o.get('lang') in LANGS
+            and items[i - 1][0] not in res
+        ):
+            res[items[i - 1][0]] = {
+                'sentiment': o['sentiment'],
+                'lang': o['lang'],
+                'sarcasm': bool(o.get('sarcasm', False)),
+                'confidence': float(o.get('confidence', 0)),
+            }
     return res
 
 
 # Production setting chosen on gold-dev (docs/RELABEL_PLAN.md). Labels made with
 # any other prompt or batch size (early validation filler) are redone.
 PRODUCTION = ('v3', 50)
-KEEP_CONFIDENCE = 0.9   # lower-confidence labels are kept in the file but not used for training
-MIN_FREE_DISK = 2 * 1024 ** 3
+KEEP_CONFIDENCE = 0.9  # lower-confidence labels are kept in the file but not used for training
+MIN_FREE_DISK = 2 * 1024**3
 
 
 def is_production(rec):
-    return (rec.get('prompt'), rec.get('batch_size')) == PRODUCTION or rec['batch'].startswith('validate_v3_50_')
+    return (rec.get('prompt'), rec.get('batch_size')) == PRODUCTION or rec['batch'].startswith(
+        'validate_v3_50_'
+    )
 
 
 def production_labels():
@@ -263,13 +304,18 @@ def done_keys():
 def pending_rows():
     done = done_keys()
     rows = [r for r in scope_rows('api') if (r['source'], r['ref']) not in done]
-    random.Random(7).shuffle(rows)   # fixed order: a partial run is a random sample
+    random.Random(7).shuffle(rows)  # fixed order: a partial run is a random sample
     return rows
 
 
 def save_production(results, batch_id, batch_size):
-    append_jsonl(LABELS, [{'source': k[0], 'ref': k[1], **v, 'batch': batch_id, 'prompt': PROMPT,
-                           'batch_size': batch_size} for k, v in results.items()])
+    append_jsonl(
+        LABELS,
+        [
+            {'source': k[0], 'ref': k[1], **v, 'batch': batch_id, 'prompt': PROMPT, 'batch_size': batch_size}
+            for k, v in results.items()
+        ],
+    )
 
 
 # ── validate ─────────────────────────────────────────────────────────────────
@@ -277,10 +323,15 @@ def cmd_validate(args):
     client = Client()
     split = gold_split()
     skip = guide_contaminated_gold_ids()
-    gold = [g for g in gold_rows().values()
-            if split[g['item_id']] == 'dev' and g['lang'] == 'en' and g['item_id'] not in skip]
-    print(f'English gold-dev items: {len(gold)} (left out, quoted in the guide: '
-          f'{sorted(i for i in skip if split.get(i) == "dev")})')
+    gold = [
+        g
+        for g in gold_rows().values()
+        if split[g['item_id']] == 'dev' and g['lang'] == 'en' and g['item_id'] not in skip
+    ]
+    print(
+        f'English gold-dev items: {len(gold)} (left out, quoted in the guide: '
+        f'{sorted(i for i in skip if split.get(i) == "dev")})'
+    )
     filler_pool = pending_rows()
     done_runs = {(r['batch_size'], r['repeat']) for r in read_jsonl(VALID) if r.get('prompt', 'v1') == PROMPT}
     try:
@@ -295,18 +346,26 @@ def cmd_validate(args):
                 per = -(-len(g) // n_batches)
                 answers = []
                 for b in range(n_batches):
-                    chunk = g[b * per:(b + 1) * per]
+                    chunk = g[b * per : (b + 1) * per]
                     fill = [filler_pool.pop() for _ in range(bs - len(chunk))]
-                    items = [(('gold', x['item_id']), x['text']) for x in chunk] + \
-                            [((r['source'], r['ref']), text_of(r['source'], r['ref'])) for r in fill]
+                    items = [(('gold', x['item_id']), x['text']) for x in chunk] + [
+                        ((r['source'], r['ref']), text_of(r['source'], r['ref'])) for r in fill
+                    ]
                     rng.shuffle(items)
                     res = label_batch(client, items)
-                    save_production({k: v for k, v in res.items() if k[0] != 'gold'}, f'validate_{PROMPT}_{bs}_{rep}', bs)
+                    save_production(
+                        {k: v for k, v in res.items() if k[0] != 'gold'}, f'validate_{PROMPT}_{bs}_{rep}', bs
+                    )
                     answers += [{'item_id': k[1], **v} for k, v in res.items() if k[0] == 'gold']
-                    print(f'  batch size {bs} repeat {rep}: request {b + 1}/{n_batches}, '
-                          f'{len(res)}/{len(items)} answered')
-                append_jsonl(VALID, [{'prompt': PROMPT, 'batch_size': bs, 'repeat': rep, **a} for a in answers]
-                             or [{'prompt': PROMPT, 'batch_size': bs, 'repeat': rep, 'item_id': None}])
+                    print(
+                        f'  batch size {bs} repeat {rep}: request {b + 1}/{n_batches}, '
+                        f'{len(res)}/{len(items)} answered'
+                    )
+                append_jsonl(
+                    VALID,
+                    [{'prompt': PROMPT, 'batch_size': bs, 'repeat': rep, **a} for a in answers]
+                    or [{'prompt': PROMPT, 'batch_size': bs, 'repeat': rep, 'item_id': None}],
+                )
     except (DailyLimit, ServiceUnavailable) as e:
         print(f'stopped: {e}; progress saved, run again to continue')
     report(gold)
@@ -315,8 +374,12 @@ def cmd_validate(args):
 def report(gold):
     g = {x['item_id']: x for x in gold}
     rows = [r for r in read_jsonl(VALID) if r.get('item_id') in g]
-    out = {'n_gold_items': len(g), 'note': 'English gold-dev, raw comment text, no video title; '
-                                           'kappa over sentiment labels incl. mixed', 'by_batch_size': {}}
+    out = {
+        'n_gold_items': len(g),
+        'note': 'English gold-dev, raw comment text, no video title; '
+        'kappa over sentiment labels incl. mixed',
+        'by_batch_size': {},
+    }
     for pv, bs in sorted({(r.get('prompt', 'v1'), r['batch_size']) for r in rows}):
         rs = [r for r in rows if r['batch_size'] == bs and r.get('prompt', 'v1') == pv]
         y = [g[r['item_id']]['sentiment'] for r in rs]
@@ -326,30 +389,38 @@ def report(gold):
         per_rep = {}
         for rep in sorted({r['repeat'] for r in rs}):
             rr = [r for r in rs if r['repeat'] == rep]
-            per_rep[rep] = round(kappa([g[r['item_id']]['sentiment'] for r in rr], [r['sentiment'] for r in rr]), 3)
+            per_rep[rep] = round(
+                kappa([g[r['item_id']]['sentiment'] for r in rr], [r['sentiment'] for r in rr]), 3
+            )
         answered = len(rs) / (len(g) * len(per_rep)) if per_rep else 0
         key = f'{pv} batch {bs}'
         out['by_batch_size'][key] = {
-            'judgements': len(rs), 'answered_share': round(answered, 3),
-            'sentiment_kappa_pooled': round(kappa(y, p), 3), 'sentiment_kappa_per_repeat': per_rep,
+            'judgements': len(rs),
+            'answered_share': round(answered, 3),
+            'sentiment_kappa_pooled': round(kappa(y, p), 3),
+            'sentiment_kappa_per_repeat': per_rep,
             'sentiment_agreement': round(sum(a == b for a, b in zip(y, p)) / len(y), 3),
             'lang_agreement': round(sum(a == b for a, b in zip(ly, lp)) / len(ly), 3),
             'confusion_gold_to_pred': _confusion(y, p),
         }
-        print(f'prompt {pv} batch size {bs:3d}: kappa {kappa(y, p):.3f} per repeat {per_rep}  '
-              f'agreement {out["by_batch_size"][key]["sentiment_agreement"]:.3f}  '
-              f'lang agreement {out["by_batch_size"][key]["lang_agreement"]:.3f}  answered {answered:.0%}')
+        print(
+            f'prompt {pv} batch size {bs:3d}: kappa {kappa(y, p):.3f} per repeat {per_rep}  '
+            f'agreement {out["by_batch_size"][key]["sentiment_agreement"]:.3f}  '
+            f'lang agreement {out["by_batch_size"][key]["lang_agreement"]:.3f}  answered {answered:.0%}'
+        )
     REPORT.write_text(json.dumps(out, indent=2))
 
 
 def _confusion(y, p):
     from collections import Counter
+
     return {f'{a}->{b}': n for (a, b), n in sorted(Counter(zip(y, p)).items()) if a != b}
 
 
 # ── run ──────────────────────────────────────────────────────────────────────
 def cmd_run(args):
     import shutil
+
     if (PROMPT, args.batch_size) != PRODUCTION:
         sys.exit(f'production setting is prompt {PRODUCTION[0]}, batch size {PRODUCTION[1]}')
     if shutil.disk_usage(ROOT).free < MIN_FREE_DISK:
@@ -360,7 +431,7 @@ def cmd_run(args):
     n_req = 0
     try:
         while rows:
-            batch = rows[:args.batch_size]
+            batch = rows[: args.batch_size]
             items = [((r['source'], r['ref']), text_of(r['source'], r['ref'])) for r in batch]
             res = label_batch(client, items)
             bid = f'run_{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%S}'
@@ -368,10 +439,12 @@ def cmd_run(args):
             answered = set(res)
             rows = [r for r in rows if (r['source'], r['ref']) not in answered]
             n_req += 1
-            print(f'  {bid}: {len(res)}/{len(batch)} labelled, {len(rows)} left, '
-                  f'{client.usage["requests"]} requests today')
+            print(
+                f'  {bid}: {len(res)}/{len(batch)} labelled, {len(rows)} left, '
+                f'{client.usage["requests"]} requests today'
+            )
             if len(res) == 0:
-                rows = rows[len(batch):] + batch   # move an unanswerable batch to the end
+                rows = rows[len(batch) :] + batch  # move an unanswerable batch to the end
             if args.max_requests and n_req >= args.max_requests:
                 break
     except DailyLimit as e:
@@ -392,9 +465,11 @@ def cmd_status(_):
     today = u.get('requests', 0) if u.get('day') == Client.quota_day() else 0
     left = len(rows) - len(got)
     days = -(-left // PRODUCTION[1]) / 280 if left else 0
-    print(f'\nAPI stream: {len(got):,} of {len(rows):,} rows done ({len(got) / len(rows):.1%}); '
-          f'kept (confidence >= {KEEP_CONFIDENCE}) {kept:,}, low-confidence {len(got) - kept:,}; '
-          f'{left:,} left (~{days:.1f} more days); requests today {today}/300')
+    print(
+        f'\nAPI stream: {len(got):,} of {len(rows):,} rows done ({len(got) / len(rows):.1%}); '
+        f'kept (confidence >= {KEEP_CONFIDENCE}) {kept:,}, low-confidence {len(got) - kept:,}; '
+        f'{left:,} left (~{days:.1f} more days); requests today {today}/300'
+    )
 
 
 def main():
@@ -407,7 +482,9 @@ def main():
     r = sub.add_parser('run')
     r.add_argument('--batch-size', type=int, default=PRODUCTION[1])
     r.add_argument('--prompt', default=PRODUCTION[0], choices=list(PROMPTS))
-    r.add_argument('--max-requests', type=int, default=0, help='stop after N requests (0 = until done or limit)')
+    r.add_argument(
+        '--max-requests', type=int, default=0, help='stop after N requests (0 = until done or limit)'
+    )
     sub.add_parser('status')
     args = ap.parse_args()
     global PROMPT

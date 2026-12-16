@@ -14,6 +14,7 @@ sentencepiece package needed). Input is the raw comment with the model card's
 preprocessing (@user, http). No Devanagari skipping: the model sees every row.
 Output (no text): data/gold/preds_xlmr_zeroshot_raw.csv (+ .json with latency).
 """
+
 import csv
 import json
 import re
@@ -48,8 +49,13 @@ def main():
         out = []
         with torch.inference_mode():
             for i in range(0, len(batch_texts), 32):
-                enc = tok(batch_texts[i:i + 32], padding=True, truncation=True, max_length=128,
-                          return_tensors='pt')
+                enc = tok(
+                    batch_texts[i : i + 32],
+                    padding=True,
+                    truncation=True,
+                    max_length=128,
+                    return_tensors='pt',
+                )
                 out.append(torch.softmax(model(**enc).logits, -1).numpy())
         return np.concatenate(out)
 
@@ -62,9 +68,11 @@ def main():
         w.writerow(['item_id', 'p_negative', 'p_neutral', 'p_positive'])
         for r, p in zip(rows, proba):
             w.writerow([r['item_id'], *[f'{x:.4f}' for x in p]])
-    meta = {'latency_ms_per_1k': secs / len(texts) * 1e6,
-            'latency_note': f'{len(texts)} gold comments, one run after warm-up, batch 32, max_length 128, '
-                            f'torch {torch.__version__} CPU 4 threads, Apple M2, fp32'}
+    meta = {
+        'latency_ms_per_1k': secs / len(texts) * 1e6,
+        'latency_note': f'{len(texts)} gold comments, one run after warm-up, batch 32, max_length 128, '
+        f'torch {torch.__version__} CPU 4 threads, Apple M2, fp32',
+    }
     Path(str(OUT) + '.json').write_text(json.dumps(meta, indent=2))
     print(f'{len(rows)} rows in {secs:.1f}s -> {OUT.relative_to(ROOT)}')
 

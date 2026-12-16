@@ -21,14 +21,14 @@ function Logo() {
       <span
         aria-hidden="true"
         style={{
-          width          : 34,
-          height         : 34,
-          borderRadius   : 10,
-          background     : '#0F172A',
-          display        : 'flex',
-          alignItems     : 'center',
-          justifyContent : 'center',
-          flexShrink     : 0,
+          width: 34,
+          height: 34,
+          borderRadius: 10,
+          background: '#0F172A',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
         }}
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="white">
@@ -38,13 +38,13 @@ function Logo() {
       <span style={{ display: 'block', textAlign: 'left' }}>
         <span
           style={{
-            display      : 'block',
-            fontSize     : 15,
-            fontWeight   : 800,
+            display: 'block',
+            fontSize: 15,
+            fontWeight: 800,
             letterSpacing: '-0.028em',
-            color        : '#0F172A',
-            lineHeight   : 1.2,
-            fontFamily   : "'Plus Jakarta Sans', sans-serif",
+            color: '#0F172A',
+            lineHeight: 1.2,
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
           }}
         >
           SentiView
@@ -66,7 +66,12 @@ function Topbar({ onReset, inResults }) {
     <header className="topbar">
       <div className="topbar-inner">
         {inResults ? (
-          <button className="btn-ghost" onClick={onReset} style={logoStyle} aria-label="SentiView — back to search">
+          <button
+            className="btn-ghost"
+            onClick={onReset}
+            style={logoStyle}
+            aria-label="SentiView — back to search"
+          >
             <Logo />
           </button>
         ) : (
@@ -95,24 +100,32 @@ function ErrorBanner({ message, onDismiss }) {
     <div
       role="alert"
       style={{
-        width       : '100%',
-        maxWidth    : 630,
+        width: '100%',
+        maxWidth: 630,
         marginBottom: 16,
-        background  : '#FEF2F2',
-        border      : '1px solid #FECACA',
+        background: '#FEF2F2',
+        border: '1px solid #FECACA',
         borderRadius: 14,
-        padding     : '14px 18px',
-        display     : 'flex',
-        alignItems  : 'flex-start',
-        gap         : 12,
+        padding: '14px 18px',
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 12,
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 16 16"
+        fill="none"
+        aria-hidden="true"
+        style={{ flexShrink: 0, marginTop: 1 }}
+      >
         <circle cx="8" cy="8" r="8" fill="#DC2626" />
         <path d="M8 4.5v4M8 11v.5" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
       <div style={{ flex: 1, fontSize: 13, color: '#991B1B', lineHeight: 1.5 }}>
-        <strong>Analysis failed — </strong>{message}
+        <strong>Analysis failed — </strong>
+        {message}
       </div>
       <button
         className="btn-ghost"
@@ -132,16 +145,16 @@ function ErrorBanner({ message, onDismiss }) {
 // are added once Stage 4/5 benchmarks exist.
 const SAMPLE_TYPES = [
   {
-    id     : 'relevance',
-    title  : 'Top comments',
-    sub    : 'The ones YouTube shows first. Up to ~1,200.',
+    id: 'relevance',
+    title: 'Top comments',
+    sub: 'The ones YouTube shows first. Up to ~1,200.',
     presets: [200, 500, 1200],
     default: 500,
   },
   {
-    id     : 'time',
-    title  : 'Latest comments',
-    sub    : 'Newest first. Up to 20,000.',
+    id: 'time',
+    title: 'Latest comments',
+    sub: 'Newest first. Up to 20,000.',
     presets: [500, 2000, 5000, 20000],
     default: 2000,
   },
@@ -161,9 +174,9 @@ const PLAIN_TAGS = [
 
 /* ─── Search form card ───────────────────────────── */
 function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN, setMaxN }) {
-  const [url,       setUrl]       = useState('')
-  const [touched,   setTouched]   = useState(false)   // show "invalid" only after a pause or blur
-  const [showAdv,   setShowAdv]   = useState(false)
+  const [url, setUrl] = useState('')
+  const [touched, setTouched] = useState(false) // show "invalid" only after a pause or blur
+  const [showAdv, setShowAdv] = useState(false)
   const inputRef = useRef(null)
 
   useEffect(() => {
@@ -173,19 +186,26 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
 
   // Don't flag a link as wrong while it is still being typed.
   useEffect(() => {
-    if (!url) { setTouched(false); return }
+    if (!url) {
+      setTouched(false)
+      return
+    }
     const t = setTimeout(() => setTouched(true), 700)
     return () => clearTimeout(t)
   }, [url])
 
-  const check   = checkUrl(url)
+  const check = checkUrl(url)
   const isValid = check.state === 'valid'
   const showMsg = check.state === 'valid' || (check.state === 'invalid' && touched)
-  const sample  = SAMPLE_TYPES.find(t => t.id === order) || SAMPLE_TYPES[0]
+  const sample = SAMPLE_TYPES.find((t) => t.id === order) || SAMPLE_TYPES[0]
 
   const submit = (e) => {
     e?.preventDefault()
-    if (!isValid) { setTouched(true); inputRef.current?.focus(); return }
+    if (!isValid) {
+      setTouched(true)
+      inputRef.current?.focus()
+      return
+    }
     if (loading) return
     onSubmit({ url: url.trim(), model, max_comments: maxN, order })
   }
@@ -202,9 +222,9 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
   }
 
   const MODELS = [
-    { id: 'ensemble', label: 'ML + DL Ensemble', sub: 'Best accuracy'      },
-    { id: 'dl',       label: 'BiLSTM Only',      sub: 'Best for code-mix'  },
-    { id: 'ml',       label: 'ML Ensemble Only', sub: 'Fastest'            },
+    { id: 'ensemble', label: 'ML + DL Ensemble', sub: 'Best accuracy' },
+    { id: 'dl', label: 'BiLSTM Only', sub: 'Best for code-mix' },
+    { id: 'ml', label: 'ML Ensemble Only', sub: 'Fastest' },
   ]
 
   return (
@@ -224,11 +244,14 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
         <div className="search-row">
           <div style={{ flex: 1, position: 'relative', minWidth: 0 }}>
             <svg
-              width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
               style={{
-                position : 'absolute',
-                left     : 13,
-                top      : '50%',
+                position: 'absolute',
+                left: 13,
+                top: '50%',
                 transform: 'translateY(-50%)',
                 pointerEvents: 'none',
               }}
@@ -245,31 +268,34 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
               autoComplete="off"
               spellCheck={false}
               value={url}
-              onChange={e => setUrl(e.target.value)}
+              onChange={(e) => setUrl(e.target.value)}
               onBlur={() => url && setTouched(true)}
               placeholder="https://youtube.com/watch?v=..."
               aria-invalid={check.state === 'invalid' && touched ? 'true' : 'false'}
               aria-describedby="video-url-msg"
               style={{
                 paddingRight: url ? 40 : 14,
-                borderColor : check.state === 'invalid' && touched ? 'var(--negative)' : undefined,
+                borderColor: check.state === 'invalid' && touched ? 'var(--negative)' : undefined,
               }}
             />
             {url && (
               <button
                 type="button"
                 className="btn-ghost"
-                onClick={() => { setUrl(''); inputRef.current?.focus() }}
+                onClick={() => {
+                  setUrl('')
+                  inputRef.current?.focus()
+                }}
                 aria-label="Clear link"
                 style={{
-                  position : 'absolute',
-                  right    : 6,
-                  top      : '50%',
+                  position: 'absolute',
+                  right: 6,
+                  top: '50%',
                   transform: 'translateY(-50%)',
-                  color    : 'var(--ink-subtle)',
-                  fontSize : 18,
+                  color: 'var(--ink-subtle)',
+                  fontSize: 18,
                   lineHeight: 1,
-                  padding  : '6px 8px',
+                  padding: '6px 8px',
                 }}
               >
                 <span aria-hidden="true">×</span>
@@ -287,18 +313,22 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
                 <span
                   aria-hidden="true"
                   style={{
-                    width       : 14,
-                    height      : 14,
-                    border      : '2px solid rgba(255,255,255,0.3)',
+                    width: 14,
+                    height: 14,
+                    border: '2px solid rgba(255,255,255,0.3)',
                     borderTopColor: '#fff',
                     borderRadius: '50%',
-                    display     : 'inline-block',
-                    animation   : 'sv-spin 0.7s linear infinite',
+                    display: 'inline-block',
+                    animation: 'sv-spin 0.7s linear infinite',
                   }}
                 />
                 Analyzing
               </>
-            ) : <>Analyze <span aria-hidden="true">→</span></>}
+            ) : (
+              <>
+                Analyze <span aria-hidden="true">→</span>
+              </>
+            )}
           </button>
         </div>
 
@@ -323,8 +353,10 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
 
         {/* Example videos */}
         <div className="examples" role="group" aria-labelledby="examples-label">
-          <span id="examples-label" className="examples-label">Try an example:</span>
-          {EXAMPLES.map(ex => (
+          <span id="examples-label" className="examples-label">
+            Try an example:
+          </span>
+          {EXAMPLES.map((ex) => (
             <button
               key={ex.id}
               type="button"
@@ -342,11 +374,8 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
         <fieldset className="opt-group">
           <legend className="label-caps">Which comments?</legend>
           <div className="sample-row">
-            {SAMPLE_TYPES.map(type => (
-              <label
-                key={type.id}
-                className={`sample-card${order === type.id ? ' is-on' : ''}`}
-              >
+            {SAMPLE_TYPES.map((type) => (
+              <label key={type.id} className={`sample-card${order === type.id ? ' is-on' : ''}`}>
                 <input
                   type="radio"
                   name="sample-type"
@@ -366,7 +395,7 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
         <fieldset className="opt-group">
           <legend className="label-caps">How many comments?</legend>
           <div className="chip-row">
-            {sample.presets.map(n => (
+            {sample.presets.map((n) => (
               <label key={n} className={`chip${maxN === n ? ' is-on' : ''}`}>
                 <input
                   type="radio"
@@ -399,16 +428,22 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
           style={{ color: 'var(--ink-subtle)', fontSize: 12, fontWeight: 500, padding: '6px 0' }}
         >
           <svg
-            width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true"
+            width="11"
+            height="11"
+            viewBox="0 0 11 11"
+            fill="none"
+            aria-hidden="true"
             style={{
-              transform : showAdv ? 'rotate(180deg)' : 'none',
+              transform: showAdv ? 'rotate(180deg)' : 'none',
               transition: 'transform 0.2s',
             }}
           >
             <path
               d="M2 4l3.5 3.5L9 4"
-              stroke="currentColor" strokeWidth="1.5"
-              strokeLinecap="round" strokeLinejoin="round"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
           </svg>
           Advanced options
@@ -420,11 +455,11 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
         <div
           id="advanced-panel"
           style={{
-            margin      : '12px 20px 0',
-            padding     : '16px 18px',
-            background  : '#F8FAFC',
+            margin: '12px 20px 0',
+            padding: '16px 18px',
+            background: '#F8FAFC',
             borderRadius: 12,
-            border      : '1px solid #F1F5F9',
+            border: '1px solid #F1F5F9',
           }}
         >
           {/* Model selector */}
@@ -433,7 +468,7 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
               Model
             </div>
             <div className="model-row" style={{ display: 'flex', gap: 8 }}>
-              {MODELS.map(opt => (
+              {MODELS.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
@@ -441,24 +476,24 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
                   className="model-btn"
                   onClick={() => setModel(opt.id)}
                   style={{
-                    border    : `1.5px solid ${model === opt.id ? '#0F172A' : '#E2E8F0'}`,
+                    border: `1.5px solid ${model === opt.id ? '#0F172A' : '#E2E8F0'}`,
                     background: model === opt.id ? '#0F172A' : '#FFF',
                   }}
                 >
                   <div
                     style={{
-                      fontSize  : 13,
+                      fontSize: 13,
                       fontWeight: 600,
-                      color     : model === opt.id ? '#FFF' : '#334155',
+                      color: model === opt.id ? '#FFF' : '#334155',
                     }}
                   >
                     {opt.label}
                   </div>
                   <div
                     style={{
-                      fontSize  : 10.5,
-                      marginTop : 1,
-                      color     : model === opt.id ? 'rgba(255,255,255,0.5)' : '#94A3B8',
+                      fontSize: 10.5,
+                      marginTop: 1,
+                      color: model === opt.id ? 'rgba(255,255,255,0.5)' : '#94A3B8',
                     }}
                   >
                     {opt.sub}
@@ -467,14 +502,13 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
               ))}
             </div>
           </div>
-
         </div>
       )}
 
       {/* Footer strip */}
       <div className="input-footer" style={{ marginTop: 14 }}>
         <ul className="tag-row" aria-label="What it supports">
-          {PLAIN_TAGS.map(tag => (
+          {PLAIN_TAGS.map((tag) => (
             <li key={tag} className="tag">
               <span aria-hidden="true" className="tag-dot" />
               {tag}
@@ -493,15 +527,15 @@ function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
       <h1
         className="font-serif hero-title anim-u1"
         style={{
-          fontSize    : 'clamp(28px, 4.2vw, 50px)',
-          lineHeight  : 1.14,
-          color       : '#0F172A',
-          textAlign   : 'center',
+          fontSize: 'clamp(28px, 4.2vw, 50px)',
+          lineHeight: 1.14,
+          color: '#0F172A',
+          textAlign: 'center',
           marginBottom: 14,
-          fontStyle   : 'italic',
-          maxWidth    : 780,
+          fontStyle: 'italic',
+          maxWidth: 780,
           letterSpacing: '-0.015em',
-          fontWeight  : 500,
+          fontWeight: 500,
         }}
       >
         Vibe Check: A Deep Dive into{' '}
@@ -509,20 +543,24 @@ function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
       </h1>
 
       <p className="hero-sub anim-u2">
-        Paste a YouTube link and see how viewers feel about the video. SentiView reads the comments
-        and sorts each one into <strong>positive</strong>, <strong>negative</strong> or{' '}
-        <strong>neutral</strong> — in English, Nepali, Hindi, and mixes like Hinglish.
+        Paste a YouTube link and see how viewers feel about the video. SentiView reads the comments and sorts
+        each one into <strong>positive</strong>, <strong>negative</strong> or <strong>neutral</strong> — in
+        English, Nepali, Hindi, and mixes like Hinglish.
       </p>
 
       <ol className="how-it-works anim-u2" aria-label="How it works">
-        <li><span aria-hidden="true">1</span> Paste a link</li>
-        <li><span aria-hidden="true">2</span> We fetch the comments</li>
-        <li><span aria-hidden="true">3</span> See the mood breakdown</li>
+        <li>
+          <span aria-hidden="true">1</span> Paste a link
+        </li>
+        <li>
+          <span aria-hidden="true">2</span> We fetch the comments
+        </li>
+        <li>
+          <span aria-hidden="true">3</span> See the mood breakdown
+        </li>
       </ol>
 
-      {error && (
-        <ErrorBanner message={error} onDismiss={onDismissError} />
-      )}
+      {error && <ErrorBanner message={error} onDismiss={onDismissError} />}
 
       <SearchForm onSubmit={onSubmit} loading={loading} {...formProps} />
     </main>
@@ -531,25 +569,27 @@ function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
 
 /* ─── Main page ──────────────────────────────────── */
 export default function Home() {
-  const [state,     setState]     = useState('idle')   // idle | loading | results
-  const [result,    setResult]    = useState(null)
-  const [error,     setError]     = useState('')
-  const [lastUrl,   setLastUrl]   = useState('')
+  const [state, setState] = useState('idle') // idle | loading | results
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [lastUrl, setLastUrl] = useState('')
   const [lastModel, setLastModel] = useState('ensemble')
-  const [model,     setModel]     = useState('ensemble') // lifted up — survives error remount
-  const [order,     setOrder]     = useState('relevance') // 'relevance' = top, 'time' = latest
-  const [maxN,      setMaxN]      = useState(500)        // lifted up — survives error remount
-  const [elapsed,   setElapsed]   = useState(0)
+  const [model, setModel] = useState('ensemble') // lifted up — survives error remount
+  const [order, setOrder] = useState('relevance') // 'relevance' = top, 'time' = latest
+  const [maxN, setMaxN] = useState(500) // lifted up — survives error remount
+  const [elapsed, setElapsed] = useState(0)
   const timerRef = useRef(null)
 
   // Cleanup timer on unmount to prevent memory leak
   useEffect(() => {
-    return () => { if (timerRef.current) clearInterval(timerRef.current) }
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current)
+    }
   }, [])
 
   const startTimer = () => {
     setElapsed(0)
-    timerRef.current = setInterval(() => setElapsed(p => p + 1), 1000)
+    timerRef.current = setInterval(() => setElapsed((p) => p + 1), 1000)
   }
   const stopTimer = () => {
     clearInterval(timerRef.current)
@@ -566,17 +606,20 @@ export default function Home() {
 
     try {
       const resp = await fetch(`${API_BASE}/api/analyze`, {
-        method : 'POST',
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body   : JSON.stringify({ url, model, max_comments, order }),
+        body: JSON.stringify({ url, model, max_comments, order }),
       })
-      const data = await resp.json().catch(() => ({}))   // error pages may not be JSON
+      const data = await resp.json().catch(() => ({})) // error pages may not be JSON
       stopTimer()
 
       if (!resp.ok || !data.success) {
-        const msg = typeof data.error === 'string' ? data.error
-                  : typeof data.detail === 'string' ? data.detail
-                  : `Server error (HTTP ${resp.status})`
+        const msg =
+          typeof data.error === 'string'
+            ? data.error
+            : typeof data.detail === 'string'
+              ? data.detail
+              : `Server error (HTTP ${resp.status})`
         throw new Error(msg)
       }
 
@@ -608,14 +651,12 @@ export default function Home() {
       </Head>
 
       <div style={{ background: '#F5EDE3', minHeight: '100vh' }}>
-
-        <a href="#main" className="skip-link">Skip to main content</a>
+        <a href="#main" className="skip-link">
+          Skip to main content
+        </a>
 
         {/* Fixed topbar */}
-        <Topbar
-          onReset={handleReset}
-          inResults={state === 'results'}
-        />
+        <Topbar onReset={handleReset} inResults={state === 'results'} />
 
         {/* Pages */}
         {state === 'idle' && (
@@ -635,7 +676,9 @@ export default function Home() {
 
         {state === 'loading' && (
           <main id="main" aria-busy="true">
-            <p className="sr-only" role="status">Analysing comments, please wait.</p>
+            <p className="sr-only" role="status">
+              Analysing comments, please wait.
+            </p>
             <LoadingAnimation videoUrl={lastUrl} elapsed={elapsed} model={lastModel} />
           </main>
         )}

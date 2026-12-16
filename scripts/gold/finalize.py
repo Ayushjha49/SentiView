@@ -15,6 +15,7 @@ Outputs:
                                 flags, source  (no text)
   data/gold/gold_v1.jsonl       gitignored: the same plus text and video_title, for evaluation
 """
+
 import csv
 import json
 from collections import Counter
@@ -54,16 +55,26 @@ def merged():
                     lab, src = spot[iid], 'owner_spotcheck_corrected'
                 else:
                     src = 'owner_spotcheck_confirmed'
-            rows[iid] = {'item_id': iid, 'comment_id': it['comment_id'], 'video_id': it['video_id'],
-                         'video_title': it.get('video_title', ''), 'text': it['text'],
-                         'sentiment': lab['sentiment'], 'lang': lab['lang'],
-                         'flags': sorted(lab.get('flags', [])), 'source': src, 'owner_lang': owner_lang}
+            rows[iid] = {
+                'item_id': iid,
+                'comment_id': it['comment_id'],
+                'video_id': it['video_id'],
+                'video_title': it.get('video_title', ''),
+                'text': it['text'],
+                'sentiment': lab['sentiment'],
+                'lang': lab['lang'],
+                'flags': sorted(lab.get('flags', [])),
+                'source': src,
+                'owner_lang': owner_lang,
+            }
     return rows
 
 
 def main():
     rows = merged()
-    retag = json.loads((G / 'lang_retag_v03.json').read_text()) if (G / 'lang_retag_v03.json').exists() else {}
+    retag = (
+        json.loads((G / 'lang_retag_v03.json').read_text()) if (G / 'lang_retag_v03.json').exists() else {}
+    )
     changed = Counter()
     for iid, new_lang in retag.items():
         r = rows[iid]
@@ -77,8 +88,17 @@ def main():
         w = csv.writer(f)
         w.writerow(['item_id', 'comment_id', 'video_id', 'sentiment', 'lang', 'flags', 'source'])
         for r in sorted(rows.values(), key=lambda r: r['item_id']):
-            w.writerow([r['item_id'], r['comment_id'], r['video_id'], r['sentiment'], r['lang'],
-                        ';'.join(r['flags']), r['source']])
+            w.writerow(
+                [
+                    r['item_id'],
+                    r['comment_id'],
+                    r['video_id'],
+                    r['sentiment'],
+                    r['lang'],
+                    ';'.join(r['flags']),
+                    r['source'],
+                ]
+            )
     with (G / 'gold_v1.jsonl').open('w', encoding='utf-8') as f:
         for r in sorted(rows.values(), key=lambda r: r['item_id']):
             f.write(json.dumps({k: v for k, v in r.items() if k != 'owner_lang'}, ensure_ascii=False) + '\n')

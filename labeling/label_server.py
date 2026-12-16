@@ -20,6 +20,7 @@ Modes
   so you can go back and change a label. Resumes where you stopped.
 - Binds to 127.0.0.1 only. Standard library only.
 """
+
 import argparse
 import json
 import threading
@@ -84,8 +85,10 @@ def make_handler(items, out_path: Path, annotator: str, mode: str = 'label'):
             if self.path in ('/', '/index.html'):
                 return self._send(200, (HERE / 'index.html').read_bytes(), 'text/html; charset=utf-8')
             if self.path == '/api/state':
-                return self._send(200, {'items': items, 'labels': load_labels(out_path),
-                                        'annotator': annotator, 'mode': mode})
+                return self._send(
+                    200,
+                    {'items': items, 'labels': load_labels(out_path), 'annotator': annotator, 'mode': mode},
+                )
             self._send(404, {'error': 'not found'})
 
         def do_POST(self):
@@ -105,9 +108,16 @@ def make_handler(items, out_path: Path, annotator: str, mode: str = 'label'):
             except Exception:
                 return self._send(400, {'error': 'invalid label'})
             extra = {k: rec[k] for k in ('choice', 'verdict') if k in rec}
-            rec = {'item_id': rec['item_id'], 'sentiment': rec['sentiment'], 'lang': rec.get('lang'),
-                   'flags': sorted(set(rec.get('flags', []))), **extra, 'annotator': annotator,
-                   'mode': mode, 'ts': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+            rec = {
+                'item_id': rec['item_id'],
+                'sentiment': rec['sentiment'],
+                'lang': rec.get('lang'),
+                'flags': sorted(set(rec.get('flags', []))),
+                **extra,
+                'annotator': annotator,
+                'mode': mode,
+                'ts': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+            }
             with _lock, out_path.open('a', encoding='utf-8') as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + '\n')
             self._send(200, {'ok': True})
@@ -128,7 +138,9 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     srv = ThreadingHTTPServer(('127.0.0.1', args.port), make_handler(items, out, args.annotator, args.mode))
     done = len(load_labels(out))
-    print(f'[{args.mode}] {len(items)} items, {done} already labelled → http://127.0.0.1:{args.port}  (Ctrl+C to stop)')
+    print(
+        f'[{args.mode}] {len(items)} items, {done} already labelled → http://127.0.0.1:{args.port}  (Ctrl+C to stop)'
+    )
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

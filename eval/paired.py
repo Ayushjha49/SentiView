@@ -7,6 +7,7 @@ Both files come from eval.evaluate (columns item_id, gold, lang, pred) or are
 raw external files (item_id, p_*) joined with gold. Prints B - A with a 95% CI
 and the share of resamples where B > A. Resampling is within language group.
 """
+
 import argparse
 import csv
 import json
@@ -31,8 +32,11 @@ def main():
     args = ap.parse_args()
     A, B = load(args.a), load(args.b)
     gold = [json.loads(l) for l in GOLD.open()]
-    rows = [g for g in gold if g['item_id'] in A and g['item_id'] in B
-            and g['sentiment'] != 'mixed' and g['lang'] in LATIN_GROUPS]
+    rows = [
+        g
+        for g in gold
+        if g['item_id'] in A and g['item_id'] in B and g['sentiment'] != 'mixed' and g['lang'] in LATIN_GROUPS
+    ]
     y = np.array([r['sentiment'] for r in rows])
     lang = np.array([r['lang'] for r in rows])
     pa = np.array([A[r['item_id']] for r in rows])
@@ -44,9 +48,11 @@ def main():
         idx = np.concatenate([rng.choice(ix, len(ix)) for ix in groups])
         diffs.append(primary(y[idx], pb[idx], lang[idx]) - primary(y[idx], pa[idx], lang[idx]))
     d = primary(y, pb, lang) - primary(y, pa, lang)
-    print(f'n={len(rows)}  primary A={primary(y, pa, lang):.3f}  B={primary(y, pb, lang):.3f}  '
-          f'B-A={d:+.3f} [{np.percentile(diffs, 2.5):+.3f}, {np.percentile(diffs, 97.5):+.3f}]  '
-          f'P(B>A)={np.mean(np.array(diffs) > 0):.2f}  changed preds={int((pa != pb).sum())}')
+    print(
+        f'n={len(rows)}  primary A={primary(y, pa, lang):.3f}  B={primary(y, pb, lang):.3f}  '
+        f'B-A={d:+.3f} [{np.percentile(diffs, 2.5):+.3f}, {np.percentile(diffs, 97.5):+.3f}]  '
+        f'P(B>A)={np.mean(np.array(diffs) > 0):.2f}  changed preds={int((pa != pb).sum())}'
+    )
 
 
 if __name__ == '__main__':

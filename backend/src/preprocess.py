@@ -12,13 +12,10 @@ WHY CUSTOM PREPROCESSING?
     • Remove noise (URLs, mentions, hashtags, spam patterns)
 """
 
-import re
-import string
-import unicodedata
 import pickle
-from pathlib import Path
-from typing import Dict, List, Optional
-
+import re
+import unicodedata
+from typing import List, Optional
 
 # ── Common romanized Nepali stopwords (used only by the ML/TF-IDF cleaner) ──
 # Negations (xaina, chaina), intensifiers (dherai, ekdam, ekdamai, ali, thora)
@@ -26,12 +23,49 @@ from typing import Dict, List, Optional
 # "yo video ramro xaina" ("this video is not good") into "video ramro".
 # The v0 list is frozen in legacy_v0.py.
 NEPALI_ROMAN_STOPWORDS = {
-    'ko', 'ka', 'ki', 'ma', 'le', 'lai', 'bata', 'sanga', 'haru',
-    'yo', 'yो', 'tyo', 'ra', 'ani', 'pani', 'nai', 'ta', 'ni',
-    'ho', 'cha', 'chha', 'chhe', 'thiyo', 'bhayo', 'garyo', 'garne',
-    'garnuhos', 'garna', 'garnu', 'xa',
-    'k', 'kina', 'kasari', 'kahile', 'kaha', 'kun', 'ke',
-    'aaja', 'hijo', 'bholi', 'aile', 'sab', 'sabai',
+    'ko',
+    'ka',
+    'ki',
+    'ma',
+    'le',
+    'lai',
+    'bata',
+    'sanga',
+    'haru',
+    'yo',
+    'yो',
+    'tyo',
+    'ra',
+    'ani',
+    'pani',
+    'nai',
+    'ta',
+    'ni',
+    'ho',
+    'cha',
+    'chha',
+    'chhe',
+    'thiyo',
+    'bhayo',
+    'garyo',
+    'garne',
+    'garnuhos',
+    'garna',
+    'garnu',
+    'xa',
+    'k',
+    'kina',
+    'kasari',
+    'kahile',
+    'kaha',
+    'kun',
+    'ke',
+    'aaja',
+    'hijo',
+    'bholi',
+    'aile',
+    'sab',
+    'sabai',
 }
 
 # Spam patterns in YouTube comments (matched case-insensitively).
@@ -39,11 +73,11 @@ NEPALI_ROMAN_STOPWORDS = {
 # *contained* "please subscribe" or "first comment", which also removed
 # legitimate comments such as "first comment I've ever written, love this".
 SPAM_PATTERNS = [
-    r'\bsub\s*(?:4|for)\s*sub\b',                                   # sub4sub / sub for sub
-    r'\bsub\s*back\b',                                              # "sub back"
-    r'\b(?:check\s*out|visit|subscribe\s*to)\s*my\s*channel\b',     # self-promotion
+    r'\bsub\s*(?:4|for)\s*sub\b',  # sub4sub / sub for sub
+    r'\bsub\s*back\b',  # "sub back"
+    r'\b(?:check\s*out|visit|subscribe\s*to)\s*my\s*channel\b',  # self-promotion
     r'^\W*(?:please\s+|pls\s+|plz\s+)?subscribe(?:\s+(?:to\s+)?me)?\W*$',  # comment is only "subscribe"
-    r'^\W*(?:f+i+r+s+t+|1st)(?:\s+comment)?\W*$',                     # comment is only "first"
+    r'^\W*(?:f+i+r+s+t+|1st)(?:\s+comment)?\W*$',  # comment is only "first"
 ]
 # Module-level so that unpickled cleaners (whose compiled _spam_re was saved
 # at training time) also use the current patterns.
@@ -102,17 +136,52 @@ def skip_reason(raw: str, cleaner: 'TextCleaner') -> Optional[str]:
 # both models' vocabularies. Ambiguous emoji (🙂 😅 🥺 😮 🌹) are left out.
 VARIATION_SELECTOR = '\ufe0f'
 EXTRA_EMOJI_WORDS = {
-    '❤': ' love ', '♥': ' love ', '❣': ' love ', '💗': ' love ', '💖': ' love ',
-    '💓': ' love ', '💘': ' love ', '💝': ' love ', '💕': ' love ', '💞': ' love ',
-    '🧡': ' love ', '💛': ' love ', '💚': ' love ', '💙': ' love ', '💜': ' love ',
-    '🤍': ' love ', '🖤': ' love ', '😘': ' love ', '🫶': ' love ',
-    '😊': ' happy ', '☺': ' happy ', '😀': ' happy ', '😃': ' happy ', '😄': ' happy ',
-    '😁': ' happy ', '🤗': ' happy ', '🎉': ' happy ', '🎊': ' happy ',
-    '😆': ' funny ', '😹': ' funny ',
-    '🤩': ' amazing ', '✨': ' amazing ', '🌟': ' amazing ', '👏': ' amazing ', '🙌': ' amazing ',
-    '👌': ' good ', '😎': ' cool ', '💪': ' strong ',
-    '😢': ' sad ', '😞': ' sad ', '😟': ' sad ', '🥹': ' emotional ',
-    '👎': ' bad ', '😠': ' angry ', '🤮': ' disgusting ', '🤢': ' disgusting ',
+    '❤': ' love ',
+    '♥': ' love ',
+    '❣': ' love ',
+    '💗': ' love ',
+    '💖': ' love ',
+    '💓': ' love ',
+    '💘': ' love ',
+    '💝': ' love ',
+    '💕': ' love ',
+    '💞': ' love ',
+    '🧡': ' love ',
+    '💛': ' love ',
+    '💚': ' love ',
+    '💙': ' love ',
+    '💜': ' love ',
+    '🤍': ' love ',
+    '🖤': ' love ',
+    '😘': ' love ',
+    '🫶': ' love ',
+    '😊': ' happy ',
+    '☺': ' happy ',
+    '😀': ' happy ',
+    '😃': ' happy ',
+    '😄': ' happy ',
+    '😁': ' happy ',
+    '🤗': ' happy ',
+    '🎉': ' happy ',
+    '🎊': ' happy ',
+    '😆': ' funny ',
+    '😹': ' funny ',
+    '🤩': ' amazing ',
+    '✨': ' amazing ',
+    '🌟': ' amazing ',
+    '👏': ' amazing ',
+    '🙌': ' amazing ',
+    '👌': ' good ',
+    '😎': ' cool ',
+    '💪': ' strong ',
+    '😢': ' sad ',
+    '😞': ' sad ',
+    '😟': ' sad ',
+    '🥹': ' emotional ',
+    '👎': ' bad ',
+    '😠': ' angry ',
+    '🤮': ' disgusting ',
+    '🤢': ' disgusting ',
 }
 
 
@@ -127,46 +196,57 @@ class TextCleaner:
 
     def __init__(
         self,
-        remove_stopwords: bool = False,   # Usually False for deep learning
+        remove_stopwords: bool = False,  # Usually False for deep learning
         normalize_repeats: bool = True,
         keep_emojis_as_text: bool = True,
         remove_spam: bool = True,
         min_length: int = 3,
-        stopwords: Optional[set] = None,   # None = NEPALI_ROMAN_STOPWORDS
+        stopwords: Optional[set] = None,  # None = NEPALI_ROMAN_STOPWORDS
         spam_re: Optional[re.Pattern] = None,  # None = module SPAM_RE
     ):
-        self.remove_stopwords   = remove_stopwords
-        self.normalize_repeats  = normalize_repeats
+        self.remove_stopwords = remove_stopwords
+        self.normalize_repeats = normalize_repeats
         self.keep_emojis_as_text = keep_emojis_as_text
-        self.remove_spam        = remove_spam
-        self.min_length         = min_length
-        self.stopwords          = set(stopwords) if stopwords is not None else None
-        self.spam_re            = spam_re
+        self.remove_spam = remove_spam
+        self.min_length = min_length
+        self.stopwords = set(stopwords) if stopwords is not None else None
+        self.spam_re = spam_re
 
         # Precompile all regexes for speed
-        self._url_re      = re.compile(r'https?://\S+|www\.\S+')
-        self._mention_re  = re.compile(r'@\w+')
-        self._hashtag_re  = re.compile(r'#(\w+)')
-        self._html_re     = re.compile(r'<[^>]+>')
+        self._url_re = re.compile(r'https?://\S+|www\.\S+')
+        self._mention_re = re.compile(r'@\w+')
+        self._hashtag_re = re.compile(r'#(\w+)')
+        self._html_re = re.compile(r'<[^>]+>')
         self._devanagari_re = re.compile(r'[\u0900-\u097F]+')
-        self._repeat_re   = re.compile(r'(.)\1{2,}')         # aaa → aa (keeps doubles)
+        self._repeat_re = re.compile(r'(.)\1{2,}')  # aaa → aa (keeps doubles)
         self._repeat_word_re = re.compile(r'\b(\w+)(?:\s+\1){2,}\b')  # word word word → word
         self._whitespace_re = re.compile(r'\s+')
-        self._punct_re    = re.compile(r'[^\w\s]')
-        self._spam_re     = re.compile('|'.join(SPAM_PATTERNS), re.IGNORECASE)
-        self._laugh_re    = re.compile(r'\b(?:ha){3,}\b|\b(?:he){3,}\b|\b(?:hi){3,}\b|\b(?:lol+)\b', re.IGNORECASE)
-        self._number_re   = re.compile(r'\b\d+\b')
+        self._punct_re = re.compile(r'[^\w\s]')
+        self._spam_re = re.compile('|'.join(SPAM_PATTERNS), re.IGNORECASE)
+        self._laugh_re = re.compile(
+            r'\b(?:ha){3,}\b|\b(?:he){3,}\b|\b(?:hi){3,}\b|\b(?:lol+)\b', re.IGNORECASE
+        )
+        self._number_re = re.compile(r'\b\d+\b')
 
         # Emoji to sentiment hint mapping (common YouTube emojis)
         self._emoji_map = {
-            '❤️': ' love ', '😍': ' love ', '🥰': ' love ',
-            '😂': ' funny ', '🤣': ' funny ',
-            '😭': ' sad ', '💔': ' sad ',
-            '😡': ' angry ', '🤬': ' angry ',
-            '👍': ' good ', '🔥': ' amazing ',
-            '💯': ' perfect ', '⭐': ' good ',
-            '😒': ' disappointed ', '😤': ' frustrated ',
-            '🙏': ' respect ', '✅': ' good ',
+            '❤️': ' love ',
+            '😍': ' love ',
+            '🥰': ' love ',
+            '😂': ' funny ',
+            '🤣': ' funny ',
+            '😭': ' sad ',
+            '💔': ' sad ',
+            '😡': ' angry ',
+            '🤬': ' angry ',
+            '👍': ' good ',
+            '🔥': ' amazing ',
+            '💯': ' perfect ',
+            '⭐': ' good ',
+            '😒': ' disappointed ',
+            '😤': ' frustrated ',
+            '🙏': ' respect ',
+            '✅': ' good ',
         }
 
     def __getstate__(self):
@@ -242,7 +322,7 @@ class TextCleaner:
         # 15. Remove stopwords (optional — usually disabled for DL)
         if self.remove_stopwords:
             words = text.split()
-            stop  = getattr(self, 'stopwords', None) or NEPALI_ROMAN_STOPWORDS
+            stop = getattr(self, 'stopwords', None) or NEPALI_ROMAN_STOPWORDS
             words = [w for w in words if w not in stop]
             text = ' '.join(words)
 
@@ -257,9 +337,9 @@ class TextCleaner:
 
     def batch_clean(
         self,
-        texts        : List[str],
+        texts: List[str],
         show_progress: bool = False,
-        n_workers    : int  = 4,
+        n_workers: int = 4,
     ) -> List[str]:
         """
         Clean texts in parallel using threads.
@@ -270,6 +350,7 @@ class TextCleaner:
             if show_progress:
                 try:
                     from tqdm import tqdm
+
                     return [self.clean(t) for t in tqdm(texts, desc='Cleaning')]
                 except ImportError:
                     pass
@@ -278,8 +359,8 @@ class TextCleaner:
         from concurrent.futures import ThreadPoolExecutor
 
         chunk_size = max(1, len(texts) // n_workers)
-        chunks     = [texts[i:i + chunk_size] for i in range(0, len(texts), chunk_size)]
-        results    = [None] * len(chunks)
+        chunks = [texts[i : i + chunk_size] for i in range(0, len(texts), chunk_size)]
+        results = [None] * len(chunks)
 
         def clean_chunk(args):
             idx, chunk = args
@@ -305,10 +386,8 @@ class TextCleaner:
 
 
 # ── TF-IDF Feature Extraction ──────────────────────────────────────────────
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.pipeline import FeatureUnion
-import numpy as np
 import scipy.sparse as sp
+from sklearn.feature_extraction.text import TfidfVectorizer
 
 
 class TFIDFExtractor:
@@ -324,25 +403,26 @@ class TFIDFExtractor:
     def __init__(self, config=None):
         if config is None:
             from config import TFIDFConfig
+
             config = TFIDFConfig
 
         self.word_vectorizer = TfidfVectorizer(
-            max_features   = config.WORD_MAX_FEATURES,
-            ngram_range    = config.WORD_NGRAM_RANGE,
-            min_df         = config.WORD_MIN_DF,
-            max_df         = config.WORD_MAX_DF,
-            sublinear_tf   = config.WORD_SUBLINEAR_TF,
-            analyzer       = 'word',
-            token_pattern  = r'\b\w+\b',
+            max_features=config.WORD_MAX_FEATURES,
+            ngram_range=config.WORD_NGRAM_RANGE,
+            min_df=config.WORD_MIN_DF,
+            max_df=config.WORD_MAX_DF,
+            sublinear_tf=config.WORD_SUBLINEAR_TF,
+            analyzer='word',
+            token_pattern=r'\b\w+\b',
         )
 
         self.char_vectorizer = TfidfVectorizer(
-            max_features   = config.CHAR_MAX_FEATURES,
-            ngram_range    = config.CHAR_NGRAM_RANGE,
-            min_df         = config.CHAR_MIN_DF,
-            max_df         = config.CHAR_MAX_DF,
-            sublinear_tf   = config.CHAR_SUBLINEAR_TF,
-            analyzer       = 'char_wb',
+            max_features=config.CHAR_MAX_FEATURES,
+            ngram_range=config.CHAR_NGRAM_RANGE,
+            min_df=config.CHAR_MIN_DF,
+            max_df=config.CHAR_MAX_DF,
+            sublinear_tf=config.CHAR_SUBLINEAR_TF,
+            analyzer='char_wb',
         )
 
         self.word_weight = config.WORD_WEIGHT
@@ -369,10 +449,12 @@ class TFIDFExtractor:
         char_features = self.char_vectorizer.transform(texts)
 
         # Weighted hstack
-        combined = sp.hstack([
-            word_features * self.word_weight,
-            char_features * self.char_weight,
-        ])
+        combined = sp.hstack(
+            [
+                word_features * self.word_weight,
+                char_features * self.char_weight,
+            ]
+        )
         return combined
 
     def fit_transform(self, texts: List[str]) -> sp.csr_matrix:
@@ -387,9 +469,13 @@ class TFIDFExtractor:
         print(f'[TFIDF] Saved vectorizers → {word_path}, {char_path}')
 
     @classmethod
-    def load(cls, word_path: str, char_path: str,
-             word_weight: Optional[float] = None,
-             char_weight: Optional[float] = None) -> 'TFIDFExtractor':
+    def load(
+        cls,
+        word_path: str,
+        char_path: str,
+        word_weight: Optional[float] = None,
+        char_weight: Optional[float] = None,
+    ) -> 'TFIDFExtractor':
         """
         Load fitted vectorizers. Pass the weights recorded at training time
         (ml_meta.json, audit MC-07); if omitted, TFIDFConfig's values are used.
@@ -401,6 +487,7 @@ class TFIDFExtractor:
             obj.char_vectorizer = pickle.load(f)
         if word_weight is None or char_weight is None:
             from config import TFIDFConfig
+
             word_weight, char_weight = TFIDFConfig.WORD_WEIGHT, TFIDFConfig.CHAR_WEIGHT
         obj.word_weight = word_weight
         obj.char_weight = char_weight
@@ -417,7 +504,7 @@ if __name__ == '__main__':
         "kasto bakwas video ho yaar, time waste bhayo",
         "Good content keep it up bro 👍",
         "sub 4 sub please visit my channel",
-        "राम्रो भिडियो",                   # Devanagari (will be stripped)
+        "राम्रो भिडियो",  # Devanagari (will be stripped)
         "😂😂😂 hahahahaha so funny yaar",
     ]
     cleaned = cleaner.batch_clean(test_comments)
