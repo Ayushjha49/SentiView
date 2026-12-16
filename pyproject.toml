@@ -1,0 +1,35 @@
+# Python lint/format settings (Stage 8.3). Run from the repo root:
+#   ruff check . && black --check .
+# CI runs the same commands (.github/workflows/ci.yml).
+
+[tool.black]
+line-length = 110
+target-version = ["py311"]
+skip-string-normalization = true   # the code base uses single quotes
+extend-exclude = '''
+/(venv|notebooks|data|models|logs|baselines|frontend)/
+'''
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["venv", "notebooks", "data", "models", "logs", "baselines", "frontend"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear
+select = ["E", "F", "W", "I", "B"]
+ignore = [
+  "E501",  # long lines: black wraps code; long strings/comments are allowed
+  "E402",  # scripts add backend/ to sys.path before importing it
+  "E731",  # small lambdas assigned to names are fine
+  "E741",  # short names like l are used in maths code
+  "B904",  # API errors are re-raised with safe messages on purpose (audit SC-01)
+  "B905",  # zip(strict=...) not required
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src", "app", "predictor", "schemas"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: needs model files or network; not run in default CI"]
