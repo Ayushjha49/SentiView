@@ -100,7 +100,10 @@ class CommentItem(BaseModel):
     label: str  # negative | neutral | positive
     confidence: float  # top class probability (uncalibrated)
     scores: Dict[str, float]
-    language: str  # en | ne_rom | ne_en_mix | hi_rom | other | unknown (word-list heuristic)
+    # APPROXIMATE language tag from word lists (lang_markers.guess_language), not a
+    # trained detector: on the gold set it matched the human tag for only 46 % of
+    # English comments. For filtering and analysis; not shown to users in the UI.
+    language_approx: str  # en | ne_rom | ne_en_mix | hi_rom | other | unknown
 
 
 class CommentsPage(BaseModel):

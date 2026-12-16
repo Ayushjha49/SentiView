@@ -9,7 +9,18 @@ A model folder (written by scripts/train/finetune.py) holds:
 
 The folder is chosen with the ONNX_MODEL setting (src/config.py): a folder name
 under models/stage4/ or a path. Text gets the same light normalisation as the
-training rows (lowercase, single spaces), as in eval/onnx_predict.py.
+training rows (lowercase, single spaces).
+
+This class is the single implementation used by both the server and the gold
+scorer (eval/onnx_predict.py), so gold scores match what users get.
+
+Batch size 1 by default: the int8 model quantizes activations per batch, so
+with batch > 1 a comment's scores depend on which comments share its batch
+(about 2 % of labels changed with batch 32 on the pilot). With batch 1 every
+comment gets the same scores however comments are grouped into pages, and
+there is no padding. On the pilot (2,000 comments, 2 threads, M2) batch 1 was
+as fast as batch 32 (10.9 s each), since short comments padded to the longest
+in a batch waste as much work as batching saves.
 """
 
 import json
@@ -44,7 +55,7 @@ def resolve_model_dir(setting: str, models_dir: Path) -> Optional[Path]:
 class OnnxSentimentModel:
     """Loads one model folder; `proba(texts)` returns (N, 3) in LABELS order."""
 
-    def __init__(self, model_dir: Path, threads: int = 2, batch_size: int = 32):
+    def __init__(self, model_dir: Path, threads: int = 2, batch_size: int = 1):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 

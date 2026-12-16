@@ -195,7 +195,7 @@ def _comment_rows(result) -> List[Dict]:
             label=cp.sentiment,
             confidence=cp.confidence,
             scores=cp.scores,
-            language=cp.language,
+            language_approx=cp.language,
         ).model_dump()
         for i, cp in enumerate(result.comment_predictions)
     ]
@@ -503,11 +503,12 @@ def job_comments(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=200),
     label: Optional[str] = Query(None, pattern='^(negative|neutral|positive)$'),
-    language: Optional[str] = Query(None, max_length=20),
+    language_approx: Optional[str] = Query(None, max_length=20),
     sort: str = Query('original', pattern='^(original|likes|confidence)$'),
 ):
     """
-    Per-comment results of a finished job. Only classified comments are listed
+    Per-comment results of a finished job. language_approx is a rough word-list
+    tag (see schemas.CommentItem), usable as a filter. Only classified comments are listed
     (skipped ones are counted in the result's `skipped`). sort=likes and
     sort=confidence are descending; 'original' is the order YouTube returned.
     """
@@ -517,8 +518,8 @@ def job_comments(
     rows = job.comments
     if label:
         rows = [r for r in rows if r['label'] == label]
-    if language:
-        rows = [r for r in rows if r['language'] == language]
+    if language_approx:
+        rows = [r for r in rows if r['language_approx'] == language_approx]
     if sort == 'likes':
         rows = sorted(rows, key=lambda r: (-r['likes'], r['index']))
     elif sort == 'confidence':
