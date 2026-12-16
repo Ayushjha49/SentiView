@@ -165,12 +165,7 @@ const presetLabel = (type, n) =>
     ? `All (~${n.toLocaleString('en-US')})`
     : n.toLocaleString('en-US')
 
-const PLAIN_TAGS = [
-  'English, Nepali & Hindi',
-  'Mixed-language comments (e.g. Hinglish)',
-  'Positive · Negative · Neutral',
-  'Free, no sign-up',
-]
+const PLAIN_TAGS = ['Free, no sign-up'] // other facts are in the subtitle
 
 /* ─── Search form card ───────────────────────────── */
 function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN, setMaxN }) {
@@ -507,7 +502,7 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
 
       {/* Footer strip */}
       <div className="input-footer" style={{ marginTop: 14 }}>
-        <ul className="tag-row" aria-label="What it supports">
+        <ul className="tag-row">
           {PLAIN_TAGS.map((tag) => (
             <li key={tag} className="tag">
               <span aria-hidden="true" className="tag-dot" />
@@ -545,7 +540,8 @@ function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
       <p className="hero-sub anim-u2">
         Paste a YouTube link and see how viewers feel about the video. SentiView reads the comments and sorts
         each one into <strong>positive</strong>, <strong>negative</strong> or <strong>neutral</strong> — in
-        English, Nepali, Hindi, and mixes like Hinglish.
+        English, Nepali, Hindi, and mixed comments like Hinglish or{' '}
+        <span style={{ whiteSpace: 'nowrap' }}>Nepali-English</span>.
       </p>
 
       <ol className="how-it-works anim-u2" aria-label="How it works">
