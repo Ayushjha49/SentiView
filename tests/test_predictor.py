@@ -1,4 +1,5 @@
 """Ensemble preprocessing (MC-01) and video-level aggregation (MC-04)."""
+
 import queue
 
 import numpy as np
@@ -64,13 +65,17 @@ def test_ensemble_gives_each_model_its_own_cleaned_text(monkeypatch):
 
 def test_skipped_comments_are_counted_not_classified(monkeypatch):
     pred, seen = _stub_predictor(monkeypatch)
-    comments = [{'text': t} for t in
-                ['great song', '', 'यो राम्रो छ', 'sub4sub', '🦒', 'nice video']]
+    comments = [{'text': t} for t in ['great song', '', 'यो राम्रो छ', 'sub4sub', '🦒', 'nice video']]
     r = pred.analyze_video(comments, {'video_id': 'x'}, mode='ml')
     assert r.fetched_count == 6
     assert r.analyzed_count == 2
-    assert r.skipped == {'empty_from_api': 1, 'spam': 1, 'devanagari': 1,
-                         'other_script': 0, 'no_usable_text': 1}
+    assert r.skipped == {
+        'empty_from_api': 1,
+        'spam': 1,
+        'devanagari': 1,
+        'other_script': 0,
+        'no_usable_text': 1,
+    }
     assert seen['ml_input'] == ['ML:great song', 'ML:nice video']
 
 
@@ -84,7 +89,9 @@ def test_pipelined_and_list_paths_agree(monkeypatch):
     pred, _ = _stub_predictor(monkeypatch)
     comments = [{'text': f'comment number {i}'} for i in range(5)]
     q = queue.Queue()
-    q.put(comments[:2]); q.put(comments[2:]); q.put(None)
+    q.put(comments[:2])
+    q.put(comments[2:])
+    q.put(None)
     a = pred.analyze_video_pipelined(q, {}, mode='ensemble')
     b = pred.analyze_video(comments, {}, mode='ensemble')
     assert (a.distribution, a.net_score, a.fetched_count) == (b.distribution, b.net_score, b.fetched_count)
@@ -113,7 +120,7 @@ def test_summary_metrics():
 def test_near_tie_is_split_and_exact_tie_is_deterministic():
     s = _summ(34, 33, 33)
     assert s['verdict_strength'] == 'split'
-    assert _summ(40, 40, 20)['overall_sentiment'] == 'neutral'      # neg/neu tie → neutral
-    assert _summ(40, 20, 40)['overall_sentiment'] == 'positive'     # neg/pos tie → positive
+    assert _summ(40, 40, 20)['overall_sentiment'] == 'neutral'  # neg/neu tie → neutral
+    assert _summ(40, 20, 40)['overall_sentiment'] == 'positive'  # neg/pos tie → positive
     assert _summ(10, 46, 44)['verdict_strength'] == 'split'
     assert _summ(10, 48, 42)['verdict_strength'] == 'lean'

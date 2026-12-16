@@ -6,6 +6,7 @@ kappa for sentiment (5 labels, incl. mixed/skip), overall and per language group
 the language tag. Language group = the tag both passes agree on, else pass A's tag (stated in the
 report). Writes reports/gold_v1_agreement.json (counts and kappas only, no text).
 """
+
 import argparse
 import json
 from collections import Counter
@@ -38,15 +39,23 @@ def main():
     assert set(ids) == set(B), 'passes cover different items'
     sa = [A[i]['sentiment'] for i in ids]
     sb = [B[i]['sentiment'] for i in ids]
-    group = {i: A[i]['lang'] if A[i]['lang'] == B[i]['lang'] or not B[i]['lang'] else A[i]['lang'] for i in ids}
+    group = {
+        i: A[i]['lang'] if A[i]['lang'] == B[i]['lang'] or not B[i]['lang'] else A[i]['lang'] for i in ids
+    }
 
     report = {
         'n': len(ids),
-        'sentiment': {'kappa': kappa(sa, sb), 'raw_agreement': round(sum(x == y for x, y in zip(sa, sb)) / len(ids), 3),
-                      'disagreements': sum(x != y for x, y in zip(sa, sb)),
-                      'pass_A_counts': dict(Counter(sa)), 'pass_B_counts': dict(Counter(sb))},
-        'language_tag': {'kappa': kappa([A[i]['lang'] or 'none' for i in ids], [B[i]['lang'] or 'none' for i in ids]),
-                         'raw_agreement': round(sum(A[i]['lang'] == B[i]['lang'] for i in ids) / len(ids), 3)},
+        'sentiment': {
+            'kappa': kappa(sa, sb),
+            'raw_agreement': round(sum(x == y for x, y in zip(sa, sb)) / len(ids), 3),
+            'disagreements': sum(x != y for x, y in zip(sa, sb)),
+            'pass_A_counts': dict(Counter(sa)),
+            'pass_B_counts': dict(Counter(sb)),
+        },
+        'language_tag': {
+            'kappa': kappa([A[i]['lang'] or 'none' for i in ids], [B[i]['lang'] or 'none' for i in ids]),
+            'raw_agreement': round(sum(A[i]['lang'] == B[i]['lang'] for i in ids) / len(ids), 3),
+        },
         'per_language_group': {},
         'confusions': {},
     }
@@ -54,8 +63,10 @@ def main():
         gi = [i for i in ids if group[i] == g]
         ga, gb = [A[i]['sentiment'] for i in gi], [B[i]['sentiment'] for i in gi]
         report['per_language_group'][str(g)] = {
-            'n': len(gi), 'kappa': kappa(ga, gb),
-            'raw_agreement': round(sum(x == y for x, y in zip(ga, gb)) / len(gi), 3)}
+            'n': len(gi),
+            'kappa': kappa(ga, gb),
+            'raw_agreement': round(sum(x == y for x, y in zip(ga, gb)) / len(gi), 3),
+        }
     conf = Counter(f'A:{x} / B:{y}' for x, y in zip(sa, sb) if x != y)
     report['confusions'] = dict(conf.most_common())
 

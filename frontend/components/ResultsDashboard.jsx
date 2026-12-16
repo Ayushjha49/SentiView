@@ -7,32 +7,32 @@ import SentimentChart from './SentimentChart'
 
 const SC = {
   positive: {
-    label    : 'Positive',
-    color    : '#059669',
-    bg       : '#ECFDF5',
-    border   : '#A7F3D0',
-    textDark : '#065F46',
+    label: 'Positive',
+    color: '#059669',
+    bg: '#ECFDF5',
+    border: '#A7F3D0',
+    textDark: '#065F46',
   },
   negative: {
-    label    : 'Negative',
-    color    : '#DC2626',
-    bg       : '#FEF2F2',
-    border   : '#FECACA',
-    textDark : '#7F1D1D',
+    label: 'Negative',
+    color: '#DC2626',
+    bg: '#FEF2F2',
+    border: '#FECACA',
+    textDark: '#7F1D1D',
   },
   neutral: {
-    label    : 'Neutral',
-    color    : '#D97706',
-    bg       : '#FFFBEB',
-    border   : '#FDE68A',
-    textDark : '#78350F',
+    label: 'Neutral',
+    color: '#D97706',
+    bg: '#FFFBEB',
+    border: '#FDE68A',
+    textDark: '#78350F',
   },
 }
 
 // How far ahead the top label is of the runner-up (backend: verdict_strength).
 const STRENGTH_TEXT = {
   clear: 'Clear lead',
-  lean : 'Slight lead',
+  lean: 'Slight lead',
   split: 'Too close to call',
 }
 
@@ -42,13 +42,13 @@ function DemoBanner() {
     <div
       role="status"
       style={{
-        padding     : '12px 16px',
+        padding: '12px 16px',
         borderRadius: 12,
-        background  : '#FFFBEB',
-        border      : '1px solid #FDE68A',
-        color       : '#78350F',
-        fontSize    : 13,
-        fontWeight  : 600,
+        background: '#FFFBEB',
+        border: '1px solid #FDE68A',
+        color: '#78350F',
+        fontSize: 13,
+        fontWeight: 600,
       }}
     >
       Demo mode: these results come from built-in sample comments, not from this video.
@@ -62,13 +62,13 @@ function PartialNotice({ message, analyzed }) {
     <div
       role="status"
       style={{
-        padding     : '12px 16px',
+        padding: '12px 16px',
         borderRadius: 12,
-        background  : '#EFF6FF',
-        border      : '1px solid #BFDBFE',
-        color       : '#1E3A8A',
-        fontSize    : 13,
-        lineHeight  : 1.5,
+        background: '#EFF6FF',
+        border: '1px solid #BFDBFE',
+        color: '#1E3A8A',
+        fontSize: 13,
+        lineHeight: 1.5,
       }}
     >
       <strong>Partial sample.</strong>{' '}
@@ -88,38 +88,39 @@ function VerdictHero({ result }) {
     <div
       className="card anim-u0"
       style={{
-        padding : 26,
-        display : 'flex',
-        gap     : 22,
+        padding: 26,
+        display: 'flex',
+        gap: 22,
         flexWrap: 'wrap',
         alignItems: 'flex-start',
       }}
     >
       {/* Thumbnail */}
       {result.thumbnail ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small YouTube thumbnail; next/image comes with the next.config cleanup (Stage 7.8)
         <img
           src={result.thumbnail}
           alt=""
           style={{
-            width      : 108,
-            height     : 74,
-            objectFit  : 'cover',
+            width: 108,
+            height: 74,
+            objectFit: 'cover',
             borderRadius: 10,
-            flexShrink : 0,
-            border     : '1px solid #E4E3DB',
+            flexShrink: 0,
+            border: '1px solid #E4E3DB',
           }}
         />
       ) : (
         <div
           style={{
-            width          : 108,
-            height         : 74,
-            borderRadius   : 10,
-            background     : '#FF0000',
-            display        : 'flex',
-            alignItems     : 'center',
-            justifyContent : 'center',
-            flexShrink     : 0,
+            width: 108,
+            height: 74,
+            borderRadius: 10,
+            background: '#FF0000',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
           }}
         >
           <svg width="26" height="26" viewBox="0 0 24 24" fill="white">
@@ -135,32 +136,28 @@ function VerdictHero({ result }) {
         </div>
         <div
           style={{
-            fontSize    : 17,
-            fontWeight  : 700,
-            color       : '#0F172A',
-            lineHeight  : 1.4,
+            fontSize: 17,
+            fontWeight: 700,
+            color: '#0F172A',
+            lineHeight: 1.4,
             marginBottom: 5,
           }}
         >
           {result.video_title || 'YouTube Video'}
         </div>
-        {result.channel && (
-          <div style={{ fontSize: 13, color: '#6B7280' }}>
-            {result.channel}
-          </div>
-        )}
+        {result.channel && <div style={{ fontSize: 13, color: '#6B7280' }}>{result.channel}</div>}
       </div>
 
       {/* Verdict pill */}
       <div
         style={{
-          padding      : '18px 26px',
-          borderRadius : 16,
-          background   : cfg.bg,
-          border       : `1.5px solid ${cfg.border}`,
-          textAlign    : 'center',
-          flexShrink   : 0,
-          minWidth     : 152,
+          padding: '18px 26px',
+          borderRadius: 16,
+          background: cfg.bg,
+          border: `1.5px solid ${cfg.border}`,
+          textAlign: 'center',
+          flexShrink: 0,
+          minWidth: 152,
         }}
       >
         <div className="label-caps" style={{ marginBottom: 7 }}>
@@ -168,11 +165,11 @@ function VerdictHero({ result }) {
         </div>
         <div
           style={{
-            fontSize     : 26,
-            fontWeight   : 800,
-            color        : cfg.color,
+            fontSize: 26,
+            fontWeight: 800,
+            color: cfg.color,
             letterSpacing: '-0.03em',
-            lineHeight   : 1,
+            lineHeight: 1,
           }}
         >
           {cfg.label}
@@ -180,10 +177,10 @@ function VerdictHero({ result }) {
         <div
           className="font-mono"
           style={{
-            fontSize  : 12,
-            color     : cfg.textDark,
-            marginTop : 6,
-            opacity   : 0.85,
+            fontSize: 12,
+            color: cfg.textDark,
+            marginTop: 6,
+            opacity: 0.85,
           }}
         >
           {strengthText}
@@ -207,10 +204,10 @@ function StatItem({ label, value, sub, small }) {
   return (
     <div
       style={{
-        padding     : '14px 16px',
+        padding: '14px 16px',
         borderRadius: 12,
-        background  : '#F8FAFC',
-        border      : '1px solid #F1F5F9',
+        background: '#F8FAFC',
+        border: '1px solid #F1F5F9',
       }}
     >
       <div className="label-caps" style={{ marginBottom: 5 }}>
@@ -219,37 +216,36 @@ function StatItem({ label, value, sub, small }) {
       <div
         className="font-mono"
         style={{
-          fontSize     : small ? 13 : 21,
-          fontWeight   : 700,
-          color        : '#0F172A',
+          fontSize: small ? 13 : 21,
+          fontWeight: 700,
+          color: '#0F172A',
           letterSpacing: small ? '-0.01em' : '-0.025em',
-          lineHeight   : small ? 1.3 : 1,
-          wordBreak    : 'break-word',
+          lineHeight: small ? 1.3 : 1,
+          wordBreak: 'break-word',
         }}
       >
         {value}
       </div>
-      {sub && (
-        <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>
-          {sub}
-        </div>
-      )}
+      {sub && <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>{sub}</div>}
     </div>
   )
 }
 
 function StatsCard({ result }) {
   const modelLabel =
-    result.model_used === 'ml+dl_ensemble' ? 'ML + DL Ensemble'
-    : result.model_used === 'dl_bilstm'    ? 'BiLSTM Only'
-    : result.model_used === 'ml_ensemble'  ? 'ML Ensemble Only'
-    : result.model_used
+    result.model_used === 'ml+dl_ensemble'
+      ? 'ML + DL Ensemble'
+      : result.model_used === 'dl_bilstm'
+        ? 'BiLSTM Only'
+        : result.model_used === 'ml_ensemble'
+          ? 'ML Ensemble Only'
+          : result.model_used
 
   const SKIP_LABELS = {
     empty_from_api: 'empty',
-    spam          : 'spam',
-    devanagari    : 'Devanagari (unsupported)',
-    other_script  : 'other script',
+    spam: 'spam',
+    devanagari: 'Devanagari (unsupported)',
+    other_script: 'other script',
     no_usable_text: 'no text',
   }
   const skipped = result.skipped || {}
@@ -259,17 +255,18 @@ function StatsCard({ result }) {
     .map(([k, n]) => `${n} ${SKIP_LABELS[k] || k}`)
     .join(' · ')
 
-  const coverage = result.total_comments_video > 0
-    ? Math.min(100, Math.round((result.analyzed_count / result.total_comments_video) * 100))
-    : 0
+  const coverage =
+    result.total_comments_video > 0
+      ? Math.min(100, Math.round((result.analyzed_count / result.total_comments_video) * 100))
+      : 0
 
   return (
     <div className="card anim-u2" style={{ padding: 26 }}>
       <div
         style={{
-          fontSize    : 15,
-          fontWeight  : 700,
-          color       : '#0F172A',
+          fontSize: 15,
+          fontWeight: 700,
+          color: '#0F172A',
           marginBottom: 18,
         }}
       >
@@ -278,28 +275,19 @@ function StatsCard({ result }) {
 
       <div
         style={{
-          display              : 'grid',
-          gridTemplateColumns  : '1fr 1fr',
-          gap                  : 12,
-          marginBottom         : 14,
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 12,
+          marginBottom: 14,
         }}
       >
-        <StatItem
-          label="Analyzed"
-          value={result.analyzed_count.toLocaleString()}
-          sub="comments"
-        />
+        <StatItem label="Analyzed" value={result.analyzed_count.toLocaleString()} sub="comments" />
         <StatItem
           label="Total on Video"
           value={result.total_comments_video.toLocaleString()}
           sub="comments"
         />
-        <StatItem
-          label="Model"
-          value={modelLabel}
-          sub="prediction engine"
-          small
-        />
+        <StatItem label="Model" value={modelLabel} sub="prediction engine" small />
         <StatItem
           label="Avg Model Confidence"
           value={`${Math.round((result.mean_model_confidence || 0) * 100)}%`}
@@ -321,32 +309,30 @@ function StatsCard({ result }) {
       {/* Coverage bar */}
       <div
         style={{
-          padding     : '12px 16px',
+          padding: '12px 16px',
           borderRadius: 12,
-          background  : '#F8FAFC',
-          border      : '1px solid #F1F5F9',
-          display     : 'flex',
-          alignItems  : 'center',
+          background: '#F8FAFC',
+          border: '1px solid #F1F5F9',
+          display: 'flex',
+          alignItems: 'center',
           justifyContent: 'space-between',
-          gap         : 12,
+          gap: 12,
         }}
       >
         <div>
           <div className="label-caps" style={{ marginBottom: 3 }}>
             Coverage
           </div>
-          <div style={{ fontSize: 12, color: '#6B7280' }}>
-            Comments analyzed vs total
-          </div>
+          <div style={{ fontSize: 12, color: '#6B7280' }}>Comments analyzed vs total</div>
         </div>
         <div
           className="font-mono"
           style={{
-            fontSize     : 20,
-            fontWeight   : 700,
-            color        : '#0F172A',
+            fontSize: 20,
+            fontWeight: 700,
+            color: '#0F172A',
             letterSpacing: '-0.025em',
-            flexShrink   : 0,
+            flexShrink: 0,
           }}
         >
           {coverage}%
@@ -362,14 +348,14 @@ function CommentChip({ text, type }) {
   return (
     <div
       style={{
-        padding     : '10px 14px',
+        padding: '10px 14px',
         borderRadius: '0 10px 10px 0',
-        background  : c.bg,
-        borderLeft  : `3px solid ${c.color}`,
-        fontSize    : 13,
-        color       : '#334155',
-        lineHeight  : 1.55,
-        wordBreak   : 'break-word',
+        background: c.bg,
+        borderLeft: `3px solid ${c.color}`,
+        fontSize: 13,
+        color: '#334155',
+        lineHeight: 1.55,
+        wordBreak: 'break-word',
       }}
     >
       {text}
@@ -390,9 +376,9 @@ function CommentsSection({ top_positive, top_negative }) {
     <div className="card anim-u3" style={{ padding: 26 }}>
       <div
         style={{
-          fontSize    : 15,
-          fontWeight  : 700,
-          color       : '#0F172A',
+          fontSize: 15,
+          fontWeight: 700,
+          color: '#0F172A',
           marginBottom: 22,
         }}
       >
@@ -401,9 +387,9 @@ function CommentsSection({ top_positive, top_negative }) {
 
       <div
         style={{
-          display             : 'grid',
-          gridTemplateColumns : '1fr 1fr',
-          gap                 : 28,
+          display: 'grid',
+          gridTemplateColumns: '1fr 1fr',
+          gap: 28,
         }}
         className="sm-stack"
       >
@@ -414,15 +400,16 @@ function CommentsSection({ top_positive, top_negative }) {
               {/* Column heading */}
               <div
                 style={{
-                  display     : 'flex',
-                  alignItems  : 'center',
-                  gap         : 7,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 7,
                   marginBottom: 12,
                 }}
               >
                 <div
                   style={{
-                    width: 7, height: 7,
+                    width: 7,
+                    height: 7,
                     borderRadius: '50%',
                     background: c.color,
                     flexShrink: 0,
@@ -430,11 +417,11 @@ function CommentsSection({ top_positive, top_negative }) {
                 />
                 <span
                   style={{
-                    fontSize      : 10.5,
-                    fontWeight    : 700,
-                    color         : c.color,
-                    textTransform : 'uppercase',
-                    letterSpacing : '0.08em',
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    color: c.color,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
                   }}
                 >
                   {heading}
@@ -463,17 +450,15 @@ export default function ResultsDashboard({ result, onReset }) {
     <div
       style={{
         maxWidth: 900,
-        margin  : '0 auto',
-        padding : '90px 20px 80px',
-        display : 'flex',
+        margin: '0 auto',
+        padding: '90px 20px 80px',
+        display: 'flex',
         flexDirection: 'column',
-        gap     : 18,
+        gap: 18,
       }}
     >
       {result.is_demo && <DemoBanner />}
-      {result.partial && (
-        <PartialNotice message={result.stop_message} analyzed={result.analyzed_count} />
-      )}
+      {result.partial && <PartialNotice message={result.stop_message} analyzed={result.analyzed_count} />}
 
       {/* Verdict hero */}
       <VerdictHero result={result} />
@@ -481,9 +466,9 @@ export default function ResultsDashboard({ result, onReset }) {
       {/* Two-column: chart + stats */}
       <div
         style={{
-          display             : 'grid',
-          gridTemplateColumns : 'minmax(0,1.1fr) minmax(0,0.9fr)',
-          gap                 : 18,
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,1.1fr) minmax(0,0.9fr)',
+          gap: 18,
         }}
         className="sm-stack anim-u1"
       >
@@ -492,24 +477,14 @@ export default function ResultsDashboard({ result, onReset }) {
       </div>
 
       {/* Comments */}
-      <CommentsSection
-        top_positive={top_positive}
-        top_negative={top_negative}
-      />
+      <CommentsSection top_positive={top_positive} top_negative={top_negative} />
 
       {/* Reset CTA */}
       <div className="anim-u4" style={{ textAlign: 'center', paddingTop: 6 }}>
-        <button
-          className="btn-primary"
-          onClick={onReset}
-          style={{ padding: '14px 32px', fontSize: 14 }}
-        >
+        <button className="btn-primary" onClick={onReset} style={{ padding: '14px 32px', fontSize: 14 }}>
           ← Analyze another video
         </button>
-        <p
-          className="font-mono"
-          style={{ fontSize: 11.5, color: '#9CA3AF', marginTop: 14 }}
-        >
+        <p className="font-mono" style={{ fontSize: 11.5, color: '#9CA3AF', marginTop: 14 }}>
           Powered by BiLSTM + Attention + ML Ensemble · EN / NE / HI
         </p>
       </div>

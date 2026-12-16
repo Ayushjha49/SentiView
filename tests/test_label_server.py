@@ -1,4 +1,5 @@
 """Labelling server: label / resolve / spotcheck modes validate and record correctly."""
+
 import importlib.util
 import json
 import threading
@@ -27,8 +28,9 @@ def _serve(tmp_path, mode, extra):
 
 
 def _post(base, rec):
-    req = urllib.request.Request(base + '/api/label', data=json.dumps(rec).encode(),
-                                 headers={'Content-Type': 'application/json'})
+    req = urllib.request.Request(
+        base + '/api/label', data=json.dumps(rec).encode(), headers={'Content-Type': 'application/json'}
+    )
     try:
         return urllib.request.urlopen(req).status
     except urllib.error.HTTPError as e:

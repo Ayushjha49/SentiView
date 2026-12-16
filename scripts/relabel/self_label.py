@@ -27,6 +27,7 @@ Outputs (gitignored, no text): data/relabel/self_labels.jsonl, self_gold_dev.jso
     hard_en_sample.csv, hard_en_labels.jsonl
 Reports (committed): reports/relabel_self_validation.json, reports/relabel_hard_en.json
 """
+
 import argparse
 import csv
 import datetime as dt
@@ -37,8 +38,19 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import (LANGS, RELABEL, ROOT, append_jsonl, gold_rows, gold_split,  # noqa: E402
-                    guide_contaminated_gold_ids, kappa, read_jsonl, scope_rows, text_of)
+from common import (  # noqa: E402
+    LANGS,
+    RELABEL,
+    ROOT,
+    append_jsonl,
+    gold_rows,
+    gold_split,
+    guide_contaminated_gold_ids,
+    kappa,
+    read_jsonl,
+    scope_rows,
+    text_of,
+)
 
 BATCHES = RELABEL / 'self_batches'
 LABELS = RELABEL / 'self_labels.jsonl'
@@ -64,12 +76,15 @@ def done_keys(path=LABELS):
 
 
 def hard_sample():
-    return [(r['source'], r['ref']) for r in csv.DictReader(HARD_SAMPLE.open())] if HARD_SAMPLE.exists() else []
+    return (
+        [(r['source'], r['ref']) for r in csv.DictReader(HARD_SAMPLE.open())] if HARD_SAMPLE.exists() else []
+    )
 
 
 def cmd_sample_hard(args):
     """Stratified (API label x old label) sample of API rows below the confidence bar, proportional allocation."""
     from api_annotate import KEEP_CONFIDENCE, production_labels
+
     if HARD_SAMPLE.exists():
         sys.exit(f'{HARD_SAMPLE.relative_to(ROOT)} exists; delete it to redraw')
     old = {(r['source'], r['ref']): r['old_label'] for r in scope_rows('api')}
@@ -82,7 +97,7 @@ def cmd_sample_hard(args):
     # largest-remainder allocation so the total is exactly n
     quota = {s: n * len(v) / len(low) for s, v in strata.items()}
     alloc = {s: int(q) for s, q in quota.items()}
-    for s in sorted(quota, key=lambda s: quota[s] - alloc[s], reverse=True)[:n - sum(alloc.values())]:
+    for s in sorted(quota, key=lambda s: quota[s] - alloc[s], reverse=True)[: n - sum(alloc.values())]:
         alloc[s] += 1
     picked = [k for s, v in strata.items() for k in rng.sample(v, alloc[s])]
     rng.shuffle(picked)
@@ -97,6 +112,7 @@ def cmd_sample_hard(args):
 
 def cmd_hard_report(_):
     from api_annotate import production_labels
+
     api = production_labels()
     mine = {(r['source'], str(r['ref'])): r for r in read_jsonl(HARD_LABELS)}
     old = {(r['source'], r['ref']): r['old_label'] for r in scope_rows('api')}
@@ -105,15 +121,20 @@ def cmd_hard_report(_):
     y = [mine[k]['sentiment'] for k in use]
     out = {
         'note': 'Hard-English sample: API rows below the 0.9 confidence bar, labelled blind by the in-session '
-                'annotator (guide v0.4). Agreement shows how reliable the dropped low-confidence API labels were.',
-        'sample': len(hard_sample()), 'labelled': len(keys),
+        'annotator (guide v0.4). Agreement shows how reliable the dropped low-confidence API labels were.',
+        'sample': len(hard_sample()),
+        'labelled': len(keys),
         'mine': dict(Counter(mine[k]['sentiment'] for k in keys)),
         'lang': dict(Counter(mine[k]['lang'] for k in keys)),
         'unsure_flag': sum('U' in mine[k]['flags'] for k in keys),
-        'api_low_conf_vs_mine': {'kappa': round(kappa(y, [api[k]['sentiment'] for k in use]), 3),
-                                 'agreement': round(sum(a == api[k]['sentiment'] for a, k in zip(y, use)) / max(len(use), 1), 3)},
-        'old_label_vs_mine': {'kappa': round(kappa(y, [old.get(k, '?') for k in use]), 3),
-                              'agreement': round(sum(a == old.get(k) for a, k in zip(y, use)) / max(len(use), 1), 3)},
+        'api_low_conf_vs_mine': {
+            'kappa': round(kappa(y, [api[k]['sentiment'] for k in use]), 3),
+            'agreement': round(sum(a == api[k]['sentiment'] for a, k in zip(y, use)) / max(len(use), 1), 3),
+        },
+        'old_label_vs_mine': {
+            'kappa': round(kappa(y, [old.get(k, '?') for k in use]), 3),
+            'agreement': round(sum(a == old.get(k) for a, k in zip(y, use)) / max(len(use), 1), 3),
+        },
     }
     HARD_REPORT.write_text(json.dumps(out, indent=2) + '\n')
     print(json.dumps(out, indent=2))
@@ -122,30 +143,34 @@ def cmd_hard_report(_):
 def gold_dev_items():
     split = gold_split()
     skip = guide_contaminated_gold_ids()
-    items = [g for g in gold_rows().values()
-             if split[g['item_id']] == 'dev' and g['lang'] != 'en' and g['item_id'] not in skip]
+    items = [
+        g
+        for g in gold_rows().values()
+        if split[g['item_id']] == 'dev' and g['lang'] != 'en' and g['item_id'] not in skip
+    ]
     random.Random(11).shuffle(items)
     return items
 
 
 def cmd_next(args):
     import shutil
-    if shutil.disk_usage(ROOT).free < 2 * 1024 ** 3:
+
+    if shutil.disk_usage(ROOT).free < 2 * 1024**3:
         sys.exit('less than 2 GB free disk; stopping')
     BATCHES.mkdir(parents=True, exist_ok=True)
     if args.pool == 'hard_en':
         done = done_keys(HARD_LABELS)
-        refs = [k for k in hard_sample() if k not in done][:args.n]
+        refs = [k for k in hard_sample() if k not in done][: args.n]
         bid = f'h{len(done):06d}'
     elif args.gold_dev:
         done = {r['item_id'] for r in read_jsonl(GOLD_DEV)}
-        refs = [('gold', g['item_id']) for g in gold_dev_items() if g['item_id'] not in done][:args.n]
+        refs = [('gold', g['item_id']) for g in gold_dev_items() if g['item_id'] not in done][: args.n]
         bid = f'golddev_{len(done):04d}'
     else:
         done = done_keys()
         rows = scope_rows('self')
         random.Random(7).shuffle(rows)
-        refs = [(r['source'], r['ref']) for r in rows if (r['source'], r['ref']) not in done][:args.n]
+        refs = [(r['source'], r['ref']) for r in rows if (r['source'], r['ref']) not in done][: args.n]
         bid = f'b{len(done):06d}'
     if not refs:
         print('nothing left')
@@ -173,26 +198,52 @@ def cmd_save(args):
         sys.exit(f'missing answers for items {missing[:10]}; nothing saved')
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
     if args.batch.startswith('golddev'):
-        append_jsonl(GOLD_DEV, [{'item_id': ref, 'sentiment': answers[n][0], 'lang': answers[n][1],
-                                 'flags': answers[n][2], 'batch': args.batch, 'at': now}
-                                for n, (_, ref) in enumerate(refs, 1)])
+        append_jsonl(
+            GOLD_DEV,
+            [
+                {
+                    'item_id': ref,
+                    'sentiment': answers[n][0],
+                    'lang': answers[n][1],
+                    'flags': answers[n][2],
+                    'batch': args.batch,
+                    'at': now,
+                }
+                for n, (_, ref) in enumerate(refs, 1)
+            ],
+        )
     else:
         path = HARD_LABELS if args.batch.startswith('h') else LABELS
         done = done_keys(path)
-        append_jsonl(path, [{'source': src, 'ref': ref, 'sentiment': answers[n][0], 'lang': answers[n][1],
-                               'flags': answers[n][2], 'batch': args.batch, 'at': now}
-                              for n, (src, ref) in enumerate(refs, 1) if (src, str(ref)) not in done])
-    (BATCHES / f'{args.batch}.json').unlink()   # batch file holds no text, but is no longer needed
+        append_jsonl(
+            path,
+            [
+                {
+                    'source': src,
+                    'ref': ref,
+                    'sentiment': answers[n][0],
+                    'lang': answers[n][1],
+                    'flags': answers[n][2],
+                    'batch': args.batch,
+                    'at': now,
+                }
+                for n, (src, ref) in enumerate(refs, 1)
+                if (src, str(ref)) not in done
+            ],
+        )
+    (BATCHES / f'{args.batch}.json').unlink()  # batch file holds no text, but is no longer needed
     print(f'saved {len(refs)} labels from {args.batch}')
 
 
 def cmd_kappa(_):
     gold = gold_rows()
     rows = read_jsonl(GOLD_DEV)
-    out = {'note': 'non-English gold-dev, raw text, no video title; kappa over sentiment incl. mixed. '
-                   'Caveat: the gold labels partly come from an earlier pass by the same kind of annotator '
-                   '(pass A), so this is not a fully independent check; the owner-decided subset is.',
-           'groups': {}}
+    out = {
+        'note': 'non-English gold-dev, raw text, no video title; kappa over sentiment incl. mixed. '
+        'Caveat: the gold labels partly come from an earlier pass by the same kind of annotator '
+        '(pass A), so this is not a fully independent check; the owner-decided subset is.',
+        'groups': {},
+    }
     groups = defaultdict(list)
     for r in rows:
         g = gold[r['item_id']]
@@ -205,15 +256,25 @@ def cmd_kappa(_):
         y = [g['sentiment'] for _, g in pairs]
         p = [r['sentiment'] for r, _ in pairs]
         out['groups'][name] = {
-            'n': len(pairs), 'sentiment_kappa': round(kappa(y, p), 3),
+            'n': len(pairs),
+            'sentiment_kappa': round(kappa(y, p), 3),
             'sentiment_agreement': round(sum(a == b for a, b in zip(y, p)) / len(y), 3),
             'lang_agreement': round(sum(r['lang'] == g['lang'] for r, g in pairs) / len(pairs), 3),
-            'disagreements': [f"{g['item_id']}: gold {g['sentiment']} / mine {r['sentiment']}"
-                              for r, g in pairs if r['sentiment'] != g['sentiment']] if name in gold_langs() else None,
+            'disagreements': (
+                [
+                    f"{g['item_id']}: gold {g['sentiment']} / mine {r['sentiment']}"
+                    for r, g in pairs
+                    if r['sentiment'] != g['sentiment']
+                ]
+                if name in gold_langs()
+                else None
+            ),
         }
-        print(f"{name:28s} n={len(pairs):3d}  kappa {out['groups'][name]['sentiment_kappa']:.3f}  "
-              f"agree {out['groups'][name]['sentiment_agreement']:.3f}  "
-              f"lang {out['groups'][name]['lang_agreement']:.3f}")
+        print(
+            f"{name:28s} n={len(pairs):3d}  kappa {out['groups'][name]['sentiment_kappa']:.3f}  "
+            f"agree {out['groups'][name]['sentiment_agreement']:.3f}  "
+            f"lang {out['groups'][name]['lang_agreement']:.3f}"
+        )
     REPORT.write_text(json.dumps(out, indent=2))
 
 
@@ -226,8 +287,10 @@ def cmd_status(_):
     done = done_keys()
     n_done = sum((r['source'], r['ref']) in done for r in rows)
     batches = {r['batch'] for r in read_jsonl(LABELS)}
-    print(f'self scope {len(rows)}, labelled {n_done} ({n_done / len(rows):.1%}) in {len(batches)} batches, left {len(rows) - n_done}; '
-          f'gold-dev answers {len(read_jsonl(GOLD_DEV))}/{len(gold_dev_items())}')
+    print(
+        f'self scope {len(rows)}, labelled {n_done} ({n_done / len(rows):.1%}) in {len(batches)} batches, left {len(rows) - n_done}; '
+        f'gold-dev answers {len(read_jsonl(GOLD_DEV))}/{len(gold_dev_items())}'
+    )
     hard = hard_sample()
     if hard:
         hd = done_keys(HARD_LABELS)
@@ -250,8 +313,14 @@ def main():
     sub.add_parser('kappa')
     sub.add_parser('status')
     args = ap.parse_args()
-    {'next': cmd_next, 'save': cmd_save, 'kappa': cmd_kappa, 'status': cmd_status,
-     'sample-hard': cmd_sample_hard, 'hard-report': cmd_hard_report}[args.cmd](args)
+    {
+        'next': cmd_next,
+        'save': cmd_save,
+        'kappa': cmd_kappa,
+        'status': cmd_status,
+        'sample-hard': cmd_sample_hard,
+        'hard-report': cmd_hard_report,
+    }[args.cmd](args)
 
 
 if __name__ == '__main__':

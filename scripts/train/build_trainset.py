@@ -27,6 +27,7 @@ Outputs
       text, label, lang, split, source, ref, origin
   reports/trainset_<same name>.json                    (committed: counts only)
 """
+
 import argparse
 import csv
 import json
@@ -37,8 +38,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts' / 'relabel'))
-from common import RELABEL, gold_rows, read_jsonl, scope_rows, text_of  # noqa: E402
 from api_annotate import KEEP_CONFIDENCE, production_labels  # noqa: E402
+from common import RELABEL, gold_rows, read_jsonl, scope_rows, text_of  # noqa: E402
 
 OUT_DIR = ROOT / 'data' / 'train'
 SYNTH = ROOT / 'reports' / 'synthetic_flags_v1.csv'
@@ -48,6 +49,7 @@ VAL_SHARE = 0.10
 
 def norm(text):
     import re
+
     return ' '.join(re.sub(r'[^\w]+', ' ', str(text).lower()).split())
 
 
@@ -84,7 +86,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--labels', choices=['new', 'old'], default='new')
     ap.add_argument('--synthetic', choices=['include', 'exclude'], default='include')
-    ap.add_argument('--frac', type=float, default=1.0, help='stratified share of the training part (learning curve)')
+    ap.add_argument(
+        '--frac', type=float, default=1.0, help='stratified share of the training part (learning curve)'
+    )
     ap.add_argument('--seed', type=int, default=42)
     args = ap.parse_args()
 
@@ -100,7 +104,7 @@ def main():
             old = scope.get(k, {}).get('old_label', '')
             if old in CLASSES:
                 rows[k]['label'] = old
-            else:                       # fetched comments have no old label
+            else:  # fetched comments have no old label
                 dropped['no_old_label'] += 1
                 del rows[k]
     synthetic = {r['row'] for r in csv.DictReader(SYNTH.open())}
@@ -132,25 +136,45 @@ def main():
         w.writerow(['text', 'label', 'lang', 'split', 'source', 'ref', 'origin'])
         for k in keys:
             r = rows[k]
-            w.writerow([' '.join(texts[k].split()), r['label'], r['lang'], 'val' if k in val else 'train',
-                        k[0], k[1], r['origin']])
+            w.writerow(
+                [
+                    ' '.join(texts[k].split()),
+                    r['label'],
+                    r['lang'],
+                    'val' if k in val else 'train',
+                    k[0],
+                    k[1],
+                    r['origin'],
+                ]
+            )
 
     def dist(ks):
         by_lang = defaultdict(Counter)
         for k in ks:
             by_lang[rows[k]['lang']][rows[k]['label']] += 1
             by_lang['ALL'][rows[k]['label']] += 1
-        return {lang: {'n': sum(c.values()),
-                       **{lab: f'{c[lab]} ({c[lab] / sum(c.values()):.0%})' for lab in CLASSES}}
-                for lang, c in sorted(by_lang.items())}
+        return {
+            lang: {
+                'n': sum(c.values()),
+                **{lab: f'{c[lab]} ({c[lab] / sum(c.values()):.0%})' for lab in CLASSES},
+            }
+            for lang, c in sorted(by_lang.items())
+        }
 
     summary = {
-        'name': name, 'args': vars(args), 'rows': len(keys), 'train': len(train), 'val': len(val),
+        'name': name,
+        'args': vars(args),
+        'rows': len(keys),
+        'train': len(train),
+        'val': len(val),
         'origin': dict(Counter(rows[k]['origin'] for k in keys)),
         'synthetic_flagged_rows_in_set_before_filter': n_synth,
         'dropped': dict(dropped),
-        'label_by_lang_train': dist(train), 'label_by_lang_val': dist(val),
-        'min_class_share_train': round(min(Counter(rows[k]['label'] for k in train)[c] for c in CLASSES) / len(train), 3),
+        'label_by_lang_train': dist(train),
+        'label_by_lang_val': dist(val),
+        'min_class_share_train': round(
+            min(Counter(rows[k]['label'] for k in train)[c] for c in CLASSES) / len(train), 3
+        ),
     }
     (ROOT / 'reports' / f'trainset_{name}.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(f'{out.relative_to(ROOT)}: {len(train):,} train + {len(val):,} val')

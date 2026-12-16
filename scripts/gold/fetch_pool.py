@@ -9,6 +9,7 @@ published. No author names are stored.
 Quota: 1 unit per videos.list call (50 IDs) + 1 unit per commentThreads page (100).
 The script stops before exceeding --max-units.
 """
+
 import argparse
 import json
 import os
@@ -46,8 +47,12 @@ def main():
     channel = {}
     ids = [v['id'] for v in videos]
     for i in range(0, len(ids), 50):
-        r = requests.get(f'{API}/videos', params={'part': 'snippet', 'id': ','.join(ids[i:i + 50])},
-                         headers=headers, timeout=15)
+        r = requests.get(
+            f'{API}/videos',
+            params={'part': 'snippet', 'id': ','.join(ids[i : i + 50])},
+            headers=headers,
+            timeout=15,
+        )
         units += 1
         r.raise_for_status()
         for it in r.json().get('items', []):
@@ -63,8 +68,13 @@ def main():
                 if units >= args.max_units:
                     print(f'stopping: quota budget {args.max_units} reached')
                     break
-                params = {'part': 'snippet', 'videoId': vid, 'order': 'relevance',
-                          'maxResults': 100, 'textFormat': 'plainText'}
+                params = {
+                    'part': 'snippet',
+                    'videoId': vid,
+                    'order': 'relevance',
+                    'maxResults': 100,
+                    'textFormat': 'plainText',
+                }
                 if token:
                     params['pageToken'] = token
                 r = requests.get(f'{API}/commentThreads', params=params, headers=headers, timeout=20)
@@ -75,13 +85,21 @@ def main():
                 data = r.json()
                 for it in data.get('items', []):
                     s = it['snippet']['topLevelComment']['snippet']
-                    f.write(json.dumps({'comment_id': it['snippet']['topLevelComment']['id'],
-                                        'video_id': vid, 'channel': channel.get(vid, ''),
-                                        'cat': v.get('cat', ''),
-                                        'text': s.get('textOriginal') or s.get('textDisplay', ''),
-                                        'likes': s.get('likeCount', 0),
-                                        'published': s.get('publishedAt', '')[:10]},
-                                       ensure_ascii=False) + '\n')
+                    f.write(
+                        json.dumps(
+                            {
+                                'comment_id': it['snippet']['topLevelComment']['id'],
+                                'video_id': vid,
+                                'channel': channel.get(vid, ''),
+                                'cat': v.get('cat', ''),
+                                'text': s.get('textOriginal') or s.get('textDisplay', ''),
+                                'likes': s.get('likeCount', 0),
+                                'published': s.get('publishedAt', '')[:10],
+                            },
+                            ensure_ascii=False,
+                        )
+                        + '\n'
+                    )
                     got += 1
                 token = data.get('nextPageToken')
                 if not token:

@@ -6,6 +6,7 @@ comments by comment_id, gold by item_id) and never written to new files except
 the short-lived batch files that the in-session annotator reads, which live in
 gitignored data/relabel/.
 """
+
 import csv
 import json
 import re
@@ -23,6 +24,7 @@ LANGS = ['en', 'ne_rom', 'ne_en_mix', 'hi_rom', 'ne_dev', 'hi_dev', 'other']
 @lru_cache(maxsize=1)
 def train_texts():
     import pandas as pd
+
     return pd.read_csv(ROOT / 'data/processed/comments_cleaned.csv').comment_text.astype(str).tolist()
 
 
@@ -93,4 +95,5 @@ def append_jsonl(path, recs):
 def kappa(a, b):
     """Cohen's kappa for two equal-length label lists."""
     from sklearn.metrics import cohen_kappa_score
+
     return float(cohen_kappa_score(a, b)) if len(set(a) | set(b)) > 1 else 1.0

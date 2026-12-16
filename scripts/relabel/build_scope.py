@@ -26,6 +26,7 @@ Output (gitignored, no text): data/relabel/scope_v1.csv
   source (train|pool), ref (row index or comment_id), route (self|api),
   lang_guess, old_label, in_sample (1/0)
 """
+
 import argparse
 import csv
 import json
@@ -39,7 +40,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'backend'))
-from src.lang_markers import NEPALI, _TOKEN_RE  # noqa: E402
+from src.lang_markers import _TOKEN_RE, NEPALI  # noqa: E402
 
 TRAIN = ROOT / 'data/processed/comments_cleaned.csv'
 OUT = ROOT / 'data/relabel/scope_v1.csv'
@@ -50,7 +51,9 @@ STRONG_HI = frozenset('''nahi nahin kya bahut bohot bhot accha acha achha kuch m
 tum yeh woh kaise kyun kyu raha rahi rahe gaya gayi tha thi hoga hogi sabse bilkul abhi aur lekin
 mein hoon dekho dekha karo karna jaisa apne liye hota sirf'''.split())
 # Common particles: one alone is weak evidence ("yo bro", "ma'am"), two are enough.
-PARTICLES = frozenset('ko ma ni lai le ta ho ra yo xu chu dai vako bhako hai hain bhi toh bhai yaar ka ki'.split())
+PARTICLES = frozenset(
+    'ko ma ni lai le ta ho ra yo xu chu dai vako bhako hai hain bhi toh bhai yaar ka ki'.split()
+)
 
 
 def norm(text):
@@ -96,8 +99,15 @@ def main():
             continue
         seen.add(n)
         g = lang_guess(text)
-        rows.append({'source': 'train', 'ref': i, 'route': 'api' if g == 'en_or_unclear' else 'self',
-                     'lang_guess': g, 'old_label': label})
+        rows.append(
+            {
+                'source': 'train',
+                'ref': i,
+                'route': 'api' if g == 'en_or_unclear' else 'self',
+                'lang_guess': g,
+                'old_label': label,
+            }
+        )
 
     gold_ids = {g['comment_id'] for g in gold}
     for f in sorted((ROOT / 'data/gold').glob('pool_*.jsonl')):
@@ -111,8 +121,15 @@ def main():
                 continue
             seen.add(n)
             g = lang_guess(c['text'])
-            rows.append({'source': 'pool', 'ref': c['comment_id'], 'route': 'api' if g == 'en_or_unclear' else 'self',
-                         'lang_guess': g, 'old_label': ''})
+            rows.append(
+                {
+                    'source': 'pool',
+                    'ref': c['comment_id'],
+                    'route': 'api' if g == 'en_or_unclear' else 'self',
+                    'lang_guess': g,
+                    'old_label': '',
+                }
+            )
 
     # Stratified sample of API rows from the training data (by old label).
     rng = random.Random(SEED)
@@ -121,7 +138,7 @@ def main():
     for r in api_train:
         by_label.setdefault(r['old_label'], []).append(r)
     keep = set()
-    for lab, rs in sorted(by_label.items()):
+    for _lab, rs in sorted(by_label.items()):
         k = round(args.english_sample * len(rs) / len(api_train))
         keep.update(id(r) for r in rng.sample(rs, min(k, len(rs))))
     for r in rows:

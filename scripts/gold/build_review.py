@@ -7,6 +7,7 @@ Outputs (gitignored):
   data/gold/resolve_v1_key.json       which pass is shown as A / B (never sent to the browser)
   data/gold/spotcheck_v1_items.jsonl  30 agreed items, weighted to Romanized Nepali and Hinglish
 """
+
 import argparse
 import json
 import random
@@ -19,7 +20,9 @@ SPOT_QUOTA = {'ne_rom': 10, 'hi_rom': 10, 'ne_en_mix': 3, 'en': 3, 'ne_dev': 2, 
 
 
 def load(name):
-    return {r['item_id']: r for r in map(json.loads, (GOLD / name).read_text(encoding='utf-8').splitlines()) if r}
+    return {
+        r['item_id']: r for r in map(json.loads, (GOLD / name).read_text(encoding='utf-8').splitlines()) if r
+    }
 
 
 def lab(r):
@@ -42,10 +45,15 @@ def main():
         a, b, it = A[iid], B[iid], items[iid]
         base = {'item_id': iid, 'text': it['text'], 'video_title': it['video_title']}
         if a['sentiment'] != b['sentiment'] or a['lang'] != b['lang']:
-            first, second = (('passA', a), ('passB', b)) if rng.random() < 0.5 else (('passB', b), ('passA', a))
+            first, second = (
+                (('passA', a), ('passB', b)) if rng.random() < 0.5 else (('passB', b), ('passA', a))
+            )
             resolve.append({**base, 'a': lab(first[1]), 'b': lab(second[1])})
-            key[iid] = {'A': first[0], 'B': second[0],
-                        'differs_on': [f for f in ('sentiment', 'lang') if a[f] != b[f]]}
+            key[iid] = {
+                'A': first[0],
+                'B': second[0],
+                'differs_on': [f for f in ('sentiment', 'lang') if a[f] != b[f]],
+            }
         else:
             agreed.append({**base, 'agreed': lab(a)})
 
@@ -68,8 +76,10 @@ def main():
     n_sent = sum('sentiment' in v['differs_on'] for v in key.values())
     n_lang_only = sum(v['differs_on'] == ['lang'] for v in key.values())
     print(f'resolve: {len(resolve)} items ({n_sent} sentiment disagreements, {n_lang_only} language-only)')
-    print(f'agreed: {len(agreed)}  spot-check: {len(spot)} '
-          f'{ {l: sum(x["agreed"]["lang"] == l for x in spot) for l in SPOT_QUOTA} }')
+    print(
+        f'agreed: {len(agreed)}  spot-check: {len(spot)} '
+        f'{ {l: sum(x["agreed"]["lang"] == l for x in spot) for l in SPOT_QUOTA} }'
+    )
 
 
 if __name__ == '__main__':

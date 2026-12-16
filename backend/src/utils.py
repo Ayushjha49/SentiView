@@ -36,11 +36,11 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from threading import Lock
 
-_LOGGER_NAME             = 'timing_profiler'
-_LOG_FILE_ENV_VAR        = 'TIMING_LOG_FILE'
-_DEFAULT_LOG_PATH        = Path('logs') / 'timing.log'
+_LOGGER_NAME = 'timing_profiler'
+_LOG_FILE_ENV_VAR = 'TIMING_LOG_FILE'
+_DEFAULT_LOG_PATH = Path('logs') / 'timing.log'
 _MIN_LOG_SECONDS_ENV_VAR = 'TIMING_LOG_MIN_SECONDS'
-_DEFAULT_MIN_LOG_SECONDS = 0.005   # skip anything faster than 5ms
+_DEFAULT_MIN_LOG_SECONDS = 0.005  # skip anything faster than 5ms
 
 
 def _safe_float_env(name: str, default: float) -> float:
@@ -52,7 +52,7 @@ def _safe_float_env(name: str, default: float) -> float:
 
 _MIN_LOG_SECONDS = _safe_float_env(_MIN_LOG_SECONDS_ENV_VAR, _DEFAULT_MIN_LOG_SECONDS)
 
-_logger_lock   = Lock()
+_logger_lock = Lock()
 _timing_logger = None
 
 
@@ -75,22 +75,24 @@ def _get_timing_logger() -> logging.Logger:
 
         logger = logging.getLogger(_LOGGER_NAME)
         logger.setLevel(logging.INFO)
-        logger.propagate = False   # don't double-log to root logger
+        logger.propagate = False  # don't double-log to root logger
 
         if not logger.handlers:
             log_path = _resolve_log_path()
             log_path.parent.mkdir(parents=True, exist_ok=True)
 
             handler = RotatingFileHandler(
-                filename   = log_path,
-                maxBytes   = 20 * 1024 * 1024,   # 20 MB per file
-                backupCount= 3,
-                encoding   = 'utf-8',
+                filename=log_path,
+                maxBytes=20 * 1024 * 1024,  # 20 MB per file
+                backupCount=3,
+                encoding='utf-8',
             )
-            handler.setFormatter(logging.Formatter(
-                '%(asctime)s [%(levelname)s] %(message)s',
-                datefmt = '%Y-%m-%d %H:%M:%S',
-            ))
+            handler.setFormatter(
+                logging.Formatter(
+                    '%(asctime)s [%(levelname)s] %(message)s',
+                    datefmt='%Y-%m-%d %H:%M:%S',
+                )
+            )
             logger.addHandler(handler)
 
         _timing_logger = logger
@@ -102,7 +104,9 @@ def _log_timing(func, elapsed_seconds: float) -> None:
         return
     _get_timing_logger().info(
         '%s.%s took %.4f seconds',
-        func.__module__, func.__qualname__, elapsed_seconds,
+        func.__module__,
+        func.__qualname__,
+        elapsed_seconds,
     )
 
 
@@ -118,6 +122,7 @@ def timing_decorator(func):
         # Logs: predictor.SentimentPredictor.predict_dl took 24.3120 seconds
     """
     if inspect.iscoroutinefunction(func):
+
         @functools.wraps(func)
         async def async_wrapper(*args, **kwargs):
             start = time.perf_counter()
@@ -125,6 +130,7 @@ def timing_decorator(func):
                 return await func(*args, **kwargs)
             finally:
                 _log_timing(func, time.perf_counter() - start)
+
         return async_wrapper
 
     @functools.wraps(func)
@@ -134,4 +140,5 @@ def timing_decorator(func):
             return func(*args, **kwargs)
         finally:
             _log_timing(func, time.perf_counter() - start)
+
     return wrapper

@@ -45,14 +45,18 @@ def scrub(text: str) -> str:
 
 
 sys.path.insert(0, str(ROOT / 'backend' / 'src'))
-from lang_markers import ENGLISH, NEPALI, HINDI, _TOKEN_RE  # noqa: E402
+from lang_markers import _TOKEN_RE, ENGLISH, HINDI, NEPALI  # noqa: E402
 
 
 def marker_counts(text: str) -> dict:
     """Language hint for a sample comment without storing its text."""
     toks = [t.replace("'", '') for t in _TOKEN_RE.findall(text.lower())]
-    return {'ne': sum(t in NEPALI for t in toks), 'hi': sum(t in HINDI for t in toks),
-            'en': sum(t in ENGLISH for t in toks), 'tokens': len(toks)}
+    return {
+        'ne': sum(t in NEPALI for t in toks),
+        'hi': sum(t in HINDI for t in toks),
+        'en': sum(t in ENGLISH for t in toks),
+        'tokens': len(toks),
+    }
 
 
 def fingerprint(text: str) -> str:
@@ -62,8 +66,9 @@ def fingerprint(text: str) -> str:
 def rss_mb(pid: int) -> float | None:
     """Resident set size of a process tree (pid + children), in MB, via ps."""
     try:
-        out = subprocess.run(['ps', '-A', '-o', 'pid=,ppid=,rss='],
-                             capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(
+            ['ps', '-A', '-o', 'pid=,ppid=,rss='], capture_output=True, text=True, check=True
+        ).stdout
     except Exception:
         return None
     rows = [tuple(map(int, line.split())) for line in out.strip().splitlines()]
@@ -119,8 +124,9 @@ class HealthProber:
             t0 = time.perf_counter()
             try:
                 r = requests.get(f'{self.base}/api/health', timeout=self.timeout)
-                self.results.append({'ok': r.status_code == 200,
-                                     'latency_s': round(time.perf_counter() - t0, 3)})
+                self.results.append(
+                    {'ok': r.status_code == 200, 'latency_s': round(time.perf_counter() - t0, 3)}
+                )
             except requests.exceptions.RequestException:
                 self.results.append({'ok': False, 'latency_s': None, 'timeout': True})
             self._stop.wait(self.delay)
@@ -146,14 +152,25 @@ class HealthProber:
 def start_server(port: int) -> tuple[subprocess.Popen, float]:
     """Start uvicorn (no reload) from backend/ and wait for /api/health."""
     import socket
+
     with socket.socket() as sock:
         if sock.connect_ex(('127.0.0.1', port)) == 0:
             raise RuntimeError(f'Port {port} is already in use; pass --port with a free port.')
     log = open(ROOT / 'logs' / 'smoke_server.log', 'w')
     proc = subprocess.Popen(
-        [str(ROOT / 'venv' / 'bin' / 'python'), '-m', 'uvicorn', 'app:app',
-         '--host', '127.0.0.1', '--port', str(port)],
-        cwd=ROOT / 'backend', stdout=log, stderr=subprocess.STDOUT,
+        [
+            str(ROOT / 'venv' / 'bin' / 'python'),
+            '-m',
+            'uvicorn',
+            'app:app',
+            '--host',
+            '127.0.0.1',
+            '--port',
+            str(port),
+        ],
+        cwd=ROOT / 'backend',
+        stdout=log,
+        stderr=subprocess.STDOUT,
     )
     t0 = time.perf_counter()
     base = f'http://127.0.0.1:{port}'
@@ -173,22 +190,25 @@ def start_server(port: int) -> tuple[subprocess.Popen, float]:
 def git_info() -> dict:
     def run(*a):
         return subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    return {'commit': run('rev-parse', '--short', 'HEAD'),
-            'branch': run('rev-parse', '--abbrev-ref', 'HEAD'),
-            'dirty': bool(run('status', '--porcelain', '--untracked-files=no'))}
+
+    return {
+        'commit': run('rev-parse', '--short', 'HEAD'),
+        'branch': run('rev-parse', '--abbrev-ref', 'HEAD'),
+        'dirty': bool(run('status', '--porcelain', '--untracked-files=no')),
+    }
 
 
-def analyze(base: str, video: dict, mode: str, max_comments: int, pid: int | None,
-            timeout: float) -> dict:
+def analyze(base: str, video: dict, mode: str, max_comments: int, pid: int | None, timeout: float) -> dict:
     url = f"https://www.youtube.com/watch?v={video['id']}"
-    rec = {'video_key': video['key'], 'video_id': video['id'], 'mode': mode,
-           'max_comments': max_comments}
+    rec = {'video_key': video['key'], 'video_id': video['id'], 'mode': mode, 'max_comments': max_comments}
     t0 = time.perf_counter()
     with RssSampler(pid) as rss, HealthProber(base) as probe:
         try:
-            r = requests.post(f'{base}/api/analyze',
-                              json={'url': url, 'model': mode, 'max_comments': max_comments},
-                              timeout=timeout)
+            r = requests.post(
+                f'{base}/api/analyze',
+                json={'url': url, 'model': mode, 'max_comments': max_comments},
+                timeout=timeout,
+            )
             rec['http_status'] = r.status_code
             try:
                 body = r.json()
@@ -219,16 +239,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--out', required=True, help='output directory, e.g. baselines/stage0')
     ap.add_argument('--base-url', default='http://127.0.0.1:8000')
-    ap.add_argument('--start-server', action='store_true',
-                    help='start uvicorn on --port and measure cold start + RSS')
+    ap.add_argument(
+        '--start-server', action='store_true', help='start uvicorn on --port and measure cold start + RSS'
+    )
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--server-pid', type=int, help='pid of an already running server (for RSS)')
     ap.add_argument('--modes', default='ml,dl,ensemble')
     ap.add_argument('--videos', help='comma-separated video keys from smoke_videos.json (default: all)')
     ap.add_argument('--max-comments', type=int, default=500)
     ap.add_argument('--timeout', type=float, default=300)
-    ap.add_argument('--health-only', action='store_true',
-                    help='only measure startup/health; no YouTube quota used')
+    ap.add_argument(
+        '--health-only', action='store_true', help='only measure startup/health; no YouTube quota used'
+    )
     args = ap.parse_args()
 
     out = (ROOT / args.out) if not os.path.isabs(args.out) else Path(args.out)
@@ -238,8 +260,12 @@ def main():
         sys.exit(f'{VIDEOS_FILE.name} is not approved yet (set "approved": true after review).')
 
     proc, pid, base = None, args.server_pid, args.base_url
-    summary = {'timestamp_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
-               'git': git_info(), 'max_comments': args.max_comments, 'runs': []}
+    summary = {
+        'timestamp_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+        'git': git_info(),
+        'max_comments': args.max_comments,
+        'runs': [],
+    }
     try:
         if args.start_server:
             proc, cold = start_server(args.port)
@@ -251,8 +277,11 @@ def main():
 
         t0 = time.perf_counter()
         h = requests.get(f'{base}/api/health', timeout=10)
-        summary['health'] = {'status': h.status_code, 'body': h.json(),
-                             'latency_s': round(time.perf_counter() - t0, 3)}
+        summary['health'] = {
+            'status': h.status_code,
+            'body': h.json(),
+            'latency_s': round(time.perf_counter() - t0, 3),
+        }
         print('health:', summary['health'])
 
         if not args.health_only:
@@ -266,12 +295,14 @@ def main():
                     summary['runs'].append(rec)
                     (out / f"{video['key']}__{mode}.json").write_text(json.dumps(rec, indent=2))
                     dist = rec.get('distribution')
-                    print(f"{video['key']:<18} {mode:<9} http={rec['http_status']} "
-                          f"wall={rec['wall_time_s']}s n={rec.get('analyzed_count')} "
-                          f"dist={dist} verdict={rec.get('overall_sentiment')} "
-                          f"rss_peak={rec['peak_server_rss_mb']}MB "
-                          f"health={rec['health_during_analysis']}"
-                          + (f" error={rec['error']}" if 'error' in rec else ''))
+                    print(
+                        f"{video['key']:<18} {mode:<9} http={rec['http_status']} "
+                        f"wall={rec['wall_time_s']}s n={rec.get('analyzed_count')} "
+                        f"dist={dist} verdict={rec.get('overall_sentiment')} "
+                        f"rss_peak={rec['peak_server_rss_mb']}MB "
+                        f"health={rec['health_during_analysis']}"
+                        + (f" error={rec['error']}" if 'error' in rec else '')
+                    )
         if pid:
             summary['final_rss_mb'] = rss_mb(pid)
     finally:

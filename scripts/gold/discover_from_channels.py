@@ -6,6 +6,7 @@ comment count. Writes data/gold/channel_uploads.json (gitignored).
 
 USAGE: venv/bin/python scripts/gold/discover_from_channels.py SEED_ID[:label] ...
 """
+
 import json
 import os
 import sys
@@ -34,12 +35,19 @@ def get(path, **params):
 def videos(ids):
     out = {}
     for i in range(0, len(ids), 50):
-        for it in get('videos', part='snippet,statistics,liveStreamingDetails', id=','.join(ids[i:i + 50]))['items']:
+        for it in get('videos', part='snippet,statistics,liveStreamingDetails', id=','.join(ids[i : i + 50]))[
+            'items'
+        ]:
             sn, st = it['snippet'], it.get('statistics', {})
-            out[it['id']] = {'title': sn['title'], 'channel': sn['channelTitle'], 'channel_id': sn['channelId'],
-                             'published': sn['publishedAt'][:10], 'views': int(st.get('viewCount', 0)),
-                             'comments': int(st['commentCount']) if 'commentCount' in st else None,
-                             'live': 'liveStreamingDetails' in it}
+            out[it['id']] = {
+                'title': sn['title'],
+                'channel': sn['channelTitle'],
+                'channel_id': sn['channelId'],
+                'published': sn['publishedAt'][:10],
+                'views': int(st.get('viewCount', 0)),
+                'comments': int(st['commentCount']) if 'commentCount' in st else None,
+                'live': 'liveStreamingDetails' in it,
+            }
     return out
 
 
@@ -52,13 +60,18 @@ for vid in seeds:
     uploads = 'UU' + ch[2:]
     items = get('playlistItems', part='contentDetails', playlistId=uploads, maxResults=50)['items']
     ups = videos([it['contentDetails']['videoId'] for it in items])
-    top = sorted((v for v in ups.items() if (v[1]['comments'] or 0) >= 150),
-                 key=lambda kv: -kv[1]['comments'])[:6]
+    top = sorted(
+        (v for v in ups.items() if (v[1]['comments'] or 0) >= 150), key=lambda kv: -kv[1]['comments']
+    )[:6]
     result[seed_meta[vid]['channel']] = {'label': labels[vid], 'uploads': ups}
-    print(f"\n## {seed_meta[vid]['channel']} ({labels[vid]}): {len(ups)} recent uploads, "
-          f"{sum((v['comments'] or 0) >= 150 for v in ups.values())} with ≥150 comments")
+    print(
+        f"\n## {seed_meta[vid]['channel']} ({labels[vid]}): {len(ups)} recent uploads, "
+        f"{sum((v['comments'] or 0) >= 150 for v in ups.values())} with ≥150 comments"
+    )
     for k, v in top:
-        print(f"  {k}  {v['comments']:>6,}  {v['published']}{' LIVE' if v['live'] else ''}  {v['title'][:70]}")
+        print(
+            f"  {k}  {v['comments']:>6,}  {v['published']}{' LIVE' if v['live'] else ''}  {v['title'][:70]}"
+        )
 
 out = ROOT / 'data' / 'gold' / 'channel_uploads.json'
 out.write_text(json.dumps(result, indent=1, ensure_ascii=False))

@@ -1,4 +1,5 @@
 """URL cases shared with the frontend's as-you-type check (frontend/lib/youtube.mjs)."""
+
 import json
 from pathlib import Path
 
