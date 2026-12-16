@@ -1,90 +1,87 @@
 /* ═══════════════════════════════════════════════════
    pages/index.js — SentiView · YouTube Sentiment AI
-   Complete redesign: warm cream editorial theme.
+   Warm cream editorial theme. Stage 7a: plain-language landing,
+   example videos, top/latest sample choice, URL check as you type,
+   accessibility and 360 px layout.
    ═══════════════════════════════════════════════════ */
 
 import { useState, useEffect, useRef } from 'react'
 import Head from 'next/head'
 import LoadingAnimation from '../components/LoadingAnimation'
 import ResultsDashboard from '../components/ResultsDashboard'
+import EXAMPLES from '../lib/examples'
+import { checkUrl } from '../lib/youtube.mjs'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
 /* ─── Topbar ─────────────────────────────────────── */
-function Topbar({ onReset, inResults }) {
+function Logo() {
   return (
-    <header className="topbar">
-      <div
+    <>
+      <span
+        aria-hidden="true"
         style={{
-          maxWidth      : 900,
-          margin        : '0 auto',
-          padding       : '0 24px',
-          height        : '100%',
-          display       : 'flex',
-          alignItems    : 'center',
-          justifyContent: 'space-between',
+          width          : 34,
+          height         : 34,
+          borderRadius   : 10,
+          background     : '#0F172A',
+          display        : 'flex',
+          alignItems     : 'center',
+          justifyContent : 'center',
+          flexShrink     : 0,
         }}
       >
-        {/* Logo */}
-        <div
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="white">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
+        </svg>
+      </span>
+      <span style={{ display: 'block', textAlign: 'left' }}>
+        <span
           style={{
-            display    : 'flex',
-            alignItems : 'center',
-            gap        : 10,
-            cursor     : inResults ? 'pointer' : 'default',
-            userSelect : 'none',
+            display      : 'block',
+            fontSize     : 15,
+            fontWeight   : 800,
+            letterSpacing: '-0.028em',
+            color        : '#0F172A',
+            lineHeight   : 1.2,
+            fontFamily   : "'Plus Jakarta Sans', sans-serif",
           }}
-          onClick={inResults ? onReset : undefined}
-          title={inResults ? 'Back to search' : undefined}
         >
-          <div
-            style={{
-              width          : 34,
-              height         : 34,
-              borderRadius   : 10,
-              background     : '#0F172A',
-              display        : 'flex',
-              alignItems     : 'center',
-              justifyContent : 'center',
-              flexShrink     : 0,
-            }}
-          >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="white">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
-            </svg>
+          SentiView
+        </span>
+        <span
+          className="font-mono"
+          style={{ display: 'block', fontSize: 10, color: 'var(--ink-subtle)', letterSpacing: '0.06em' }}
+        >
+          YouTube comment mood
+        </span>
+      </span>
+    </>
+  )
+}
+
+function Topbar({ onReset, inResults }) {
+  const logoStyle = { display: 'flex', alignItems: 'center', gap: 10, userSelect: 'none' }
+  return (
+    <header className="topbar">
+      <div className="topbar-inner">
+        {inResults ? (
+          <button className="btn-ghost" onClick={onReset} style={logoStyle} aria-label="SentiView — back to search">
+            <Logo />
+          </button>
+        ) : (
+          <div style={logoStyle}>
+            <Logo />
           </div>
-          <div>
-            <div
-              style={{
-                fontSize     : 15,
-                fontWeight   : 800,
-                letterSpacing: '-0.028em',
-                color        : '#0F172A',
-                lineHeight   : 1.2,
-                fontFamily   : "'Plus Jakarta Sans', sans-serif",
-              }}
-            >
-              SentiView
-            </div>
-            <div
-              className="font-mono"
-              style={{ fontSize: 9.5, color: '#9CA3AF', letterSpacing: '0.06em' }}
-            >
-              YT Comment Analyzer
-            </div>
-          </div>
-        </div>
+        )}
 
-
-
-        {/* Back button when in results */}
         {inResults && (
           <button
             className="btn-ghost"
             onClick={onReset}
-            style={{ fontSize: 13, color: '#6B7280', fontWeight: 600 }}
+            style={{ fontSize: 13, color: 'var(--ink-subtle)', fontWeight: 600, padding: '8px 4px' }}
           >
-            ← New search
+            <span aria-hidden="true">←</span> New search
           </button>
         )}
       </div>
@@ -96,6 +93,7 @@ function Topbar({ onReset, inResults }) {
 function ErrorBanner({ message, onDismiss }) {
   return (
     <div
+      role="alert"
       style={{
         width       : '100%',
         maxWidth    : 630,
@@ -109,7 +107,7 @@ function ErrorBanner({ message, onDismiss }) {
         gap         : 12,
       }}
     >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0, marginTop: 1 }}>
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flexShrink: 0, marginTop: 1 }}>
         <circle cx="8" cy="8" r="8" fill="#DC2626" />
         <path d="M8 4.5v4M8 11v.5" stroke="white" strokeWidth="1.5" strokeLinecap="round" />
       </svg>
@@ -119,17 +117,52 @@ function ErrorBanner({ message, onDismiss }) {
       <button
         className="btn-ghost"
         onClick={onDismiss}
-        style={{ color: '#991B1B', fontSize: 18, lineHeight: 1, marginTop: -1 }}
+        aria-label="Dismiss error"
+        style={{ color: '#991B1B', fontSize: 18, lineHeight: 1, marginTop: -4, padding: '2px 6px' }}
       >
-        ×
+        <span aria-hidden="true">×</span>
       </button>
     </div>
   )
 }
 
+/* ─── Sample options ─────────────────────────────── */
+// Two sample types (PLAN decision BE-15, option B). YouTube only returns about
+// 1,200 "most relevant" comments, so Top has smaller presets. Time estimates
+// are added once Stage 4/5 benchmarks exist.
+const SAMPLE_TYPES = [
+  {
+    id     : 'relevance',
+    title  : 'Top comments',
+    sub    : 'The ones YouTube shows first. Up to ~1,200.',
+    presets: [200, 500, 1200],
+    default: 500,
+  },
+  {
+    id     : 'time',
+    title  : 'Latest comments',
+    sub    : 'Newest first. Up to 20,000.',
+    presets: [500, 2000, 5000, 20000],
+    default: 2000,
+  },
+]
+
+const presetLabel = (type, n) =>
+  type.id === 'relevance' && n === type.presets[type.presets.length - 1]
+    ? `All (~${n.toLocaleString('en-US')})`
+    : n.toLocaleString('en-US')
+
+const PLAIN_TAGS = [
+  'English, Nepali & Hindi',
+  'Mixed-language comments (e.g. Hinglish)',
+  'Positive · Negative · Neutral',
+  'Free, no sign-up',
+]
+
 /* ─── Search form card ───────────────────────────── */
-function SearchForm({ onSubmit, loading, model, setModel, maxN, setMaxN }) {
+function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN, setMaxN }) {
   const [url,       setUrl]       = useState('')
+  const [touched,   setTouched]   = useState(false)   // show "invalid" only after a pause or blur
   const [showAdv,   setShowAdv]   = useState(false)
   const inputRef = useRef(null)
 
@@ -138,11 +171,34 @@ function SearchForm({ onSubmit, loading, model, setModel, maxN, setMaxN }) {
     return () => clearTimeout(t)
   }, [])
 
-  const isValid = url.trim().length > 0
+  // Don't flag a link as wrong while it is still being typed.
+  useEffect(() => {
+    if (!url) { setTouched(false); return }
+    const t = setTimeout(() => setTouched(true), 700)
+    return () => clearTimeout(t)
+  }, [url])
 
-  const submit = () => {
-    if (!isValid || loading) return
-    onSubmit({ url: url.trim(), model, max_comments: maxN })
+  const check   = checkUrl(url)
+  const isValid = check.state === 'valid'
+  const showMsg = check.state === 'valid' || (check.state === 'invalid' && touched)
+  const sample  = SAMPLE_TYPES.find(t => t.id === order) || SAMPLE_TYPES[0]
+
+  const submit = (e) => {
+    e?.preventDefault()
+    if (!isValid) { setTouched(true); inputRef.current?.focus(); return }
+    if (loading) return
+    onSubmit({ url: url.trim(), model, max_comments: maxN, order })
+  }
+
+  const pickSample = (type) => {
+    setOrder(type.id)
+    if (!type.presets.includes(maxN)) setMaxN(type.default)
+  }
+
+  const pickExample = (ex) => {
+    setUrl(`https://www.youtube.com/watch?v=${ex.id}`)
+    setTouched(true)
+    inputRef.current?.focus()
   }
 
   const MODELS = [
@@ -152,93 +208,198 @@ function SearchForm({ onSubmit, loading, model, setModel, maxN, setMaxN }) {
   ]
 
   return (
-    <div
+    <form
       className="card anim-u3"
       style={{ width: '100%', maxWidth: 630, overflow: 'hidden' }}
+      onSubmit={submit}
+      noValidate
+      aria-label="Analyse a YouTube video"
     >
-      {/* Input row */}
-      <div style={{ padding: '20px 20px 0', display: 'flex', gap: 10 }}>
+      <div className="form-pad">
+        <label htmlFor="video-url" className="field-label">
+          YouTube video link
+        </label>
 
-        {/* URL input */}
-        <div style={{ flex: 1, position: 'relative' }}>
-          {/* YT icon */}
-          <svg
-            width="17" height="17" viewBox="0 0 24 24"
-            style={{
-              position : 'absolute',
-              left     : 13,
-              top      : '50%',
-              transform: 'translateY(-50%)',
-              pointerEvents: 'none',
-            }}
-          >
-            <rect x="2" y="6" width="20" height="14" rx="3" fill="#FF0000" opacity="0.9" />
-            <path d="M10 9.5l5 3-5 3V9.5z" fill="white" />
-          </svg>
-          <input
-            ref={inputRef}
-            className="sv-input"
-            type="text"
-            value={url}
-            onChange={e => setUrl(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && submit()}
-            placeholder="https://youtube.com/watch?v=..."
-            style={{ paddingRight: url ? 36 : 14 }}
-          />
-          {url && (
-            <button
-              className="btn-ghost"
-              onClick={() => setUrl('')}
+        {/* Input row */}
+        <div className="search-row">
+          <div style={{ flex: 1, position: 'relative', minWidth: 0 }}>
+            <svg
+              width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"
               style={{
                 position : 'absolute',
-                right    : 11,
+                left     : 13,
                 top      : '50%',
                 transform: 'translateY(-50%)',
-                color    : '#9CA3AF',
-                fontSize : 17,
-                lineHeight: 1,
+                pointerEvents: 'none',
               }}
             >
-              ×
-            </button>
-          )}
+              <rect x="2" y="6" width="20" height="14" rx="3" fill="#FF0000" opacity="0.9" />
+              <path d="M10 9.5l5 3-5 3V9.5z" fill="white" />
+            </svg>
+            <input
+              id="video-url"
+              ref={inputRef}
+              className="sv-input"
+              type="url"
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              value={url}
+              onChange={e => setUrl(e.target.value)}
+              onBlur={() => url && setTouched(true)}
+              placeholder="https://youtube.com/watch?v=..."
+              aria-invalid={check.state === 'invalid' && touched ? 'true' : 'false'}
+              aria-describedby="video-url-msg"
+              style={{
+                paddingRight: url ? 40 : 14,
+                borderColor : check.state === 'invalid' && touched ? 'var(--negative)' : undefined,
+              }}
+            />
+            {url && (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => { setUrl(''); inputRef.current?.focus() }}
+                aria-label="Clear link"
+                style={{
+                  position : 'absolute',
+                  right    : 6,
+                  top      : '50%',
+                  transform: 'translateY(-50%)',
+                  color    : 'var(--ink-subtle)',
+                  fontSize : 18,
+                  lineHeight: 1,
+                  padding  : '6px 8px',
+                }}
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className="btn-primary analyze-btn"
+            disabled={loading || check.state === 'invalid' || !url.trim()}
+          >
+            {loading ? (
+              <>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width       : 14,
+                    height      : 14,
+                    border      : '2px solid rgba(255,255,255,0.3)',
+                    borderTopColor: '#fff',
+                    borderRadius: '50%',
+                    display     : 'inline-block',
+                    animation   : 'sv-spin 0.7s linear infinite',
+                  }}
+                />
+                Analyzing
+              </>
+            ) : <>Analyze <span aria-hidden="true">→</span></>}
+          </button>
         </div>
 
-        {/* Analyze button */}
-        <button
-          className="btn-primary"
-          onClick={submit}
-          disabled={!isValid || loading}
-          style={{ height: 48, padding: '0 22px' }}
+        {/* As-you-type URL check */}
+        <p
+          id="video-url-msg"
+          className="url-msg"
+          aria-live="polite"
+          style={{ color: check.state === 'valid' ? 'var(--positive-text)' : 'var(--negative-text)' }}
         >
-          {loading ? (
+          {showMsg ? (
             <>
-              <span
-                style={{
-                  width       : 14,
-                  height      : 14,
-                  border      : '2px solid rgba(255,255,255,0.3)',
-                  borderTopColor: '#fff',
-                  borderRadius: '50%',
-                  display     : 'inline-block',
-                  animation   : 'sv-spin 0.7s linear infinite',
-                }}
-              />
-              Analyzing
+              <span aria-hidden="true">{check.state === 'valid' ? '✓ ' : '! '}</span>
+              {check.message}
             </>
-          ) : 'Analyze →'}
-        </button>
+          ) : (
+            <span style={{ color: 'var(--ink-subtle)' }}>
+              Works with youtube.com, youtu.be, Shorts and live links.
+            </span>
+          )}
+        </p>
+
+        {/* Example videos */}
+        <div className="examples" role="group" aria-labelledby="examples-label">
+          <span id="examples-label" className="examples-label">Try an example:</span>
+          {EXAMPLES.map(ex => (
+            <button
+              key={ex.id}
+              type="button"
+              className="example-btn"
+              onClick={() => pickExample(ex)}
+              aria-label={`Fill in an example: ${ex.lang} ${ex.label.toLowerCase()}`}
+            >
+              <strong>{ex.lang}</strong>
+              <span>{ex.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Sample type */}
+        <fieldset className="opt-group">
+          <legend className="label-caps">Which comments?</legend>
+          <div className="sample-row">
+            {SAMPLE_TYPES.map(type => (
+              <label
+                key={type.id}
+                className={`sample-card${order === type.id ? ' is-on' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name="sample-type"
+                  value={type.id}
+                  checked={order === type.id}
+                  onChange={() => pickSample(type)}
+                  className="sr-only"
+                />
+                <span className="sample-title">{type.title}</span>
+                <span className="sample-sub">{type.sub}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {/* How many */}
+        <fieldset className="opt-group">
+          <legend className="label-caps">How many comments?</legend>
+          <div className="chip-row">
+            {sample.presets.map(n => (
+              <label key={n} className={`chip${maxN === n ? ' is-on' : ''}`}>
+                <input
+                  type="radio"
+                  name="sample-size"
+                  value={n}
+                  checked={maxN === n}
+                  onChange={() => setMaxN(n)}
+                  className="sr-only"
+                />
+                {presetLabel(sample, n)}
+              </label>
+            ))}
+          </div>
+          {order === 'relevance' && (
+            <p className="opt-note">
+              YouTube shares only about 1,200 top comments per video. For more, pick Latest comments.
+            </p>
+          )}
+        </fieldset>
       </div>
 
       {/* Advanced toggle */}
-      <div style={{ padding: '10px 20px 0' }}>
+      <div style={{ padding: '4px 20px 0' }}>
         <button
+          type="button"
           className="btn-ghost"
           onClick={() => setShowAdv(!showAdv)}
-          style={{ color: '#9CA3AF', fontSize: 12, fontWeight: 500 }}
+          aria-expanded={showAdv}
+          aria-controls="advanced-panel"
+          style={{ color: 'var(--ink-subtle)', fontSize: 12, fontWeight: 500, padding: '6px 0' }}
         >
           <svg
-            width="11" height="11" viewBox="0 0 11 11" fill="none"
+            width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden="true"
             style={{
               transform : showAdv ? 'rotate(180deg)' : 'none',
               transition: 'transform 0.2s',
@@ -257,6 +418,7 @@ function SearchForm({ onSubmit, loading, model, setModel, maxN, setMaxN }) {
       {/* Advanced panel */}
       {showAdv && (
         <div
+          id="advanced-panel"
           style={{
             margin      : '12px 20px 0',
             padding     : '16px 18px',
@@ -266,14 +428,16 @@ function SearchForm({ onSubmit, loading, model, setModel, maxN, setMaxN }) {
           }}
         >
           {/* Model selector */}
-          <div style={{ marginBottom: 18 }}>
+          <div>
             <div className="label-caps" style={{ marginBottom: 9 }}>
               Model
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className="model-row" style={{ display: 'flex', gap: 8 }}>
               {MODELS.map(opt => (
                 <button
                   key={opt.id}
+                  type="button"
+                  aria-pressed={model === opt.id}
                   className="model-btn"
                   onClick={() => setModel(opt.id)}
                   style={{
@@ -304,75 +468,28 @@ function SearchForm({ onSubmit, loading, model, setModel, maxN, setMaxN }) {
             </div>
           </div>
 
-          {/* Max comments */}
-          <div>
-            <div className="label-caps" style={{ marginBottom: 9 }}>
-              Max Comments —{' '}
-              <span
-                className="font-mono"
-                style={{ color: '#0F172A', fontWeight: 600, textTransform: 'none' }}
-              >
-                {maxN.toLocaleString()}
-              </span>
-            </div>
-            <input
-              type="range"
-              min={50}
-              max={20000}
-              step={50}
-              value={maxN}
-              onChange={e => setMaxN(Number(e.target.value))}
-            />
-          </div>
         </div>
       )}
 
       {/* Footer strip */}
       <div className="input-footer" style={{ marginTop: 14 }}>
-        <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
-          {['BiLSTM + Attention', 'ML Ensemble', 'Romanized NE & HI', '125k Training Comments'].map(tag => (
-            <span
-              key={tag}
-              style={{
-                fontSize  : 11.5,
-                color     : '#9CA3AF',
-                fontWeight: 500,
-                display   : 'flex',
-                alignItems: 'center',
-                gap       : 5,
-              }}
-            >
-              <span
-                style={{
-                  width: 3, height: 3,
-                  borderRadius: '50%',
-                  background: '#D1D5DB',
-                  display: 'inline-block',
-                }}
-              />
+        <ul className="tag-row" aria-label="What it supports">
+          {PLAIN_TAGS.map(tag => (
+            <li key={tag} className="tag">
+              <span aria-hidden="true" className="tag-dot" />
               {tag}
-            </span>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
-    </div>
+    </form>
   )
 }
 
 /* ─── Idle / hero page ───────────────────────────── */
-function HeroPage({ onSubmit, loading, error, onDismissError, model, setModel, maxN, setMaxN }) {
+function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
   return (
-    <div
-      style={{
-        minHeight     : '100vh',
-        display       : 'flex',
-        flexDirection : 'column',
-        alignItems    : 'center',
-        justifyContent: 'center',
-        padding       : '110px 20px 100px',
-      }}
-    >
-
+    <main id="main" className="hero">
       <h1
         className="font-serif hero-title anim-u1"
         style={{
@@ -380,7 +497,7 @@ function HeroPage({ onSubmit, loading, error, onDismissError, model, setModel, m
           lineHeight  : 1.14,
           color       : '#0F172A',
           textAlign   : 'center',
-          marginBottom: 18,
+          marginBottom: 14,
           fontStyle   : 'italic',
           maxWidth    : 780,
           letterSpacing: '-0.015em',
@@ -388,19 +505,27 @@ function HeroPage({ onSubmit, loading, error, onDismissError, model, setModel, m
         }}
       >
         Vibe Check: A Deep Dive into{' '}
-        <em style={{ color: '#059669', fontStyle: 'italic' }}>YouTube Audience Sentiment</em>
+        <em style={{ color: 'var(--positive-text)', fontStyle: 'italic' }}>YouTube Audience Sentiment</em>
       </h1>
 
+      <p className="hero-sub anim-u2">
+        Paste a YouTube link and see how viewers feel about the video. SentiView reads the comments
+        and sorts each one into <strong>positive</strong>, <strong>negative</strong> or{' '}
+        <strong>neutral</strong> — in English, Nepali, Hindi, and mixes like Hinglish.
+      </p>
+
+      <ol className="how-it-works anim-u2" aria-label="How it works">
+        <li><span aria-hidden="true">1</span> Paste a link</li>
+        <li><span aria-hidden="true">2</span> We fetch the comments</li>
+        <li><span aria-hidden="true">3</span> See the mood breakdown</li>
+      </ol>
 
       {error && (
         <ErrorBanner message={error} onDismiss={onDismissError} />
       )}
 
-      {/* Search card */}
-      <SearchForm onSubmit={onSubmit} loading={loading} model={model} setModel={setModel} maxN={maxN} setMaxN={setMaxN} />
-
-
-    </div>
+      <SearchForm onSubmit={onSubmit} loading={loading} {...formProps} />
+    </main>
   )
 }
 
@@ -412,7 +537,8 @@ export default function Home() {
   const [lastUrl,   setLastUrl]   = useState('')
   const [lastModel, setLastModel] = useState('ensemble')
   const [model,     setModel]     = useState('ensemble') // lifted up — survives error remount
-  const [maxN,      setMaxN]      = useState(2000)       // lifted up — survives error remount
+  const [order,     setOrder]     = useState('relevance') // 'relevance' = top, 'time' = latest
+  const [maxN,      setMaxN]      = useState(500)        // lifted up — survives error remount
   const [elapsed,   setElapsed]   = useState(0)
   const timerRef = useRef(null)
 
@@ -430,7 +556,7 @@ export default function Home() {
     timerRef.current = null
   }
 
-  const handleAnalyze = async ({ url, model, max_comments }) => {
+  const handleAnalyze = async ({ url, model, max_comments, order }) => {
     setState('loading')
     setLastUrl(url)
     setLastModel(model)
@@ -442,13 +568,17 @@ export default function Home() {
       const resp = await fetch(`${API_BASE}/api/analyze`, {
         method : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body   : JSON.stringify({ url, model, max_comments }),
+        body   : JSON.stringify({ url, model, max_comments, order }),
       })
-      const data = await resp.json()
+      const data = await resp.json().catch(() => ({}))   // error pages may not be JSON
       stopTimer()
 
-      if (!resp.ok || !data.success)
-        throw new Error(data.error || data.detail || 'Server error')
+      if (!resp.ok || !data.success) {
+        const msg = typeof data.error === 'string' ? data.error
+                  : typeof data.detail === 'string' ? data.detail
+                  : `Server error (HTTP ${resp.status})`
+        throw new Error(msg)
+      }
 
       setResult(data)
       setState('results')
@@ -471,13 +601,15 @@ export default function Home() {
         <title>SentiView — YouTube Comment Sentiment</title>
         <meta
           name="description"
-          content="AI-powered YouTube comment sentiment analysis. BiLSTM + Ensemble models supporting English, Nepali, and Hindi."
+          content="Paste a YouTube link and see how viewers feel: each comment is sorted into positive, negative or neutral. Works with English, Nepali, Hindi and mixed-language comments."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" href="/favicon.ico" />
       </Head>
 
       <div style={{ background: '#F5EDE3', minHeight: '100vh' }}>
+
+        <a href="#main" className="skip-link">Skip to main content</a>
 
         {/* Fixed topbar */}
         <Topbar
@@ -494,17 +626,24 @@ export default function Home() {
             onDismissError={() => setError('')}
             model={model}
             setModel={setModel}
+            order={order}
+            setOrder={setOrder}
             maxN={maxN}
             setMaxN={setMaxN}
           />
         )}
 
         {state === 'loading' && (
-          <LoadingAnimation videoUrl={lastUrl} elapsed={elapsed} model={lastModel} />
+          <main id="main" aria-busy="true">
+            <p className="sr-only" role="status">Analysing comments, please wait.</p>
+            <LoadingAnimation videoUrl={lastUrl} elapsed={elapsed} model={lastModel} />
+          </main>
         )}
 
         {state === 'results' && result && (
-          <ResultsDashboard result={result} onReset={handleReset} />
+          <main id="main">
+            <ResultsDashboard result={result} onReset={handleReset} />
+          </main>
         )}
       </div>
     </>
