@@ -55,7 +55,9 @@ def resolve_model_dir(setting: str, models_dir: Path) -> Optional[Path]:
 class OnnxSentimentModel:
     """Loads one model folder; `proba(texts)` returns (N, 3) in LABELS order."""
 
-    def __init__(self, model_dir: Path, threads: int = 2, batch_size: int = 1):
+    def __init__(
+        self, model_dir: Path, threads: int = 2, batch_size: int = 1, model_file: Optional[str] = None
+    ):
         import onnxruntime as ort
         from tokenizers import Tokenizer
 
@@ -66,9 +68,10 @@ class OnnxSentimentModel:
         for p in (meta_path, tok_path):
             if not p.exists():
                 raise FileNotFoundError(f'{p.name} missing in {model_dir}')
-        model_file = next((model_dir / f for f in MODEL_FILES if (model_dir / f).exists()), None)
+        names = (model_file,) if model_file else MODEL_FILES  # model_file: force one file
+        model_file = next((model_dir / f for f in names if (model_dir / f).exists()), None)
         if model_file is None:
-            raise FileNotFoundError(f'no {" or ".join(MODEL_FILES)} in {model_dir}')
+            raise FileNotFoundError(f'no {" or ".join(names)} in {model_dir}')
 
         meta = json.loads(meta_path.read_text())
         labels = list(meta['labels'])
