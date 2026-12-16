@@ -199,3 +199,26 @@ def test_real_pilot_model_sanity():
     m = OnnxSentimentModel(_pilot_dir(), threads=2)
     p = m.proba(['This video is absolutely amazing!', 'Worst video ever, total waste of time'])
     assert p.argmax(axis=1).tolist() == [2, 0]
+
+
+def test_gold_scorer_and_server_give_identical_scores(tmp_path, monkeypatch):
+    """eval/onnx_predict.py must score exactly like the server, whatever the page grouping."""
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.syspath_prepend(str(root))
+    from eval.onnx_predict import OnnxModel
+
+    d = _write_tiny_model(tmp_path / 'm')
+    texts = ['good', 'bad bad good', 'meh', 'good good meh bad', 'unknown words here'] * 30
+    gold = OnnxModel(d, 'model.int8.onnx', 1).proba(texts)
+
+    monkeypatch.setattr(config, 'ONNX_MODEL', str(d))
+    pred = P.SentimentPredictor()
+    pred.load_onnx()
+    r = pred.analyze_video([{'text': t} for t in texts], {}, mode='auto', page_size=7)
+    served = np.array(
+        [[cp.scores[lab] for lab in P.SentimentPredictor.LABELS] for cp in r.comment_predictions]
+    )
+    np.testing.assert_allclose(served, gold, atol=1e-4)  # scores are rounded to 4 decimals
+    assert 'eval.onnx_predict' in sys.modules
