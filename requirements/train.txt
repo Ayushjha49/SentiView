@@ -6,9 +6,7 @@ matplotlib==3.10.8
 seaborn==0.13.2
 tqdm==4.67.3
 
-# Stage 4 local scoring of ONNX models (no torch needed)
-onnxruntime==1.32.0
-tokenizers==0.23.3
+# Stage 4 local scoring of ONNX models: onnxruntime + tokenizers come from serve.txt
 # Stage 4 local pilot training / ONNX export (large; fine-tuning normally runs on Colab)
 torch==2.15.0
 transformers==5.27.1

@@ -249,6 +249,12 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 5.7 CQ-04 + DO-06: structured JSON logging with request IDs; settings-driven entrypoint, one worker.
 - [ ] 5.8 BE-14: text length cap for inference.
 
+### Stage 5 — progress (2026-12-16, branch `stage-5-backend` from `stage-7a-frontend`)
+- **Transformer serving:** `backend/src/onnx_model.py` loads any `models/stage4/<name>/` folder (`model.int8.onnx` + `tokenizer.json` + `onnx_meta.json`) with onnxruntime + tokenizers only. Chosen by the `ONNX_MODEL` setting. The request model `auto` (new default) uses it when loaded; otherwise, or if loading fails, the old ML + BiLSTM models are used. When the transformer loads, the old models are loaded only if a request asks for them.
+- Padding uses the tokenizer's real pad token. With the fp32 model, batched output equals one-by-one output exactly. The int8 model changes about 2 % of labels between batched and one-by-one runs (dynamic quantization). `eval/onnx_predict.py` pads with id 0, so it differs slightly from serving.
+- **5.4 Progress:** `POST /api/jobs` starts a job; `GET /api/jobs/{id}/events` streams `started`, `fetched`, `classified`, then `done` / `failed` / `cancelled` (SSE, replay with Last-Event-ID); `DELETE` cancels; `MAX_CONCURRENT_JOBS` (default 2) → 429 when full. In-process only (`backend/jobs.py`). The landing page's loading screen shows real counts, a progress bar and a Cancel button instead of the fake timer.
+- **6.1 Per-comment results:** `GET /api/jobs/{id}/comments` (text, likes, date, label, confidence, scores, language; `page`, `page_size` ≤ 200, filters `label`, `language`, sort `original` / `likes` / `confidence`). `POST /api/analyze` also returns a `job_id` for this. The language tag is a word-list heuristic (`lang_markers.guess_language`), matching the gold tags for en 46 %, hi_rom 88 %, ne_en_mix 69 %, ne_rom 58 %.
+
 **Acceptance:** two concurrent analyses complete, and health stays <200 ms during them; SSE stream shows monotonic progress; inference time per 1k comments improved vs the Stage 4 benchmark (number reported); 429 returned after the configured limit; `python -c "import sentiview"` works from the repo root. **Effort:** L.
 
 ## Stage 6 — Better results & features (`stage-6-features`)

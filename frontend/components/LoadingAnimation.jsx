@@ -1,7 +1,10 @@
 /* ═══════════════════════════════════════════════════
    LoadingAnimation.jsx
-   Step-by-step progress tracker while backend runs.
+   Live progress while the backend runs: steps, counts and a bar
+   driven by the job's Server-Sent Events (lib/jobs.mjs).
    ═══════════════════════════════════════════════════ */
+
+import { progressView } from '../lib/jobs.mjs'
 
 /* ── Checkmark icon ─────────────────────────────── */
 function CheckIcon() {
@@ -25,7 +28,7 @@ function CheckIcon() {
 }
 
 /* ── Individual step row ────────────────────────── */
-function StepRow({ label, status, isLast }) {
+function StepRow({ label, detail, status, isLast }) {
   const done = status === 'done'
   const active = status === 'active'
 
@@ -91,6 +94,14 @@ function StepRow({ label, status, isLast }) {
         }}
       >
         {label}
+        {detail && (
+          <span
+            className="font-mono"
+            style={{ display: 'block', fontSize: 11.5, color: '#6B7280', fontWeight: 400 }}
+          >
+            {detail}
+          </span>
+        )}
       </span>
 
       {/* Done tick */}
@@ -110,27 +121,8 @@ function StepRow({ label, status, isLast }) {
 }
 
 /* ── Main export ────────────────────────────────── */
-export default function LoadingAnimation({ videoUrl, elapsed, model }) {
-  const inferenceLabel =
-    model === 'dl'
-      ? 'Running BiLSTM inference'
-      : model === 'ml'
-        ? 'Running ML Ensemble inference'
-        : 'Running BiLSTM + ML inference'
-
-  const STEPS = [
-    { label: 'Fetching comments from YouTube', threshold: 15 },
-    { label: 'Preprocessing & tokenizing text', threshold: 25 },
-    { label: inferenceLabel, threshold: 55 },
-    { label: 'Aggregating sentiment scores', threshold: 75 },
-  ]
-
-  function getStatus(step, i) {
-    const prevThreshold = i === 0 ? 0 : STEPS[i - 1].threshold
-    if (elapsed > step.threshold) return 'done'
-    if (elapsed >= prevThreshold) return 'active'
-    return 'pending'
-  }
+export default function LoadingAnimation({ progress, elapsed, onCancel, cancelling }) {
+  const { percent, steps } = progressView(progress)
 
   return (
     <div
@@ -146,6 +138,7 @@ export default function LoadingAnimation({ videoUrl, elapsed, model }) {
       <div style={{ width: '100%', maxWidth: 440, textAlign: 'center' }}>
         {/* Spinner */}
         <div
+          aria-hidden="true"
           style={{
             width: 52,
             height: 52,
@@ -170,21 +163,68 @@ export default function LoadingAnimation({ videoUrl, elapsed, model }) {
         >
           Analyzing comments…
         </h2>
-        <p style={{ fontSize: 13.5, color: '#9CA3AF', marginBottom: 30, lineHeight: 1.55 }}>
-          This may take a moment depending on the comment count.
+        <p
+          style={{
+            fontSize: 13.5,
+            color: '#6B7280',
+            marginBottom: 22,
+            lineHeight: 1.55,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {progress.title || 'Connecting to YouTube…'}
         </p>
+
+        {/* Progress bar */}
+        <div
+          role="progressbar"
+          aria-label="Analysis progress"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          style={{ height: 6, background: '#E4E3DB', borderRadius: 99, overflow: 'hidden', marginBottom: 18 }}
+        >
+          <div
+            style={{
+              width: `${percent}%`,
+              height: '100%',
+              background: '#0F172A',
+              borderRadius: 99,
+              transition: 'width 0.4s ease',
+            }}
+          />
+        </div>
 
         {/* Step card */}
         <div className="card" style={{ textAlign: 'left', overflow: 'hidden', marginBottom: 18 }}>
-          {STEPS.map((step, i) => (
-            <StepRow key={i} label={step.label} status={getStatus(step, i)} isLast={i === STEPS.length - 1} />
+          {steps.map((step, i) => (
+            <StepRow
+              key={step.label}
+              label={step.label}
+              detail={step.detail}
+              status={step.status}
+              isLast={i === steps.length - 1}
+            />
           ))}
         </div>
 
-        {/* Elapsed */}
-        <p className="font-mono" style={{ fontSize: 12, color: '#6B7280' }}>
+        {/* Elapsed + cancel */}
+        <p className="font-mono" style={{ fontSize: 12, color: '#6B7280', marginBottom: 14 }}>
           {elapsed}s elapsed
         </p>
+        {onCancel && (
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onCancel}
+            disabled={cancelling}
+            style={{ fontSize: 13, fontWeight: 600, color: '#475569', padding: '8px 14px' }}
+          >
+            {cancelling ? 'Cancelling…' : 'Cancel'}
+          </button>
+        )}
       </div>
     </div>
   )

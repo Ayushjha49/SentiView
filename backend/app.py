@@ -4,9 +4,15 @@ app.py — FastAPI backend for YouTube Sentiment Analysis
 =============================================================================
 
 ROUTES:
-  POST /api/analyze  — Fetch comments + predict sentiment for a YouTube video
-  GET  /api/health   — Health check / model status
-  GET  /api/demo     — Demo response (no API key needed)
+  POST   /api/analyze                 — Fetch + classify, answer when done (kept for scripts)
+  POST   /api/jobs                    — Start an analysis job, returns its id at once
+  GET    /api/jobs/{id}/events        — Live progress (Server-Sent Events):
+                                        started, fetched, classified, then done | failed | cancelled
+  GET    /api/jobs/{id}               — Job state and result (if done)
+  DELETE /api/jobs/{id}               — Cancel a running job
+  GET    /api/jobs/{id}/comments      — Per-comment results, paginated and filterable
+  GET    /api/health                  — Health check / model status
+  GET    /api/demo                    — Demo response (no API key needed)
 
 USAGE:
   cd backend
@@ -17,6 +23,8 @@ PRODUCTION:
   (each worker loads its own copy of the models, ~1 GB RSS measured in Stage 0)
 """
 
+import asyncio
+import json
 import logging
 import os
 import re
@@ -24,18 +32,30 @@ import sys
 import time
 import uuid
 from contextlib import asynccontextmanager
+from typing import Callable, Dict, List, Optional, Tuple
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 
 load_dotenv()
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
-from predictor import NoValidCommentsError, get_predictor
-from schemas import AnalyzeRequest, AnalyzeResponse, ErrorResponse, HealthResponse, SentimentDistribution
+from jobs import Job, JobsBusy, JobStore
+from predictor import AnalysisCancelled, NoValidCommentsError, get_predictor
+from schemas import (
+    AnalyzeRequest,
+    AnalyzeResponse,
+    CommentItem,
+    CommentsPage,
+    ErrorResponse,
+    HealthResponse,
+    JobCreated,
+    SentimentDistribution,
+)
+from src import config as _cfg
 
 logging.basicConfig(
     level=logging.INFO,
@@ -100,6 +120,8 @@ def install_log_scrubber() -> None:
 
 install_log_scrubber()
 
+JOBS = JobStore(_cfg.MAX_CONCURRENT_JOBS, _cfg.JOB_TTL_SECONDS, _cfg.MAX_STORED_JOBS)
+
 
 # ── App lifecycle ─────────────────────────────────────────────────────────
 @asynccontextmanager
@@ -113,12 +135,7 @@ async def lifespan(app: FastAPI):
         logger.warning('YOUTUBE_API_KEY is not set — /api/analyze will return 503.')
     try:
         predictor = get_predictor()
-        loaded = []
-        if predictor._ml_loaded:
-            loaded.append('ml_ensemble')
-        if predictor._dl_loaded:
-            loaded.append('dl_bilstm')
-        logger.info(f'✅ Models ready: {loaded}')
+        logger.info(f'✅ Models ready: {predictor.loaded_models()}')
     except Exception as e:
         logger.warning(f'⚠️  Models not loaded at startup: {e}')
         logger.warning('   Train models first with training/train_ml.py and training/train_dl.py')
@@ -153,33 +170,51 @@ async def health_check():
     except Exception:
         logger.exception('[health] predictor unavailable')
         return HealthResponse(status='degraded', models_loaded=[])
-    loaded = []
-    if predictor._ml_loaded:
-        loaded.append('ml_ensemble')
-    if predictor._dl_loaded:
-        loaded.append('dl_bilstm')
-
+    loaded = predictor.loaded_models() if hasattr(predictor, 'loaded_models') else []
+    name = getattr(predictor, 'transformer_name', None)
     return HealthResponse(
         status='ok' if loaded else 'degraded',
         models_loaded=loaded,
         ml_model_version=getattr(predictor, 'ml_version', None),
+        default_model=f'transformer:{name}' if name else ('ml+dl_ensemble' if loaded else None),
+        transformer_error=(
+            'ONNX_MODEL is set but the model did not load; see the server log.'
+            if _cfg.ONNX_MODEL and not name
+            else None
+        ),
     )
 
 
-# NOTE: a plain `def` on purpose (audit BE-01). FastAPI runs sync endpoints
-# in a worker thread, so a long analysis no longer blocks the event loop
-# (and /api/health keeps answering). A proper job queue comes in Stage 5.
-@app.post('/api/analyze', response_model=AnalyzeResponse)
-def analyze_video(request: AnalyzeRequest):
-    """
-    Main endpoint: fetch YouTube comments and predict sentiment.
+def _comment_rows(result) -> List[Dict]:
+    return [
+        CommentItem(
+            index=i,
+            text=cp.text,
+            likes=cp.likes,
+            published=cp.published,
+            label=cp.sentiment,
+            confidence=cp.confidence,
+            scores=cp.scores,
+            language=cp.language,
+        ).model_dump()
+        for i, cp in enumerate(result.comment_predictions)
+    ]
 
-    Body:
-        {
-            "url": "https://youtube.com/watch?v=...",
-            "max_comments": 500,
-            "model": "ensemble"
-        }
+
+def run_analysis(
+    request: AnalyzeRequest,
+    on_started: Optional[Callable[[Dict], None]] = None,
+    on_progress: Optional[Callable[[str, Dict], None]] = None,
+    should_stop: Optional[Callable[[], bool]] = None,
+) -> Tuple[AnalyzeResponse, List[Dict]]:
+    """
+    Fetch comments and classify them; shared by POST /api/analyze and jobs.
+
+    on_started(info): once the video's details are known.
+    on_progress(event, counts): 'fetched' / 'classified' after each page, with
+        fetched, classified, skipped, target and total_on_video.
+    should_stop(): True to cancel (raises predictor.AnalysisCancelled).
+    Errors are raised as HTTPException with safe messages.
     """
     from src.config import COMMENT_ORDER, FETCH_TIMEOUT_SECONDS
     from src.youtube_fetcher import (
@@ -201,6 +236,27 @@ def analyze_video(request: AnalyzeRequest):
     order = request.order or COMMENT_ORDER  # 'relevance' (top) or 'time' (latest)
     predictor = get_predictor()
     stop_reason, stop_msg = 'demo', None
+    meta: Dict = {}
+
+    def started(metadata: Dict) -> None:
+        meta.update(metadata)
+        if on_started is not None:
+            on_started(
+                {
+                    'video_id': metadata.get('video_id', ''),
+                    'video_title': metadata.get('title', 'Unknown'),
+                    'channel': metadata.get('channel', 'Unknown'),
+                    'thumbnail': metadata.get('thumbnail', ''),
+                    'total_comments_video': metadata.get('comment_count', 0),
+                    'target': max_n,
+                    'comment_order': 'demo' if DEMO_MODE else order,
+                    'is_demo': DEMO_MODE,
+                }
+            )
+
+    def progress(event: str, counts: Dict) -> None:
+        if on_progress is not None:
+            on_progress(event, {**counts, 'target': max_n, 'total_on_video': meta.get('comment_count', 0)})
 
     try:
         if DEMO_MODE:
@@ -208,13 +264,12 @@ def analyze_video(request: AnalyzeRequest):
             # attached so results can't be mistaken for a real analysis.
             logger.info('[API] DEMO_MODE — using canned demo comments')
             comments, metadata = fetch_comments_mock(n=max_n)
-            result = predictor.analyze_video(comments, metadata, mode=request.model)
-        elif not YOUTUBE_API_KEY:
-            raise HTTPException(
-                status_code=503,
-                detail='The server has no YouTube API key configured. '
-                'Set YOUTUBE_API_KEY (or DEMO_MODE=true for canned demo data).',
+            started(metadata)
+            result = predictor.analyze_video(
+                comments, metadata, mode=request.model, on_progress=progress, should_stop=should_stop
             )
+        elif not YOUTUBE_API_KEY:
+            raise HTTPException(status_code=503, detail=NO_KEY_MESSAGE)
         else:
             job = fetch_comments_pipelined(
                 video_id=video_id,
@@ -224,8 +279,14 @@ def analyze_video(request: AnalyzeRequest):
                 order=order,
             )
             job.metadata['video_id'] = video_id
+            started(job.metadata)
             result = predictor.analyze_video_pipelined(
-                job.pages, job.metadata, mode=request.model, on_stop=job.stop
+                job.pages,
+                job.metadata,
+                mode=request.model,
+                on_stop=job.stop,
+                on_progress=progress,
+                should_stop=should_stop,
             )
             status = dict(job.status)
             if result.consumer_timed_out:
@@ -233,7 +294,7 @@ def analyze_video(request: AnalyzeRequest):
             stop_reason = status.get('stop_reason') or 'all_fetched'
             stop_msg = stop_message(status, job.metadata, FETCH_TIMEOUT_SECONDS)
 
-    except HTTPException:
+    except (HTTPException, AnalysisCancelled):
         raise
     except NoValidCommentsError as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -252,7 +313,7 @@ def analyze_video(request: AnalyzeRequest):
         f'Model: {result.model_used}'
     )
 
-    return AnalyzeResponse(
+    response = AnalyzeResponse(
         success=True,
         video_id=result.video_id,
         video_title=result.video_title,
@@ -283,6 +344,194 @@ def analyze_video(request: AnalyzeRequest):
         stop_reason=stop_reason,
         stop_message=stop_msg,
         ml_model_version=getattr(predictor, 'ml_version', None),
+    )
+    return response, _comment_rows(result)
+
+
+NO_KEY_MESSAGE = (
+    'The server has no YouTube API key configured. '
+    'Set YOUTUBE_API_KEY (or DEMO_MODE=true for canned demo data).'
+)
+
+
+# NOTE: a plain `def` on purpose (audit BE-01). FastAPI runs sync endpoints
+# in a worker thread, so a long analysis does not block the event loop
+# (and /api/health keeps answering).
+@app.post('/api/analyze', response_model=AnalyzeResponse)
+def analyze_video(request: AnalyzeRequest):
+    """
+    Fetch YouTube comments and predict sentiment; answers when done.
+    The browser UI uses POST /api/jobs instead, for live progress.
+
+    Body: {"url": "https://youtube.com/watch?v=...", "max_comments": 500, "model": "auto"}
+    """
+    response, comments = run_analysis(request)
+    job = JOBS.add_finished(response.model_dump(), comments)  # for /api/jobs/{id}/comments
+    job.result['job_id'] = response.job_id = job.id
+    return response
+
+
+# ── Jobs: live progress over Server-Sent Events ───────────────────────────
+def _run_job(job: Job, request: AnalyzeRequest) -> None:
+    try:
+        response, comments = run_analysis(
+            request,
+            on_started=lambda info: job.emit('started', info),
+            on_progress=job.emit,
+            should_stop=job.cancel_event.is_set,
+        )
+    except AnalysisCancelled:
+        logger.info(f'[Job {job.id[:6]}] cancelled')
+        job.emit('cancelled', {'message': 'Analysis cancelled.'})
+        return
+    except HTTPException as e:
+        job.fail(e.status_code, scrub_secrets(str(e.detail)))
+        return
+    except Exception:
+        request_id = uuid.uuid4().hex[:8]
+        logger.exception(f'Unhandled exception in job [request_id={request_id}]')
+        job.fail(500, f'Internal server error (request_id={request_id})')
+        return
+    result = response.model_dump()
+    result['job_id'] = job.id
+    job.finish(result, comments)
+
+
+def _get_job(job_id: str) -> Job:
+    job = JOBS.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail='Unknown or expired job.')
+    return job
+
+
+@app.post('/api/jobs', response_model=JobCreated, status_code=202)
+def create_job(request: AnalyzeRequest):
+    """Start an analysis in the background; follow it at events_url."""
+    from src.youtube_fetcher import extract_video_id
+
+    # Fail fast on errors that need no fetch.
+    if not extract_video_id(request.url):
+        raise HTTPException(status_code=400, detail='Invalid YouTube URL.')
+    if not DEMO_MODE and not YOUTUBE_API_KEY:
+        raise HTTPException(status_code=503, detail=NO_KEY_MESSAGE)
+    try:
+        job = JOBS.submit(lambda job: _run_job(job, request))
+    except JobsBusy:
+        raise HTTPException(
+            status_code=429, detail='The server is busy with other analyses. Please try again in a minute.'
+        )
+    return JobCreated(
+        job_id=job.id,
+        events_url=f'/api/jobs/{job.id}/events',
+        comments_url=f'/api/jobs/{job.id}/comments',
+    )
+
+
+SSE_POLL_S = 0.2
+SSE_KEEPALIVE_S = 15.0
+
+
+@app.get('/api/jobs/{job_id}/events')
+async def job_events(job_id: str, request: Request):
+    """
+    Server-Sent Events. Event types: started, fetched, classified (progress
+    counts), then one of done (the full result), failed ({status, error}) or
+    cancelled. Each event has an id; a reconnecting client sends Last-Event-ID
+    and gets only the events after it.
+    """
+    job = _get_job(job_id)
+    try:
+        first = int(request.headers.get('last-event-id', '-1')) + 1
+    except ValueError:
+        first = 0
+
+    async def stream():
+        nxt, last_sent = first, time.monotonic()
+        yield 'retry: 3000\n\n'
+        while True:
+            events = job.events_since(nxt)
+            for eid, name, data in events:
+                yield f'id: {eid}\nevent: {name}\ndata: {json.dumps(data)}\n\n'
+                nxt = eid + 1
+            if events:
+                last_sent = time.monotonic()
+            elif job.finished:
+                return
+            elif time.monotonic() - last_sent > SSE_KEEPALIVE_S:
+                yield ': keep-alive\n\n'
+                last_sent = time.monotonic()
+            if await request.is_disconnected():
+                return
+            if not events:
+                await asyncio.sleep(SSE_POLL_S)
+
+    return StreamingResponse(
+        stream(),
+        media_type='text/event-stream',
+        headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'},
+    )
+
+
+@app.get('/api/jobs/{job_id}')
+def job_status(job_id: str):
+    """State, latest progress counts, and the result once done (for clients without SSE)."""
+    job = _get_job(job_id)
+    progress = next(
+        (d for _, name, d in reversed(job.events_since(0)) if name in ('fetched', 'classified')), None
+    )
+    return {
+        'success': True,
+        'job_id': job.id,
+        'state': job.state,
+        'progress': progress,
+        'result': job.result,
+        'error': job.error,
+    }
+
+
+@app.delete('/api/jobs/{job_id}', status_code=202)
+def cancel_job(job_id: str):
+    job = _get_job(job_id)
+    if not job.finished:
+        job.cancel()
+    return {'success': True, 'job_id': job.id, 'state': job.state}
+
+
+@app.get('/api/jobs/{job_id}/comments', response_model=CommentsPage)
+def job_comments(
+    job_id: str,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    label: Optional[str] = Query(None, pattern='^(negative|neutral|positive)$'),
+    language: Optional[str] = Query(None, max_length=20),
+    sort: str = Query('original', pattern='^(original|likes|confidence)$'),
+):
+    """
+    Per-comment results of a finished job. Only classified comments are listed
+    (skipped ones are counted in the result's `skipped`). sort=likes and
+    sort=confidence are descending; 'original' is the order YouTube returned.
+    """
+    job = _get_job(job_id)
+    if job.state != 'done':
+        raise HTTPException(status_code=409, detail=f'No results: the job is {job.state}.')
+    rows = job.comments
+    if label:
+        rows = [r for r in rows if r['label'] == label]
+    if language:
+        rows = [r for r in rows if r['language'] == language]
+    if sort == 'likes':
+        rows = sorted(rows, key=lambda r: (-r['likes'], r['index']))
+    elif sort == 'confidence':
+        rows = sorted(rows, key=lambda r: (-r['confidence'], r['index']))
+    total = len(rows)
+    start = (page - 1) * page_size
+    return CommentsPage(
+        job_id=job.id,
+        total=total,
+        page=page,
+        page_size=page_size,
+        pages=max(1, -(-total // page_size)),
+        items=rows[start : start + page_size],
     )
 
 

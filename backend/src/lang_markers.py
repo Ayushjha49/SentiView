@@ -43,6 +43,32 @@ _TOKEN_RE = re.compile(r"[a-z]+(?:'[a-z]+)?")
 
 
 @lru_cache(maxsize=50_000)
+def guess_language(text: str) -> str:
+    """
+    Rough per-comment language tag from the word lists above, using the gold
+    set's tags: 'en', 'ne_rom', 'ne_en_mix', 'hi_rom' (Hinglish, mixed or not),
+    'other' (Devanagari or other scripts) or 'unknown' (no marker word).
+
+    A heuristic for filtering and display, not a trained language detector.
+    """
+    if any(c.isalpha() and ord(c) > 0x024F for c in text):  # beyond Latin Extended
+        latin = sum(c.isascii() and c.isalpha() for c in text)
+        if latin < 3:
+            return 'other'
+    tokens = [t.replace("'", '') for t in _TOKEN_RE.findall(text.lower())]
+    ne = sum(t in NEPALI for t in tokens)
+    hi = sum(t in HINDI for t in tokens)
+    en = sum(t in ENGLISH for t in tokens)
+    if ne == hi == en == 0:
+        return 'unknown'
+    if ne == 0 and hi == 0:
+        return 'en'
+    if hi > ne:
+        return 'hi_rom'
+    return 'ne_en_mix' if en >= max(ne, 2) else 'ne_rom'
+
+
+@lru_cache(maxsize=50_000)
 def is_supported_language(text: str) -> bool:
     """
     True if the comment looks like English, Romanized Nepali or Romanized

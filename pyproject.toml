@@ -28,7 +28,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["src", "app", "predictor", "schemas"]
+known-first-party = ["src", "app", "predictor", "schemas", "jobs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

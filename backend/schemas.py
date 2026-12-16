@@ -10,12 +10,16 @@ from pydantic import BaseModel, field_validator
 
 from src.config import MAX_COMMENTS  # single source for the limit (audit BE-06)
 
+MODEL_CHOICES = ('auto', 'transformer', 'ensemble', 'ml', 'dl')  # = predictor.MODES
+
 
 # ── Request ────────────────────────────────────────────────────────────────
 class AnalyzeRequest(BaseModel):
     url: str
     max_comments: int = 1000
-    model: str = 'ensemble'  # 'ml', 'dl', 'ensemble'
+    # 'auto' = the Stage 4 transformer if loaded, else the ML + DL ensemble.
+    # 'transformer', 'ensemble', 'ml', 'dl' force one model.
+    model: str = 'auto'
     # 'relevance' = top comments (YouTube caps these at roughly 1,200),
     # 'time' = latest comments. None = the server default (config.COMMENT_ORDER).
     order: Optional[str] = None
@@ -28,8 +32,8 @@ class AnalyzeRequest(BaseModel):
     @field_validator('model')
     @classmethod
     def validate_model(cls, v):
-        if v not in ('ml', 'dl', 'ensemble'):
-            raise ValueError("model must be 'ml', 'dl', or 'ensemble'")
+        if v not in MODEL_CHOICES:
+            raise ValueError(f"model must be one of {', '.join(MODEL_CHOICES)}")
         return v
 
     @field_validator('order')
@@ -76,6 +80,37 @@ class AnalyzeResponse(BaseModel):
     )
     stop_message: Optional[str] = None  # plain-language explanation when partial
     ml_model_version: Optional[str] = None
+    # Per-comment results: GET /api/jobs/{job_id}/comments (paginated).
+    job_id: Optional[str] = None
+
+
+# ── Jobs (progress over Server-Sent Events) ─────────────────────────────────
+class JobCreated(BaseModel):
+    success: bool = True
+    job_id: str
+    events_url: str  # text/event-stream: started, fetched, classified, done | failed | cancelled
+    comments_url: str
+
+
+class CommentItem(BaseModel):
+    index: int  # position in the analysed sample (fetch order)
+    text: str
+    likes: int
+    published: str  # ISO 8601 from YouTube; '' for demo comments
+    label: str  # negative | neutral | positive
+    confidence: float  # top class probability (uncalibrated)
+    scores: Dict[str, float]
+    language: str  # en | ne_rom | ne_en_mix | hi_rom | other | unknown (word-list heuristic)
+
+
+class CommentsPage(BaseModel):
+    success: bool = True
+    job_id: str
+    total: int  # matching comments (after filters)
+    page: int
+    page_size: int
+    pages: int
+    items: List[CommentItem]
 
 
 class ErrorResponse(BaseModel):
@@ -88,4 +123,6 @@ class HealthResponse(BaseModel):
     status: str
     models_loaded: List[str]
     ml_model_version: Optional[str] = None
+    default_model: Optional[str] = None  # what model='auto' uses now
+    transformer_error: Optional[str] = None  # set when ONNX_MODEL is configured but did not load
     version: str = '1.0.0'

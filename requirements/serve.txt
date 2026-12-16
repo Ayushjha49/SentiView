@@ -20,4 +20,8 @@ pydantic==2.12.5
 python-dotenv==1.2.2
 requests==2.32.5
 
+# ── Stage 4 transformer served with ONNX (src/onnx_model.py; no torch) ──
+onnxruntime==1.32.0
+tokenizers==0.23.3
+
 # ── Text ──────────────────────────────────────────────────────────────────
