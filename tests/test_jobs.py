@@ -106,7 +106,16 @@ def test_comments_are_paginated_and_filterable(demo_client):
     assert (body['total'], body['page'], body['pages'], len(body['items'])) == (250, 2, 3, 100)
     item = body['items'][0]
     assert item['index'] == 100
-    assert set(item) == {'index', 'text', 'likes', 'published', 'label', 'confidence', 'scores', 'language'}
+    assert set(item) == {
+        'index',
+        'text',
+        'likes',
+        'published',
+        'label',
+        'confidence',
+        'scores',
+        'language_approx',
+    }
     assert abs(sum(item['scores'].values()) - 1) < 1e-3
 
     neg = demo_client.get(
@@ -118,8 +127,10 @@ def test_comments_are_paginated_and_filterable(demo_client):
     likes = [i['likes'] for i in by_likes]
     assert likes == sorted(likes, reverse=True)
 
-    en = demo_client.get(f'/api/jobs/{job_id}/comments', params={'language': 'en', 'page_size': 200}).json()
-    assert {i['language'] for i in en['items']} == {'en'}
+    en = demo_client.get(
+        f'/api/jobs/{job_id}/comments', params={'language_approx': 'en', 'page_size': 200}
+    ).json()
+    assert {i['language_approx'] for i in en['items']} == {'en'}
 
 
 def test_comment_page_size_is_capped(demo_client):
