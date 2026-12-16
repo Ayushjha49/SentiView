@@ -198,6 +198,7 @@ def analyze_video(request: AnalyzeRequest):
         raise HTTPException(status_code=400, detail='Invalid YouTube URL.')
 
     max_n     = request.max_comments          # already clamped to config.MAX_COMMENTS
+    order     = request.order or COMMENT_ORDER  # 'relevance' (top) or 'time' (latest)
     predictor = get_predictor()
     stop_reason, stop_msg = 'demo', None
 
@@ -220,7 +221,7 @@ def analyze_video(request: AnalyzeRequest):
                 api_key       = YOUTUBE_API_KEY,
                 max_comments  = max_n,
                 fetch_timeout = FETCH_TIMEOUT_SECONDS,  # 0 = no limit
-                order         = COMMENT_ORDER,
+                order         = order,
             )
             job.metadata['video_id'] = video_id
             result = predictor.analyze_video_pipelined(job.pages, job.metadata, mode=request.model,
@@ -275,7 +276,7 @@ def analyze_video(request: AnalyzeRequest):
         top_negative          = result.top_negative,
         processing_time_s     = round(total_elapsed, 2),
         model_used            = result.model_used,
-        comment_order         = 'demo' if DEMO_MODE else COMMENT_ORDER,
+        comment_order         = 'demo' if DEMO_MODE else order,
         is_demo               = DEMO_MODE,
         partial               = stop_reason in PARTIAL_REASONS,
         stop_reason           = stop_reason,

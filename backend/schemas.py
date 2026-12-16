@@ -15,6 +15,9 @@ class AnalyzeRequest(BaseModel):
     url        : str
     max_comments: int = 1000
     model      : str  = 'ensemble'   # 'ml', 'dl', 'ensemble'
+    # 'relevance' = top comments (YouTube caps these at roughly 1,200),
+    # 'time' = latest comments. None = the server default (config.COMMENT_ORDER).
+    order      : Optional[str] = None
 
     @field_validator('max_comments')
     @classmethod
@@ -26,6 +29,13 @@ class AnalyzeRequest(BaseModel):
     def validate_model(cls, v):
         if v not in ('ml', 'dl', 'ensemble'):
             raise ValueError("model must be 'ml', 'dl', or 'ensemble'")
+        return v
+
+    @field_validator('order')
+    @classmethod
+    def validate_order(cls, v):
+        if v is not None and v not in ('relevance', 'time'):
+            raise ValueError("order must be 'relevance' or 'time'")
         return v
 
 
