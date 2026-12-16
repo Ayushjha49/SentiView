@@ -1,0 +1,8 @@
+# CI: tests + lint. Serving deps (TensorFlow is needed by two predictor tests),
+# no training stack (torch/transformers) and no model files.
+-r serve.txt
+
+pytest==8.4.2
+httpx==0.28.1           # required by fastapi.testclient
+ruff==0.17.7
+black==26.12.0

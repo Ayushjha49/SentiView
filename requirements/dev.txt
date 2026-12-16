@@ -1,5 +1,4 @@
 # Development / test dependencies (includes everything needed to train and serve).
 -r train.txt
+-r ci.txt               # pytest, httpx, ruff, black
 
-pytest==8.4.2
-httpx==0.28.1           # required by fastapi.testclient
