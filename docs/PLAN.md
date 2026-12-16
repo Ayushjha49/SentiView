@@ -275,6 +275,11 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 
 **Acceptance:** Lighthouse (mobile) accessibility ≥95, SEO ≥90; axe DevTools shows no serious issues; manual check at 360 px and 1440 px; `npm run build` has no warnings. **Effort:** M.
 
+### Stage 7a — model-independent part (branch `stage-7a-frontend`, 2026-12-16)
+- Done: 7.1 (subtitle, how-it-works line, example videos EN/NE/HI, plain tags); 7.2 without time estimates (API takes `order`; Top 200/500/All ~1,200, Latest 500/2,000/5,000/20,000); 7.5 URL check as you type (shared test cases with the backend) and safe error parsing; 7.6 on the landing page (labels, keyboard, focus, `lang`, skip link, reduced motion, contrast, 360 px).
+- axe (360 px and 1440 px): no issues on the landing page except low-contrast subtitles in the model selector, left for 7.4.
+- Waiting for Stage 4/5: model choice and labels (7.4), time estimates (7.2), progress bar (7.3). Not started: 7.7, 7.8, Lighthouse run.
+
 ## Stage 8 — Testing & code quality (`stage-8-quality`)
 - [ ] 8.1 TS-01: pytest unit tests (cleaner incl. negation/spam/emoji, URL parsing, aggregation, sample selection, error mapping) and API tests with YouTube mocked (`respx`/`responses`); target ≥80% coverage on the package.
 - [ ] 8.2 TS-02: gold-set regression test: fails if macro-F1 drops >1 pp below the recorded value (marked `slow`, runs on demand/CI with cached model).
@@ -283,6 +288,9 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 8.5 CQ-06: type hints + mypy on the package.
 
 **Acceptance:** `pytest -q` green; `ruff check . && black --check .` clean; `npm run lint` clean; CI green on a PR. **Effort:** M.
+
+### Stage 8 basics (branch `stage-7a-frontend`, 2026-12-16)
+- 8.3 partly done: ruff + black (`pyproject.toml`, line length 110), eslint + prettier, `.github/workflows/ci.yml` (lint + tests on every push; installs `requirements/ci.txt`, no models). Whole repo formatted in one commit; before merging another branch, run `ruff check --fix . && black .` on it to avoid format conflicts. Not done: pre-commit, 8.1/8.2/8.4/8.5.
 
 ## Stage 9 — Deployment & docs (`stage-9-deploy`)
 - [ ] 9.1 DO-01: Dockerfiles (slim CPU backend with ONNX runtime; Next.js standalone) + docker-compose. **Docker images need ~2–4 GB of disk, so free space first (DO-04).**
