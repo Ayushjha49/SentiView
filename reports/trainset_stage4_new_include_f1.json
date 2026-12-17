@@ -6,31 +6,31 @@
     "frac": 1.0,
     "seed": 42
   },
-  "rows": 25709,
-  "train": 23138,
-  "val": 2571,
+  "rows": 45308,
+  "train": 40777,
+  "val": 4531,
   "origin": {
-    "api": 7954,
+    "api": 27553,
     "self": 15795,
     "hard_en": 1960
   },
-  "synthetic_flagged_rows_in_set_before_filter": 1033,
+  "synthetic_flagged_rows_in_set_before_filter": 1034,
   "dropped": {
-    "label_mixed": 594,
-    "label_skip": 74
+    "label_mixed": 933,
+    "label_skip": 174
   },
   "label_by_lang_train": {
     "ALL": {
-      "n": 23138,
-      "negative": "6437 (28%)",
-      "neutral": "7690 (33%)",
-      "positive": "9011 (39%)"
+      "n": 40777,
+      "negative": "10093 (25%)",
+      "neutral": "13400 (33%)",
+      "positive": "17284 (42%)"
     },
     "en": {
-      "n": 9009,
-      "negative": "1825 (20%)",
-      "neutral": "3564 (40%)",
-      "positive": "3620 (40%)"
+      "n": 26648,
+      "negative": "5481 (21%)",
+      "neutral": "9274 (35%)",
+      "positive": "11893 (45%)"
     },
     "hi_rom": {
       "n": 1791,
@@ -59,16 +59,16 @@
   },
   "label_by_lang_val": {
     "ALL": {
-      "n": 2571,
-      "negative": "715 (28%)",
-      "neutral": "855 (33%)",
-      "positive": "1001 (39%)"
+      "n": 4531,
+      "negative": "1121 (25%)",
+      "neutral": "1489 (33%)",
+      "positive": "1921 (42%)"
     },
     "en": {
-      "n": 1001,
-      "negative": "203 (20%)",
-      "neutral": "396 (40%)",
-      "positive": "402 (40%)"
+      "n": 2961,
+      "negative": "609 (21%)",
+      "neutral": "1030 (35%)",
+      "positive": "1322 (45%)"
     },
     "hi_rom": {
       "n": 199,
@@ -95,5 +95,5 @@
       "positive": "0 (0%)"
     }
   },
-  "min_class_share_train": 0.278
+  "min_class_share_train": 0.248
 }
