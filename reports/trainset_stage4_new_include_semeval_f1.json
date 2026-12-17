@@ -1,0 +1,235 @@
+{
+  "name": "stage4_new_include_semeval_f1",
+  "args": {
+    "labels": "new",
+    "synthetic": "include",
+    "frac": 1.0,
+    "semeval": true,
+    "seed": 42
+  },
+  "rows": 54045,
+  "train": 48642,
+  "val": 5403,
+  "origin": {
+    "api": 27553,
+    "self": 15795,
+    "semeval_self": 8737,
+    "hard_en": 1960
+  },
+  "synthetic_flagged_rows_in_set_before_filter": 1034,
+  "dropped": {
+    "label_mixed": 933,
+    "label_skip": 174
+  },
+  "cleaning": "backend/src/onnx_model.normalise (same as serving)",
+  "semeval": {
+    "input": {
+      "semeval_keep": 2849,
+      "semeval_self": 9193,
+      "total": 12042
+    },
+    "dropped": {
+      "owner_spotcheck_corrected": 2,
+      "label_mixed": 22,
+      "label_skip": 1,
+      "duplicate": 334,
+      "duplicate_conflicting_labels": 54,
+      "hinglish_balance_semeval_keep": 2767,
+      "hinglish_balance_semeval_self": 127
+    },
+    "kept": {
+      "semeval_self": 8737
+    },
+    "label_by_lang_without_semeval": {
+      "ALL": {
+        "n": 45308,
+        "negative": "11214 (25%)",
+        "neutral": "14889 (33%)",
+        "positive": "19205 (42%)"
+      },
+      "en": {
+        "n": 29609,
+        "negative": "6090 (21%)",
+        "neutral": "10304 (35%)",
+        "positive": "13215 (45%)"
+      },
+      "hi_rom": {
+        "n": 1990,
+        "negative": "874 (44%)",
+        "neutral": "681 (34%)",
+        "positive": "435 (22%)"
+      },
+      "ne_en_mix": {
+        "n": 5295,
+        "negative": "1400 (26%)",
+        "neutral": "1501 (28%)",
+        "positive": "2394 (45%)"
+      },
+      "ne_rom": {
+        "n": 8404,
+        "negative": "2845 (34%)",
+        "neutral": "2398 (29%)",
+        "positive": "3161 (38%)"
+      },
+      "other": {
+        "n": 10,
+        "negative": "5 (50%)",
+        "neutral": "5 (50%)",
+        "positive": "0 (0%)"
+      }
+    },
+    "label_by_lang_before_balance": {
+      "ALL": {
+        "n": 56939,
+        "negative": "18013 (32%)",
+        "neutral": "17230 (30%)",
+        "positive": "21696 (38%)"
+      },
+      "en": {
+        "n": 29652,
+        "negative": "6092 (21%)",
+        "neutral": "10315 (35%)",
+        "positive": "13245 (45%)"
+      },
+      "hi_rom": {
+        "n": 13479,
+        "negative": "7657 (57%)",
+        "neutral": "2960 (22%)",
+        "positive": "2862 (21%)"
+      },
+      "ne_en_mix": {
+        "n": 5295,
+        "negative": "1400 (26%)",
+        "neutral": "1501 (28%)",
+        "positive": "2394 (45%)"
+      },
+      "ne_rom": {
+        "n": 8404,
+        "negative": "2845 (34%)",
+        "neutral": "2398 (29%)",
+        "positive": "3161 (38%)"
+      },
+      "other": {
+        "n": 109,
+        "negative": "19 (17%)",
+        "neutral": "56 (51%)",
+        "positive": "34 (31%)"
+      }
+    },
+    "label_by_lang_after_balance": {
+      "ALL": {
+        "n": 54045,
+        "negative": "15119 (28%)",
+        "neutral": "17230 (32%)",
+        "positive": "21696 (40%)"
+      },
+      "en": {
+        "n": 29652,
+        "negative": "6092 (21%)",
+        "neutral": "10315 (35%)",
+        "positive": "13245 (45%)"
+      },
+      "hi_rom": {
+        "n": 10585,
+        "negative": "4763 (45%)",
+        "neutral": "2960 (28%)",
+        "positive": "2862 (27%)"
+      },
+      "ne_en_mix": {
+        "n": 5295,
+        "negative": "1400 (26%)",
+        "neutral": "1501 (28%)",
+        "positive": "2394 (45%)"
+      },
+      "ne_rom": {
+        "n": 8404,
+        "negative": "2845 (34%)",
+        "neutral": "2398 (29%)",
+        "positive": "3161 (38%)"
+      },
+      "other": {
+        "n": 109,
+        "negative": "19 (17%)",
+        "neutral": "56 (51%)",
+        "positive": "34 (31%)"
+      }
+    }
+  },
+  "label_by_lang_train": {
+    "ALL": {
+      "n": 48642,
+      "negative": "13608 (28%)",
+      "neutral": "15506 (32%)",
+      "positive": "19528 (40%)"
+    },
+    "en": {
+      "n": 26687,
+      "negative": "5483 (21%)",
+      "neutral": "9283 (35%)",
+      "positive": "11921 (45%)"
+    },
+    "hi_rom": {
+      "n": 9527,
+      "negative": "4287 (45%)",
+      "neutral": "2664 (28%)",
+      "positive": "2576 (27%)"
+    },
+    "ne_en_mix": {
+      "n": 4766,
+      "negative": "1260 (26%)",
+      "neutral": "1351 (28%)",
+      "positive": "2155 (45%)"
+    },
+    "ne_rom": {
+      "n": 7564,
+      "negative": "2561 (34%)",
+      "neutral": "2158 (29%)",
+      "positive": "2845 (38%)"
+    },
+    "other": {
+      "n": 98,
+      "negative": "17 (17%)",
+      "neutral": "50 (51%)",
+      "positive": "31 (32%)"
+    }
+  },
+  "label_by_lang_val": {
+    "ALL": {
+      "n": 5403,
+      "negative": "1511 (28%)",
+      "neutral": "1724 (32%)",
+      "positive": "2168 (40%)"
+    },
+    "en": {
+      "n": 2965,
+      "negative": "609 (21%)",
+      "neutral": "1032 (35%)",
+      "positive": "1324 (45%)"
+    },
+    "hi_rom": {
+      "n": 1058,
+      "negative": "476 (45%)",
+      "neutral": "296 (28%)",
+      "positive": "286 (27%)"
+    },
+    "ne_en_mix": {
+      "n": 529,
+      "negative": "140 (26%)",
+      "neutral": "150 (28%)",
+      "positive": "239 (45%)"
+    },
+    "ne_rom": {
+      "n": 840,
+      "negative": "284 (34%)",
+      "neutral": "240 (29%)",
+      "positive": "316 (38%)"
+    },
+    "other": {
+      "n": 11,
+      "negative": "2 (18%)",
+      "neutral": "6 (55%)",
+      "positive": "3 (27%)"
+    }
+  },
+  "min_class_share_train": 0.28
+}

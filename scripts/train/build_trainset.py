@@ -2,13 +2,16 @@
 build_trainset.py: the Stage 4 fine-tuning set from the Stage 2b relabels.
 
     venv/bin/python scripts/train/build_trainset.py [--labels new|old]
-        [--synthetic include|exclude] [--frac 1.0] [--seed 42]
+        [--synthetic include|exclude] [--semeval] [--frac 1.0] [--seed 42]
 
 Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
   - in-session labels (Romanized Nepali / NE-EN mix / Hinglish), self_labels.jsonl
   - API labels at confidence >= 0.9 (English and unclear rows), api_labels.jsonl
   - the hard-English sample (low-confidence API rows relabelled in-session),
     hard_en_labels.jsonl; these replace the API label for the same row
+  - with --semeval: SemEval-2020 SentiMix Hinglish tweets (data/external/semeval2020/,
+    scripts/data/semeval_hinglish.py): the "keep" group (SemEval and MuRIL both negative)
+    and the in-session relabels of the rest, with the owner's spot-check corrections
 Labels "mixed" and "skip" are dropped (three classes; a mixed class is decided
 in Stage 4.5). --labels old keeps the same rows but uses the original CSV label,
 for the old-vs-new comparison.
@@ -16,6 +19,19 @@ for the old-vs-new comparison.
 Language per row: the in-session annotator's tag for in-session and
 hard-English rows; "en" for API rows (the router sent only English or unclear
 rows there; the API annotator's own tag is unreliable, see RELABEL_PLAN.md).
+
+Text: every row goes through backend/src/onnx_model.normalise, the cleaning the
+server applies to YouTube comments (URLs, @mentions, "#", leading RT, trailing "…"
+removed; lowercase), so the CSV is exactly what the model sees at inference. Rows
+left empty are dropped. Tweets also get a SemEval-only repair first (handles split by
+the dataset's tokeniser are rejoined so they are removed whole; broken URL stubs such
+as "https // t. c …" removed), then tweets under 3 words are dropped and tweets are
+de-duplicated (normalised text; groups with conflicting labels dropped; tweets
+matching an existing training row dropped).
+
+Hinglish balance (with --semeval): the hi_rom negative share is capped at
+HI_NEG_CAP by dropping random SemEval negatives, the "keep" group first, so the
+model does not learn "Hinglish = negative". YouTube rows are never dropped.
 
 Validation split (for early stopping and thresholds): 10 % of the rows,
 stratified by language x label, seeded. It comes from training data only;
@@ -32,24 +48,29 @@ import argparse
 import csv
 import json
 import random
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts' / 'relabel'))
+sys.path.insert(0, str(ROOT / 'backend'))
 from api_annotate import KEEP_CONFIDENCE, production_labels  # noqa: E402
 from common import RELABEL, gold_rows, read_jsonl, scope_rows, text_of  # noqa: E402
+
+from src.onnx_model import normalise as model_text  # noqa: E402  (same cleaning as the server)
 
 OUT_DIR = ROOT / 'data' / 'train'
 SYNTH = ROOT / 'reports' / 'synthetic_flags_v1.csv'
 CLASSES = ['negative', 'neutral', 'positive']
 VAL_SHARE = 0.10
+SEMEVAL = ROOT / 'data' / 'external' / 'semeval2020'  # third-party text: gitignored
+MIN_TWEET_WORDS = 3
+HI_NEG_CAP = 0.45
 
 
 def norm(text):
-    import re
-
     return ' '.join(re.sub(r'[^\w]+', ' ', str(text).lower()).split())
 
 
@@ -64,6 +85,86 @@ def collect():
     for r in read_jsonl(RELABEL / 'hard_en_labels.jsonl'):
         rows[(r['source'], str(r['ref']))] = {'label': r['sentiment'], 'lang': r['lang'], 'origin': 'hard_en'}
     return rows
+
+
+def semeval_repair(text):
+    """SemEval-only: undo the dataset tokeniser's damage before the shared cleaning."""
+    s, prev = text, None
+    while s != prev:  # '@_ name', '@name __ x', '@__ r _____ k' -> one handle
+        prev = s
+        s = re.sub(r'(@\w*_)\s+(\w)', r'\1\2', s)
+        s = re.sub(r'(@\w+)\s+(_+)(?=[\s\w]|$)', r'\1\2', s)
+    s = re.sub(r'\bhttps?\s*/[\s/\w.]*?…?\s*$', ' ', s)  # truncated URL stub at the end
+    s = re.sub(r'\b(?:you)?tu\.?\s*be\s*/\s*\S+', ' ', s)  # 'u. be / id'
+    return s
+
+
+def n_words(text):
+    return sum(1 for w in text.split() if re.search(r'\w', w))
+
+
+def collect_semeval():
+    """({('semeval', uid): row}, Counter of drops, input counts). Text already cleaned."""
+    tweets = {r['uid']: r['text'] for r in read_jsonl(SEMEVAL / 'tweets.jsonl')}
+    owner = {
+        r['item_id'][2:]: r['sentiment']
+        for r in read_jsonl(SEMEVAL / 'spotcheck_owner.jsonl')
+        if r['verdict'] != 'correct'
+    }
+    rows = {}
+    for r in csv.DictReader((SEMEVAL / 'keep.csv').open()):
+        rows[('semeval', r['uid'])] = {'label': 'negative', 'lang': 'hi_rom', 'origin': 'semeval_keep'}
+    for r in read_jsonl(SEMEVAL / 'self_labels.jsonl'):
+        rows[('semeval', str(r['ref']))] = {
+            'label': owner.get(str(r['ref']), r['sentiment']),
+            'lang': r['lang'],
+            'origin': 'semeval_self',
+        }
+    n_in = Counter(v['origin'] for v in rows.values())
+    dropped = Counter()
+    dropped['owner_spotcheck_corrected'] = sum(1 for u in owner if ('semeval', u) in rows)
+    for k in list(rows):
+        if rows[k]['label'] not in CLASSES:
+            dropped[f"label_{rows[k]['label']}"] += 1
+            del rows[k]
+            continue
+        rows[k]['text'] = model_text(semeval_repair(tweets[k[1]]))
+        if n_words(rows[k]['text']) < MIN_TWEET_WORDS:
+            dropped['under_3_words_after_cleaning'] += 1
+            del rows[k]
+    groups = defaultdict(list)
+    for k in sorted(rows, key=lambda k: int(k[1])):
+        groups[norm(rows[k]['text'])].append(k)
+    for ks in groups.values():
+        if len(ks) == 1:
+            continue
+        if len({rows[k]['label'] for k in ks}) > 1:
+            dropped['duplicate_conflicting_labels'] += len(ks)
+            drop = ks
+        else:
+            dropped['duplicate'] += len(ks) - 1
+            drop = ks[1:]
+        for k in drop:
+            del rows[k]
+    return rows, dropped, n_in
+
+
+def cap_hinglish_negatives(rows, rng):
+    """Drop random SemEval hi_rom negatives (keep group first) until hi_rom negatives <= HI_NEG_CAP."""
+    hi = [k for k in rows if rows[k]['lang'] == 'hi_rom']
+    neg = [k for k in hi if rows[k]['label'] == 'negative']
+    other = len(hi) - len(neg)
+    allowed = int(HI_NEG_CAP / (1 - HI_NEG_CAP) * other)
+    excess = max(0, len(neg) - allowed)
+    dropped = Counter()
+    for origin in ('semeval_keep', 'semeval_self'):
+        pool = sorted(k for k in neg if k in rows and rows[k]['origin'] == origin)
+        rng.shuffle(pool)
+        for k in pool[:excess]:
+            del rows[k]
+            dropped[f'hinglish_balance_{origin}'] += 1
+        excess -= min(excess, len(pool))
+    return dropped
 
 
 def stratified_take(keys, strata_of, share, rng):
@@ -82,6 +183,21 @@ def stratified_take(keys, strata_of, share, rng):
     return out
 
 
+def label_mix(rows):
+    by_lang = defaultdict(Counter)
+    for v in rows.values():
+        by_lang[v['lang']][v['label']] += 1
+        by_lang['ALL'][v['label']] += 1
+    return {
+        lang: {'n': sum(c.values()), **{lab: f'{c[lab]} ({c[lab] / sum(c.values()):.0%})' for lab in CLASSES}}
+        for lang, c in sorted(by_lang.items())
+    }
+
+
+def n_in_total(c):
+    return {**c, 'total': sum(c.values())}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--labels', choices=['new', 'old'], default='new')
@@ -89,6 +205,7 @@ def main():
     ap.add_argument(
         '--frac', type=float, default=1.0, help='stratified share of the training part (learning curve)'
     )
+    ap.add_argument('--semeval', action='store_true', help='add the SemEval-2020 Hinglish tweets')
     ap.add_argument('--seed', type=int, default=42)
     args = ap.parse_args()
 
@@ -114,7 +231,36 @@ def main():
             del rows[k]
         dropped['synthetic'] = n_synth
 
-    texts = {k: text_of(*k) for k in rows}
+    texts = {}
+    for k in list(rows):
+        texts[k] = model_text(text_of(*k))
+        if not texts[k]:
+            dropped['empty_after_cleaning'] += 1
+            del rows[k]
+    texts = {k: texts[k] for k in rows}
+    mix_without_semeval = label_mix(rows)
+    semeval_info = None
+    if args.semeval:
+        sv, sv_dropped, sv_in = collect_semeval()
+        existing = {norm(t) for t in texts.values()}
+        for k in [k for k in sv if norm(sv[k]['text']) in existing]:
+            del sv[k]
+            sv_dropped['duplicate_of_existing_training_row'] += 1
+        before_balance = dict(rows)
+        before_balance.update(sv)
+        mix_before = label_mix(before_balance)
+        rows.update(sv)
+        texts.update({k: v.pop('text') for k, v in sv.items()})
+        sv_dropped.update(cap_hinglish_negatives(rows, random.Random(args.seed + 2)))
+        texts = {k: texts[k] for k in rows}
+        semeval_info = {
+            'input': dict(n_in_total(sv_in)),
+            'dropped': dict(sv_dropped),
+            'kept': dict(Counter(rows[k]['origin'] for k in rows if k[0] == 'semeval')),
+            'label_by_lang_without_semeval': mix_without_semeval,
+            'label_by_lang_before_balance': mix_before,
+            'label_by_lang_after_balance': label_mix(rows),
+        }
     gold_norm = {norm(g['text']) for g in gold_rows().values()}
     overlap = [k for k, t in texts.items() if norm(t) in gold_norm]
     assert not overlap, f'{len(overlap)} rows match a gold comment'
@@ -127,7 +273,7 @@ def main():
         train = stratified_take(train, strata, args.frac, random.Random(args.seed + 1))
     assert not (train & val)
 
-    name = f'stage4_{args.labels}_{args.synthetic}_f{args.frac:g}'
+    name = f"stage4_{args.labels}_{args.synthetic}{'_semeval' if args.semeval else ''}_f{args.frac:g}"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f'{name}.csv'
     keys = sorted(train) + sorted(val)
@@ -138,7 +284,7 @@ def main():
             r = rows[k]
             w.writerow(
                 [
-                    ' '.join(texts[k].split()),
+                    texts[k],
                     r['label'],
                     r['lang'],
                     'val' if k in val else 'train',
@@ -170,6 +316,8 @@ def main():
         'origin': dict(Counter(rows[k]['origin'] for k in keys)),
         'synthetic_flagged_rows_in_set_before_filter': n_synth,
         'dropped': dict(dropped),
+        'cleaning': 'backend/src/onnx_model.normalise (same as serving)',
+        'semeval': semeval_info,
         'label_by_lang_train': dist(train),
         'label_by_lang_val': dist(val),
         'min_class_share_train': round(
@@ -179,6 +327,8 @@ def main():
     (ROOT / 'reports' / f'trainset_{name}.json').write_text(json.dumps(summary, indent=2) + '\n')
     print(f'{out.relative_to(ROOT)}: {len(train):,} train + {len(val):,} val')
     print(f"origin {summary['origin']}; dropped {dict(dropped)}")
+    if semeval_info:
+        print(f"semeval: input {semeval_info['input']}; dropped {semeval_info['dropped']}")
     print(f"{'lang':10s} {'n':>7s}  " + '  '.join(f'{c:>14s}' for c in CLASSES))
     for lang, d in summary['label_by_lang_train'].items():
         print(f"{lang:10s} {d['n']:7d}  " + '  '.join(f'{d[c]:>14s}' for c in CLASSES))

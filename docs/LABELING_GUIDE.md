@@ -1,6 +1,6 @@
 # Labelling guide — gold set v1 (draft)
 
-Status: **v0.4** (support calls rule 8 in v0.4; rule 7 added after the owner's resolutions in v0.2; NE vs NE-EN language rule in v0.3; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
+Status: **v0.5** (comparison example for Mixed in v0.5; support calls rule 8 in v0.4; rule 7 added after the owner's resolutions in v0.2; NE vs NE-EN language rule in v0.3; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
 
 ## The question
 **What attitude does the commenter express, overall, in this comment?** Judge only the text, as a typical viewer of that video would read it. The video title is shown for context; don't guess at intent the text doesn't show.
@@ -21,6 +21,7 @@ Decision rules:
 4. **Sarcasm:** label the intended meaning and set flag X ("Wow, great job ruining the song" → Negative + X).
 5. **Emoji:** count them as words, but they never create an attitude the text lacks (rule 7). 😡 on a complaint = Negative. Emoji-only comments: label them if the meaning is clear; otherwise Neutral.
 6. **Attitude toward a third party** (e.g. a politician in a news video) counts: label the commenter's attitude.
+   **Comparisons are Mixed (added v0.5):** a comment that praises one side and criticises another, with neither dominant, is Mixed, not Positive ("Kohli ne kamaal kar diya, baaki batsman bilkul bekaar", "Is channel ki news sahi hoti hai, baaki sab godi media"). Use Positive or Negative only if one side clearly dominates (rule 1).
 7. **Neutral vs Positive (added v0.2, from the owner's resolutions).** Positive needs an explicit positive attitude toward something: praise, approval, thanks, affection, excitement or agreement ("Lovely podcast", "Thank you for 255 subscribers ❤", "Marques entering his villain era. Holy shit", "Literally yrr hamro history 😮"). These are **Neutral**, whatever emoji they carry:
    - jokes, memes, quotes, banter and teasing marked only by 😂🤣😅 ("Finally ye gold ka nhi he 😂😂😂", "7:55 chapri chacha entry😂");
    - fear or shock reactions to horror/suspense content ("Dar lagyo 😮😮");
@@ -54,6 +55,7 @@ Decision rules:
 - Don't spend more than ~15 s on one comment: use U.
 
 ## Change log
+- **v0.5 (2026-12-18):** comparison example for Mixed under rule 6. Reason: the owner's spot-check of 30 SemEval Hinglish relabels found 2 wrong, both comparison tweets (praise for one side, criticism of another) labelled Positive that should be Mixed.
 - **v0.4 (2026-12-11):** rule 8 (support calls and fan roll-calls → Positive), from the owner's decision after the gold-dev check, where the in-session annotator had labelled such Devanagari comments Neutral. Old rule 8 is now rule 9.
 - v0.1 (2026-12-11): first draft.
 - v0.3 (2026-12-11): language rule for Nepali vs Nepali-English mix (an English phrase of 2+ words makes it mixed; single loanwords don't). Reason: the two passes disagreed on 16 of 55 items in the NE-EN top-up (language κ 0.488). Applied to all existing gold items.

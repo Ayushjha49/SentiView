@@ -15,7 +15,8 @@ training validation split); model.int8.onnx; model.onnx.
 
 The folder is chosen with the ONNX_MODEL setting (src/config.py): a folder name
 under models/stage4/ or a path. Text gets the same light normalisation as the
-training rows (lowercase, single spaces).
+training rows: clean() below (URLs, @mentions, "#", a leading RT and a trailing
+"…" removed), then lowercase and single spaces.
 
 This class is the single implementation used by both the server and the gold
 scorer (eval/onnx_predict.py), so gold scores match what users get.
@@ -31,6 +32,7 @@ in a batch waste as much work as batching saves.
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import List, Optional, Sequence
 
@@ -43,8 +45,29 @@ MODEL_FILES = ('model.int8.onnx', 'model.onnx')  # first one found is used
 PAD_TOKENS = ('<pad>', '[PAD]')
 
 
+# Light cleaning, the same at training (scripts/train/build_trainset.py) and inference:
+# URLs, @mentions (YouTube handles may hold . and -), a leading retweet "RT" and a
+# trailing "…" are removed; hashtags keep their word without the "#". Spelling, emoji,
+# repeated letters and punctuation are left alone (real comments vary the same way).
+_URL = re.compile(r'(?:https?://|www\.)\S+', re.IGNORECASE)
+_MENTION = re.compile(r'(?<![^\W_])@+\w(?:[\w.\-]*\w)?:?')  # not after a letter/digit (emails)
+_LEADING_RT = re.compile(r'^\s*RT\b\s*:?')
+_HASH = re.compile(r'#+(?=\w)')
+_TRAILING_ELLIPSIS = re.compile(r'[\s…]*…[\s…]*$')
+
+
+def clean(text: str) -> str:
+    s = _URL.sub(' ', str(text))
+    s = _MENTION.sub(' ', s)
+    s = _LEADING_RT.sub(' ', s)
+    s = _HASH.sub('', s)
+    s = _TRAILING_ELLIPSIS.sub('', s)
+    return ' '.join(s.split())
+
+
 def normalise(text: str) -> str:
-    return ' '.join(str(text).lower().split())
+    """What the model sees: clean() plus lowercase and single spaces."""
+    return clean(text).lower()
 
 
 def resolve_model_dir(setting: str, models_dir: Path) -> Optional[Path]:
