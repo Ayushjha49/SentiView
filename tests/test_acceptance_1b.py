@@ -88,7 +88,7 @@ def test_model_error_mid_stream_releases_fetcher(monkeypatch):
 
     before = len(_fetch_threads())
     r = TestClient(A.app, raise_server_exceptions=False).post(
-        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 20000, 'model': 'ml'}
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 5000, 'model': 'ml'}
     )
     assert r.status_code == 503 and 'secret' not in r.text
     deadline = time.time() + 3

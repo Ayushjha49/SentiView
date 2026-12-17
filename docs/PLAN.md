@@ -240,6 +240,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
     - MiniLM stays as a fallback; the old ML + BiLSTM models are the last fallback.
     - Wired in on `stage-5-backend`: `ONNX_MODEL=muril,minilm`, tried in order.
     - The container measurement is deferred to deployment.
+    - The comment limit is capped at 5,000 (`MAX_COMMENTS`; Latest presets 500 / 1,000 / 2,000 / 5,000). This replaces the 20,000 limit in 7.2 and BE-15.
     - Disk cleanup: only the served files remain locally (plus MuRIL's `model.onnx`). XLM-R and the pilot are deleted; their scores are in `reports/`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).

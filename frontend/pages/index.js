@@ -155,8 +155,8 @@ const SAMPLE_TYPES = [
   {
     id: 'time',
     title: 'Latest comments',
-    sub: 'Newest first. Up to 20,000.',
-    presets: [1000, 2000, 5000, 20000],
+    sub: 'Newest first. Up to 5,000.',
+    presets: [500, 1000, 2000, 5000],
     default: 1000,
   },
 ]
