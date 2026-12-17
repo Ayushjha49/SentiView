@@ -127,5 +127,5 @@ class HealthResponse(BaseModel):
     models_loaded: List[str]
     ml_model_version: Optional[str] = None
     default_model: Optional[str] = None  # what model='auto' uses now
-    transformer_error: Optional[str] = None  # set when ONNX_MODEL is configured but did not load
+    transformer_error: Optional[str] = None  # set when the first ONNX_MODEL choice (or all) did not load
     version: str = '1.0.0'

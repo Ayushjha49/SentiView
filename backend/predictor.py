@@ -5,8 +5,8 @@ predictor.py — Unified inference engine for ML + DL sentiment prediction
 
 PREDICTION FLOW:
   0. Comments without usable text are skipped and counted (preprocess.skip_reason)
-  Default ('auto'): the Stage 4 transformer (ONNX, src/onnx_model.py) when the
-  ONNX_MODEL setting names a model that loads; otherwise steps 1-3 below.
+  Default ('auto'): the Stage 4 transformer (ONNX, src/onnx_model.py): the first
+  folder in ONNX_MODEL that loads (default 'muril,minilm'); otherwise steps 1-3 below.
   1. Raw comment texts  →  each model's own TextCleaner  →  Cleaned texts
   2a. ML-cleaned texts  →  TF-IDF  →  ML Ensemble  →  probabilities
   2b. DL-cleaned texts  →  Tokenize/Pad  →  BiLSTM  →  probabilities
@@ -200,25 +200,34 @@ class SentimentPredictor:
 
     # ── Stage 4 transformer (ONNX) ────────────────────────────────────────
     def load_onnx(self, setting: Optional[str] = None):
-        """Load the folder named by ONNX_MODEL (or `setting`). Raises RuntimeError if unavailable."""
+        """Load the first folder in ONNX_MODEL (or `setting`) that loads: a comma-separated
+        list tried in order, e.g. 'muril,minilm'. Raises RuntimeError if none is available."""
         if self._onnx_loaded:
             return
         from src import config
         from src.onnx_model import OnnxSentimentModel, resolve_model_dir
 
-        model_dir = resolve_model_dir(
-            config.ONNX_MODEL if setting is None else setting, config.STAGE4_MODELS_DIR
-        )
-        if model_dir is None:
+        value = config.ONNX_MODEL if setting is None else setting
+        names = [n.strip() for n in (value or '').split(',') if n.strip()]
+        if not names:
             raise RuntimeError('No transformer configured (ONNX_MODEL is empty).')
-        try:
-            self._onnx = OnnxSentimentModel(model_dir, threads=config.ONNX_THREADS)
-        except Exception as e:  # missing files, bad meta, onnxruntime not installed
-            self.onnx_error = f'{type(e).__name__}: {e}'
-            logger.error(f'[Predictor] Transformer not loaded ({self.onnx_error})')
-            raise RuntimeError(f'Transformer model unavailable ({type(e).__name__}).')
-        self._onnx_loaded = True
-        self.onnx_error = None
+        errors = []
+        for name in names:
+            model_dir = resolve_model_dir(name, config.STAGE4_MODELS_DIR)
+            try:
+                self._onnx = OnnxSentimentModel(model_dir, threads=config.ONNX_THREADS)
+            except Exception as e:  # missing files, bad meta, onnxruntime not installed
+                errors.append(f'{name}: {type(e).__name__}: {e}')
+                logger.warning(f'[Predictor] Transformer {name!r} not loaded ({type(e).__name__}: {e})')
+                continue
+            self._onnx_loaded = True
+            self.onnx_error = '; '.join(errors) or None  # earlier choices that failed, if any
+            logger.info(f'[Predictor] Transformer {name!r} loaded ({self._onnx.file})')
+            return
+        self.onnx_error = '; '.join(errors)
+        logger.error(f'[Predictor] No transformer loaded ({self.onnx_error})')
+        kinds = ', '.join(sorted({e.split(': ')[1] for e in errors}))
+        raise RuntimeError(f'Transformer model unavailable ({kinds}).')
 
     def predict_onnx(self, texts: List[str]) -> np.ndarray:
         """Stage 4 transformer on raw texts. Returns (N, 3) probabilities."""

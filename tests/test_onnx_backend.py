@@ -5,7 +5,6 @@ The real pilot model is tested too when it is present locally (marked slow).
 """
 
 import json
-import os
 from pathlib import Path
 
 import numpy as np
@@ -150,6 +149,23 @@ def test_auto_mode_falls_back_when_transformer_missing(tmp_path, monkeypatch):
         pred.predict(['good'], mode='transformer')
 
 
+def test_first_model_that_loads_is_used(tiny_dir, tmp_path, monkeypatch):
+    """ONNX_MODEL is an ordered list ('muril,minilm'): a missing first choice falls back to the next."""
+    monkeypatch.setattr(config, 'ONNX_MODEL', f"{tmp_path / 'missing_muril'}, {tiny_dir}")
+    pred = P.SentimentPredictor()
+    assert pred.load_all() == ['transformer']
+    assert pred.transformer_name == 'tiny'
+    assert 'missing_muril' in pred.onnx_error  # kept so /api/health can say a fallback is serving
+
+
+def test_no_model_in_the_list_loads(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, 'ONNX_MODEL', f"{tmp_path / 'a'},{tmp_path / 'b'}")
+    pred = P.SentimentPredictor()
+    with pytest.raises(RuntimeError, match='FileNotFoundError'):
+        pred.load_onnx()
+    assert '/a:' in pred.onnx_error and '/b:' in pred.onnx_error
+
+
 def test_analysis_reports_progress_and_comment_fields(tiny_dir, monkeypatch):
     monkeypatch.setattr(config, 'ONNX_MODEL', str(tiny_dir))
     pred = P.SentimentPredictor()
@@ -184,21 +200,28 @@ def test_should_stop_cancels(tiny_dir, monkeypatch):
     assert stopped == [1]
 
 
-# ── The real pilot model, when present locally ──────────────────────────────
-def _pilot_dir():
-    for name in (os.getenv('ONNX_MODEL', ''), 'minilm_pilot', 'pilot_minilm_1ep'):
-        d = resolve_model_dir(name, config.STAGE4_MODELS_DIR) if name else None
-        if d and (d / 'onnx_meta.json').exists():
-            return d
-    return None
+# ── The real Stage 4 models, when present locally ───────────────────────────
+def _real_dirs():
+    names = ['muril', 'minilm']
+    return [d for d in (config.STAGE4_MODELS_DIR / n for n in names) if (d / 'onnx_meta.json').exists()]
 
 
 @pytest.mark.slow
-@pytest.mark.skipif(_pilot_dir() is None, reason='no Stage 4 model folder under models/stage4/')
-def test_real_pilot_model_sanity():
-    m = OnnxSentimentModel(_pilot_dir(), threads=2)
-    p = m.proba(['This video is absolutely amazing!', 'Worst video ever, total waste of time'])
-    assert p.argmax(axis=1).tolist() == [2, 0]
+@pytest.mark.skipif(not _real_dirs(), reason='no Stage 4 model folder under models/stage4/')
+@pytest.mark.parametrize('model_dir', _real_dirs(), ids=lambda d: d.name)
+def test_real_model_sanity(model_dir):
+    m = OnnxSentimentModel(model_dir, threads=2)  # loads the folder's serve_file
+    meta = json.loads((model_dir / 'onnx_meta.json').read_text())
+    assert m.file == meta.get('serve_file', m.file)
+    p = m.proba(
+        [
+            'This video is absolutely amazing!',
+            'Worst video ever, total waste of time',
+            'dai ko video ekdam ramro cha',
+            'kasto bakwas content, time waste bhayo',
+        ]
+    )
+    assert p.argmax(axis=1).tolist() == [2, 0, 2, 0]
 
 
 def test_gold_scorer_and_server_give_identical_scores(tmp_path, monkeypatch):
