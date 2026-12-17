@@ -14,7 +14,9 @@ Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
     and the in-session relabels of the rest, with the owner's spot-check corrections
   - with --v3pool: 2,000 YouTube comments from 50 new videos (no gold video or channel),
     chosen where MuRIL v1/v2 were unsure or disagreed, labelled in-session with guide
-    v0.5, emojis kept (scripts/data/pool_v3.py; data/relabel/v3_labels.jsonl)
+    v0.5, emojis kept (scripts/data/pool_v3.py; data/relabel/v3_labels.jsonl), then revised
+    to guide v0.6 (v3_labels_v06.jsonl), then the owner's spot-check corrections
+    (v3_spotcheck_owner.jsonl, verdict "wrong") except where the owner kept the annotator's label
 Labels "mixed" and "skip" are dropped (three classes; a mixed class is decided
 in Stage 4.5). --labels old keeps the same rows but uses the original CSV label,
 for the old-vs-new comparison.
@@ -60,7 +62,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts' / 'relabel'))
 sys.path.insert(0, str(ROOT / 'backend'))
 from api_annotate import KEEP_CONFIDENCE, production_labels  # noqa: E402
-from common import RELABEL, gold_rows, read_jsonl, scope_rows, text_of  # noqa: E402
+from common import RELABEL, gold_rows, read_jsonl, scope_rows, text_of, v3_final_labels  # noqa: E402
 
 from src.onnx_model import normalise as model_text  # noqa: E402  (same cleaning as the server)
 
@@ -72,7 +74,6 @@ SEMEVAL = ROOT / 'data' / 'external' / 'semeval2020'  # third-party text: gitign
 MIN_TWEET_WORDS = 3
 HI_NEG_CAP = 0.45
 V3_POOL = RELABEL / 'pool_v3.jsonl'
-V3_LABELS = RELABEL / 'v3_labels.jsonl'
 
 
 def norm(text):
@@ -155,10 +156,11 @@ def collect_semeval():
 
 
 def collect_v3(existing):
-    """({('v3pool', comment_id): row}, Counter of drops). Text already cleaned."""
+    """({('v3pool', comment_id): row}, Counter of drops, label changes). Text already cleaned."""
     texts = {r['comment_id']: r['text'] for r in read_jsonl(V3_POOL)}
+    labels, changes = v3_final_labels()
     rows, dropped = {}, Counter()
-    for r in read_jsonl(V3_LABELS):
+    for r in labels.values():
         if r['sentiment'] not in CLASSES:
             dropped[f"label_{r['sentiment']}"] += 1
             continue
@@ -174,7 +176,7 @@ def collect_v3(existing):
                 'origin': 'v3pool',
                 'text': text,
             }
-    return rows, dropped
+    return rows, dropped, changes
 
 
 def cap_hinglish_negatives(rows, rng):
@@ -292,10 +294,15 @@ def main():
         }
     v3_info = None
     if args.v3pool:
-        v3, v3_dropped = collect_v3({norm(t) for t in texts.values()})
+        v3, v3_dropped, v3_changes = collect_v3({norm(t) for t in texts.values()})
         rows.update(v3)
         texts.update({k: v.pop('text') for k, v in v3.items()})
-        v3_info = {'kept': len(v3), 'dropped': dict(v3_dropped), 'label_by_lang': label_mix(v3)}
+        v3_info = {
+            'kept': len(v3),
+            'label_changes': v3_changes,
+            'dropped': dict(v3_dropped),
+            'label_by_lang': label_mix(v3),
+        }
     gold_norm = {norm(g['text']) for g in gold_rows().values()}
     # emoji-only texts normalise to '' under norm(); pool_v3.py already checked those against gold
     overlap = [k for k, t in texts.items() if norm(t) and norm(t) in gold_norm]

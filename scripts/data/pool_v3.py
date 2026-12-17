@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'backend'))
 sys.path.insert(0, str(ROOT / 'scripts' / 'relabel'))
 sys.path.insert(0, str(ROOT))
+from common import V3_SPOT_ROUNDS, v3_final_labels  # noqa: E402
 
 API = 'https://www.googleapis.com/youtube/v3'
 VIDEOS = ROOT / 'scripts' / 'data' / 'videos_v3.json'
@@ -51,8 +52,6 @@ POOL = RELABEL / 'pool_v3.jsonl'
 SELECT = RELABEL / 'v3_select.csv'
 LABELS = RELABEL / 'v3_labels.jsonl'
 CHECK_LABELS = RELABEL / 'v3_check_labels.jsonl'
-SPOT_ITEMS = RELABEL / 'v3_spotcheck_items.jsonl'
-SPOT_OWNER = RELABEL / 'v3_spotcheck_owner.jsonl'
 REPORT = ROOT / 'reports' / 'pool_v3.json'
 MIN_COMMENTS, PER_VIDEO_CAP, UNSURE = 300, 90, 0.6
 QUOTA = {'hi_rom': 700, 'ne_rom': 500, 'ne_en_mix': 300, 'en': 350, 'unknown': 150}
@@ -365,29 +364,51 @@ def cmd_report(_):
                 f'{x}->{y}': n for (x, y), n in sorted(Counter(zip(a, b)).items()) if x != y
             },
         }
-    if SPOT_OWNER.exists():
-        last = {r['item_id']: r for r in read_jsonl(SPOT_OWNER)}
-        out['owner_spotcheck'] = {
-            'checked': len(last),
-            'wrong': sum(r['verdict'] == 'wrong' for r in last.values()),
-            'wrong_items': {k: r['sentiment'] for k, r in last.items() if r['verdict'] == 'wrong'},
-        }
+    final, changes = v3_final_labels()
+    out['final_labels'] = {
+        'changes': changes,
+        'sentiment': dict(Counter(r['sentiment'] for r in final.values())),
+        'changed_vs_first_pass': sum(
+            (r['sentiment'], r['lang']) != (mine[k]['sentiment'], mine[k]['lang']) for k, r in final.items()
+        ),
+    }
+    for n, (_, answers) in enumerate(V3_SPOT_ROUNDS, 1):
+        if answers.exists():
+            last = {r['item_id']: r for r in read_jsonl(answers)}
+            out[f'owner_spotcheck_round{n}'] = {
+                'checked': len(last),
+                'wrong': sum(r['verdict'] == 'wrong' for r in last.values()),
+                'wrong_sentiment': sum(
+                    r['verdict'] == 'wrong' and r['sentiment'] != mine[k[2:]]['sentiment'] for k, r in last.items()
+                ),
+            }
     REPORT.write_text(json.dumps(out, indent=2) + '\n')
     print(json.dumps({k: v for k, v in out.items() if k != 'select'}, indent=2))
 
 
-def cmd_spotcheck(_):
-    """30 of my labels for the owner, weighted to hi_rom and ne_rom like the gold spot-check."""
+def cmd_spotcheck(args):
+    """30 labels for the owner, weighted to hi_rom and ne_rom like the gold spot-check.
+
+    Round 1 used the first-pass labels. Round 2 uses the current labels (after the guide v0.6
+    revision and round-1 corrections) and skips every item the owner has already seen.
+    """
+    items_path, answers_path = V3_SPOT_ROUNDS[args.round - 1]
     text = {c['comment_id']: c['text'] for c in map(json.loads, POOL.open())}
-    mine = [r for r in read_jsonl(LABELS) if r['sentiment'] != 'skip']
-    rng = random.Random(SEED + 1)
+    if args.round == 1:
+        labels = {r['ref']: r for r in read_jsonl(LABELS)}
+        seen = set()
+    else:
+        labels, _ = v3_final_labels()
+        seen = {r['item_id'][2:] for items, _ in V3_SPOT_ROUNDS[: args.round - 1] for r in read_jsonl(items)}
+    mine = [r for ref, r in sorted(labels.items()) if r['sentiment'] != 'skip' and ref not in seen]
+    rng = random.Random(SEED + args.round)
     rng.shuffle(mine)
     want = {'hi_rom': 10, 'ne_rom': 8, 'ne_en_mix': 6, 'en': 6}
     picked = []
     for g, n in want.items():
         picked += [r for r in mine if r['lang'] == g][:n]
     rng.shuffle(picked)
-    with SPOT_ITEMS.open('w', encoding='utf-8') as f:
+    with items_path.open('w', encoding='utf-8') as f:
         for r in picked:
             item = {
                 'item_id': f"v3{r['ref']}",
@@ -396,9 +417,9 @@ def cmd_spotcheck(_):
             }
             f.write(json.dumps(item, ensure_ascii=False) + '\n')
     print(
-        f'{len(picked)} items -> {SPOT_ITEMS.relative_to(ROOT)}\n'
-        f'venv/bin/python labeling/label_server.py --mode spotcheck --items {SPOT_ITEMS.relative_to(ROOT)} '
-        f'--out {SPOT_OWNER.relative_to(ROOT)}'
+        f'{len(picked)} items -> {items_path.relative_to(ROOT)}\n'
+        f'venv/bin/python labeling/label_server.py --mode spotcheck --items {items_path.relative_to(ROOT)} '
+        f'--out {answers_path.relative_to(ROOT)}'
     )
 
 
@@ -406,7 +427,9 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
     for c in ('discover', 'select', 'report', 'spotcheck'):
-        sub.add_parser(c)
+        sp = sub.add_parser(c)
+        if c == 'spotcheck':
+            sp.add_argument('--round', type=int, choices=[1, 2], default=2)
     args = ap.parse_args()
     {'discover': cmd_discover, 'select': cmd_select, 'report': cmd_report, 'spotcheck': cmd_spotcheck}[
         args.cmd
