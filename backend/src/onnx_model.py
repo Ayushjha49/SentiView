@@ -47,13 +47,35 @@ PAD_TOKENS = ('<pad>', '[PAD]')
 
 # Light cleaning, the same at training (scripts/train/build_trainset.py) and inference:
 # URLs, @mentions (YouTube handles may hold . and -), a leading retweet "RT" and a
-# trailing "…" are removed; hashtags keep their word without the "#". Spelling, emoji,
+# trailing "…" are removed; hashtags keep their word without the "#". Spelling,
 # repeated letters and punctuation are left alone (real comments vary the same way).
 _URL = re.compile(r'(?:https?://|www\.)\S+', re.IGNORECASE)
 _MENTION = re.compile(r'(?<![^\W_])@+\w(?:[\w.\-]*\w)?:?')  # not after a letter/digit (emails)
 _LEADING_RT = re.compile(r'^\s*RT\b\s*:?')
 _HASH = re.compile(r'#+(?=\w)')
 _TRAILING_ELLIPSIS = re.compile(r'[\s…]*…[\s…]*$')
+
+# Emoji (MuRIL v3 onwards): BERT tokenizers do not split an emoji off the word it touches,
+# so "babal❤" became one [UNK] and the word was lost. Each emoji is put between spaces;
+# skin tones, variation selectors (❤️ -> ❤) and zero-width joiners are dropped (the
+# tokenizer removed joiners anyway); a flag (two regional indicators) stays one unit; a run
+# of the same emoji is capped at 3 so emoji spam does not push words past max_length.
+# Standard library only: a code-point range list instead of Extended_Pictographic.
+_EMOJI_MODIFIERS = re.compile('[︎️‍\U0001f3fb-\U0001f3ff]')
+EMOJI_PATTERN = (
+    '[\U0001f1e6-\U0001f1ff]{2}'  # flag
+    '|[\U0001f000-\U0001f1e5\U0001f200-\U0001faff'  # pictographs, emoticons, symbols
+    '←-⇿⌀-⏿■-◿☀-➿⤴⤵⬀-⯿'
+    '‼⁉™ℹⓂ〰〽㊗㊙©®]'
+)
+_EMOJI = re.compile(f'({EMOJI_PATTERN})')
+_EMOJI_RUN = re.compile(f'({EMOJI_PATTERN})(?:\\s*\\1){{3,}}')
+
+
+def space_emoji(text: str) -> str:
+    s = _EMOJI_MODIFIERS.sub('', text)
+    s = _EMOJI_RUN.sub(lambda m: m.group(1) * 3, s)
+    return _EMOJI.sub(r' \1 ', s)
 
 
 def clean(text: str) -> str:
@@ -62,6 +84,7 @@ def clean(text: str) -> str:
     s = _LEADING_RT.sub(' ', s)
     s = _HASH.sub('', s)
     s = _TRAILING_ELLIPSIS.sub('', s)
+    s = space_emoji(s)
     return ' '.join(s.split())
 
 

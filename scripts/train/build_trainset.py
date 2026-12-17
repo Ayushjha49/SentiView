@@ -2,7 +2,7 @@
 build_trainset.py: the Stage 4 fine-tuning set from the Stage 2b relabels.
 
     venv/bin/python scripts/train/build_trainset.py [--labels new|old]
-        [--synthetic include|exclude] [--semeval] [--frac 1.0] [--seed 42]
+        [--synthetic include|exclude] [--semeval] [--v3pool] [--frac 1.0] [--seed 42]
 
 Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
   - in-session labels (Romanized Nepali / NE-EN mix / Hinglish), self_labels.jsonl
@@ -12,6 +12,9 @@ Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
   - with --semeval: SemEval-2020 SentiMix Hinglish tweets (data/external/semeval2020/,
     scripts/data/semeval_hinglish.py): the "keep" group (SemEval and MuRIL both negative)
     and the in-session relabels of the rest, with the owner's spot-check corrections
+  - with --v3pool: 2,000 YouTube comments from 50 new videos (no gold video or channel),
+    chosen where MuRIL v1/v2 were unsure or disagreed, labelled in-session with guide
+    v0.5, emojis kept (scripts/data/pool_v3.py; data/relabel/v3_labels.jsonl)
 Labels "mixed" and "skip" are dropped (three classes; a mixed class is decided
 in Stage 4.5). --labels old keeps the same rows but uses the original CSV label,
 for the old-vs-new comparison.
@@ -68,6 +71,8 @@ VAL_SHARE = 0.10
 SEMEVAL = ROOT / 'data' / 'external' / 'semeval2020'  # third-party text: gitignored
 MIN_TWEET_WORDS = 3
 HI_NEG_CAP = 0.45
+V3_POOL = RELABEL / 'pool_v3.jsonl'
+V3_LABELS = RELABEL / 'v3_labels.jsonl'
 
 
 def norm(text):
@@ -149,6 +154,29 @@ def collect_semeval():
     return rows, dropped, n_in
 
 
+def collect_v3(existing):
+    """({('v3pool', comment_id): row}, Counter of drops). Text already cleaned."""
+    texts = {r['comment_id']: r['text'] for r in read_jsonl(V3_POOL)}
+    rows, dropped = {}, Counter()
+    for r in read_jsonl(V3_LABELS):
+        if r['sentiment'] not in CLASSES:
+            dropped[f"label_{r['sentiment']}"] += 1
+            continue
+        text = model_text(texts[r['ref']])
+        if not text:
+            dropped['empty_after_cleaning'] += 1
+        elif norm(text) and norm(text) in existing:
+            dropped['duplicate_of_existing_training_row'] += 1
+        else:
+            rows[('v3pool', r['ref'])] = {
+                'label': r['sentiment'],
+                'lang': r['lang'],
+                'origin': 'v3pool',
+                'text': text,
+            }
+    return rows, dropped
+
+
 def cap_hinglish_negatives(rows, rng):
     """Drop random SemEval hi_rom negatives (keep group first) until hi_rom negatives <= HI_NEG_CAP."""
     hi = [k for k in rows if rows[k]['lang'] == 'hi_rom']
@@ -206,6 +234,7 @@ def main():
         '--frac', type=float, default=1.0, help='stratified share of the training part (learning curve)'
     )
     ap.add_argument('--semeval', action='store_true', help='add the SemEval-2020 Hinglish tweets')
+    ap.add_argument('--v3pool', action='store_true', help='add the 2,000 labelled v3 YouTube comments')
     ap.add_argument('--seed', type=int, default=42)
     args = ap.parse_args()
 
@@ -261,8 +290,15 @@ def main():
             'label_by_lang_before_balance': mix_before,
             'label_by_lang_after_balance': label_mix(rows),
         }
+    v3_info = None
+    if args.v3pool:
+        v3, v3_dropped = collect_v3({norm(t) for t in texts.values()})
+        rows.update(v3)
+        texts.update({k: v.pop('text') for k, v in v3.items()})
+        v3_info = {'kept': len(v3), 'dropped': dict(v3_dropped), 'label_by_lang': label_mix(v3)}
     gold_norm = {norm(g['text']) for g in gold_rows().values()}
-    overlap = [k for k, t in texts.items() if norm(t) in gold_norm]
+    # emoji-only texts normalise to '' under norm(); pool_v3.py already checked those against gold
+    overlap = [k for k, t in texts.items() if norm(t) and norm(t) in gold_norm]
     assert not overlap, f'{len(overlap)} rows match a gold comment'
 
     rng = random.Random(args.seed)
@@ -273,7 +309,10 @@ def main():
         train = stratified_take(train, strata, args.frac, random.Random(args.seed + 1))
     assert not (train & val)
 
-    name = f"stage4_{args.labels}_{args.synthetic}{'_semeval' if args.semeval else ''}_f{args.frac:g}"
+    name = (
+        f"stage4_{args.labels}_{args.synthetic}{'_semeval' if args.semeval else ''}"
+        f"{'_v3' if args.v3pool else ''}_f{args.frac:g}"
+    )
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f'{name}.csv'
     keys = sorted(train) + sorted(val)
@@ -318,6 +357,7 @@ def main():
         'dropped': dict(dropped),
         'cleaning': 'backend/src/onnx_model.normalise (same as serving)',
         'semeval': semeval_info,
+        'v3pool': v3_info,
         'label_by_lang_train': dist(train),
         'label_by_lang_val': dist(val),
         'min_class_share_train': round(

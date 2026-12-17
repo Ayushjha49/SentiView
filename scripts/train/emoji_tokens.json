@@ -1,0 +1,752 @@
+[
+ {
+  "token": "❤",
+  "name": "red heart",
+  "count": 14790
+ },
+ {
+  "token": "😂",
+  "name": "face with tears of joy",
+  "count": 5669
+ },
+ {
+  "token": "🎉",
+  "name": "party popper",
+  "count": 2209
+ },
+ {
+  "token": "🙏",
+  "name": "folded hands",
+  "count": 1879
+ },
+ {
+  "token": "😊",
+  "name": "smiling face with smiling eyes",
+  "count": 1398
+ },
+ {
+  "token": "😢",
+  "name": "crying face",
+  "count": 1363
+ },
+ {
+  "token": "😅",
+  "name": "grinning face with sweat",
+  "count": 1207
+ },
+ {
+  "token": "🔥",
+  "name": "fire",
+  "count": 904
+ },
+ {
+  "token": "🤣",
+  "name": "rolling on the floor laughing",
+  "count": 766
+ },
+ {
+  "token": "🇳🇵",
+  "name": "flag of nepal",
+  "count": 764
+ },
+ {
+  "token": "👍",
+  "name": "thumbs up",
+  "count": 640
+ },
+ {
+  "token": "😍",
+  "name": "smiling face with heart eyes",
+  "count": 586
+ },
+ {
+  "token": "😮",
+  "name": "face with open mouth",
+  "count": 540
+ },
+ {
+  "token": "😭",
+  "name": "loudly crying face",
+  "count": 535
+ },
+ {
+  "token": "👌",
+  "name": "ok hand",
+  "count": 383
+ },
+ {
+  "token": "🇮🇳",
+  "name": "flag of india",
+  "count": 298
+ },
+ {
+  "token": "♥",
+  "name": "heart suit",
+  "count": 278
+ },
+ {
+  "token": "😘",
+  "name": "face blowing a kiss",
+  "count": 273
+ },
+ {
+  "token": "🥰",
+  "name": "smiling face with hearts",
+  "count": 273
+ },
+ {
+  "token": "👏",
+  "name": "clapping hands",
+  "count": 269
+ },
+ {
+  "token": "😁",
+  "name": "beaming face with smiling eyes",
+  "count": 256
+ },
+ {
+  "token": "👑",
+  "name": "crown",
+  "count": 248
+ },
+ {
+  "token": "💀",
+  "name": "skull",
+  "count": 196
+ },
+ {
+  "token": "🌹",
+  "name": "rose",
+  "count": 180
+ },
+ {
+  "token": "☠",
+  "name": "skull and crossbones",
+  "count": 179
+ },
+ {
+  "token": "🚩",
+  "name": "triangular flag",
+  "count": 178
+ },
+ {
+  "token": "💕",
+  "name": "two hearts",
+  "count": 166
+ },
+ {
+  "token": "😆",
+  "name": "grinning squinting face",
+  "count": 145
+ },
+ {
+  "token": "💯",
+  "name": "hundred points",
+  "count": 137
+ },
+ {
+  "token": "✨",
+  "name": "sparkles",
+  "count": 133
+ },
+ {
+  "token": "💖",
+  "name": "sparkling heart",
+  "count": 131
+ },
+ {
+  "token": "❣",
+  "name": "heart exclamation",
+  "count": 131
+ },
+ {
+  "token": "💪",
+  "name": "flexed biceps",
+  "count": 128
+ },
+ {
+  "token": "🥺",
+  "name": "pleading face",
+  "count": 128
+ },
+ {
+  "token": "💐",
+  "name": "bouquet",
+  "count": 125
+ },
+ {
+  "token": "🙌",
+  "name": "raising hands",
+  "count": 118
+ },
+ {
+  "token": "💗",
+  "name": "growing heart",
+  "count": 116
+ },
+ {
+  "token": "🤗",
+  "name": "smiling face with open hands",
+  "count": 112
+ },
+ {
+  "token": "😀",
+  "name": "grinning face",
+  "count": 112
+ },
+ {
+  "token": "✅",
+  "name": "check mark button",
+  "count": 111
+ },
+ {
+  "token": "💔",
+  "name": "broken heart",
+  "count": 109
+ },
+ {
+  "token": "💥",
+  "name": "collision",
+  "count": 98
+ },
+ {
+  "token": "😎",
+  "name": "smiling face with sunglasses",
+  "count": 97
+ },
+ {
+  "token": "❌",
+  "name": "cross mark",
+  "count": 96
+ },
+ {
+  "token": "🥹",
+  "name": "face holding back tears",
+  "count": 95
+ },
+ {
+  "token": "😄",
+  "name": "grinning face with smiling eyes",
+  "count": 91
+ },
+ {
+  "token": "🇧🇩",
+  "name": "flag of bangladesh",
+  "count": 91
+ },
+ {
+  "token": "🫶",
+  "name": "heart hands",
+  "count": 88
+ },
+ {
+  "token": "💞",
+  "name": "revolving hearts",
+  "count": 86
+ },
+ {
+  "token": "😡",
+  "name": "enraged face",
+  "count": 84
+ },
+ {
+  "token": "🙂",
+  "name": "slightly smiling face",
+  "count": 81
+ },
+ {
+  "token": "😜",
+  "name": "winking face with tongue",
+  "count": 78
+ },
+ {
+  "token": "😃",
+  "name": "grinning face with big eyes",
+  "count": 76
+ },
+ {
+  "token": "✌",
+  "name": "victory hand",
+  "count": 76
+ },
+ {
+  "token": "😋",
+  "name": "face savoring food",
+  "count": 76
+ },
+ {
+  "token": "😔",
+  "name": "pensive face",
+  "count": 74
+ },
+ {
+  "token": "💙",
+  "name": "blue heart",
+  "count": 74
+ },
+ {
+  "token": "🤔",
+  "name": "thinking face",
+  "count": 74
+ },
+ {
+  "token": "📈",
+  "name": "chart increasing",
+  "count": 74
+ },
+ {
+  "token": "☺",
+  "name": "smiling face",
+  "count": 70
+ },
+ {
+  "token": "🕉",
+  "name": "om",
+  "count": 69
+ },
+ {
+  "token": "🫡",
+  "name": "saluting face",
+  "count": 68
+ },
+ {
+  "token": "😌",
+  "name": "relieved face",
+  "count": 66
+ },
+ {
+  "token": "😱",
+  "name": "face screaming in fear",
+  "count": 65
+ },
+ {
+  "token": "🤡",
+  "name": "clown face",
+  "count": 61
+ },
+ {
+  "token": "🤩",
+  "name": "star struck",
+  "count": 60
+ },
+ {
+  "token": "🗿",
+  "name": "moai",
+  "count": 60
+ },
+ {
+  "token": "🌸",
+  "name": "cherry blossom",
+  "count": 58
+ },
+ {
+  "token": "💝",
+  "name": "heart with ribbon",
+  "count": 54
+ },
+ {
+  "token": "😇",
+  "name": "smiling face with halo",
+  "count": 54
+ },
+ {
+  "token": "💜",
+  "name": "purple heart",
+  "count": 54
+ },
+ {
+  "token": "🤤",
+  "name": "drooling face",
+  "count": 54
+ },
+ {
+  "token": "💚",
+  "name": "green heart",
+  "count": 52
+ },
+ {
+  "token": "🥀",
+  "name": "wilted flower",
+  "count": 51
+ },
+ {
+  "token": "🙄",
+  "name": "face with rolling eyes",
+  "count": 50
+ },
+ {
+  "token": "💓",
+  "name": "beating heart",
+  "count": 50
+ },
+ {
+  "token": "🎶",
+  "name": "musical notes",
+  "count": 50
+ },
+ {
+  "token": "👇",
+  "name": "backhand index pointing down",
+  "count": 49
+ },
+ {
+  "token": "😝",
+  "name": "squinting face with tongue",
+  "count": 48
+ },
+ {
+  "token": "🤘",
+  "name": "sign of the horns",
+  "count": 47
+ },
+ {
+  "token": "😳",
+  "name": "flushed face",
+  "count": 47
+ },
+ {
+  "token": "🖤",
+  "name": "black heart",
+  "count": 47
+ },
+ {
+  "token": "😒",
+  "name": "unamused face",
+  "count": 46
+ },
+ {
+  "token": "🤟",
+  "name": "love you gesture",
+  "count": 44
+ },
+ {
+  "token": "😉",
+  "name": "winking face",
+  "count": 43
+ },
+ {
+  "token": "🎂",
+  "name": "birthday cake",
+  "count": 43
+ },
+ {
+  "token": "🩹",
+  "name": "adhesive bandage",
+  "count": 43
+ },
+ {
+  "token": "🌺",
+  "name": "hibiscus",
+  "count": 42
+ },
+ {
+  "token": "🥶",
+  "name": "cold face",
+  "count": 42
+ },
+ {
+  "token": "🌚",
+  "name": "new moon face",
+  "count": 38
+ },
+ {
+  "token": "🥲",
+  "name": "smiling face with tear",
+  "count": 38
+ },
+ {
+  "token": "🇵🇰",
+  "name": "flag of pakistan",
+  "count": 37
+ },
+ {
+  "token": "🥳",
+  "name": "partying face",
+  "count": 37
+ },
+ {
+  "token": "😏",
+  "name": "smirking face",
+  "count": 36
+ },
+ {
+  "token": "🎵",
+  "name": "musical note",
+  "count": 36
+ },
+ {
+  "token": "🤞",
+  "name": "crossed fingers",
+  "count": 36
+ },
+ {
+  "token": "📉",
+  "name": "chart decreasing",
+  "count": 36
+ },
+ {
+  "token": "😥",
+  "name": "sad but relieved face",
+  "count": 35
+ },
+ {
+  "token": "💫",
+  "name": "dizzy",
+  "count": 34
+ },
+ {
+  "token": "😬",
+  "name": "grimacing face",
+  "count": 33
+ },
+ {
+  "token": "🌷",
+  "name": "tulip",
+  "count": 33
+ },
+ {
+  "token": "🧿",
+  "name": "nazar amulet",
+  "count": 33
+ },
+ {
+  "token": "🙈",
+  "name": "see no evil monkey",
+  "count": 32
+ },
+ {
+  "token": "♂",
+  "name": "male sign",
+  "count": 32
+ },
+ {
+  "token": "😑",
+  "name": "expressionless face",
+  "count": 31
+ },
+ {
+  "token": "😐",
+  "name": "neutral face",
+  "count": 31
+ },
+ {
+  "token": "🤭",
+  "name": "face with hand over mouth",
+  "count": 31
+ },
+ {
+  "token": "🤌",
+  "name": "pinched fingers",
+  "count": 30
+ },
+ {
+  "token": "💋",
+  "name": "kiss mark",
+  "count": 29
+ },
+ {
+  "token": "💃",
+  "name": "woman dancing",
+  "count": 29
+ },
+ {
+  "token": "🤯",
+  "name": "exploding head",
+  "count": 28
+ },
+ {
+  "token": "💛",
+  "name": "yellow heart",
+  "count": 28
+ },
+ {
+  "token": "🤪",
+  "name": "zany face",
+  "count": 27
+ },
+ {
+  "token": "😹",
+  "name": "cat with tears of joy",
+  "count": 27
+ },
+ {
+  "token": "✔",
+  "name": "check mark",
+  "count": 26
+ },
+ {
+  "token": "😠",
+  "name": "angry face",
+  "count": 25
+ },
+ {
+  "token": "😛",
+  "name": "face with tongue",
+  "count": 25
+ },
+ {
+  "token": "🔱",
+  "name": "trident emblem",
+  "count": 25
+ },
+ {
+  "token": "😕",
+  "name": "confused face",
+  "count": 24
+ },
+ {
+  "token": "😪",
+  "name": "sleepy face",
+  "count": 24
+ },
+ {
+  "token": "🎥",
+  "name": "movie camera",
+  "count": 24
+ },
+ {
+  "token": "👉",
+  "name": "backhand index pointing right",
+  "count": 23
+ },
+ {
+  "token": "🎊",
+  "name": "confetti ball",
+  "count": 22
+ },
+ {
+  "token": "🤲",
+  "name": "palms up together",
+  "count": 22
+ },
+ {
+  "token": "👀",
+  "name": "eyes",
+  "count": 22
+ },
+ {
+  "token": "🤍",
+  "name": "white heart",
+  "count": 22
+ },
+ {
+  "token": "🏏",
+  "name": "cricket game",
+  "count": 21
+ },
+ {
+  "token": "💘",
+  "name": "heart with arrow",
+  "count": 21
+ },
+ {
+  "token": "😲",
+  "name": "astonished face",
+  "count": 21
+ },
+ {
+  "token": "🤙",
+  "name": "call me hand",
+  "count": 21
+ },
+ {
+  "token": "📱",
+  "name": "mobile phone",
+  "count": 21
+ },
+ {
+  "token": "🙃",
+  "name": "upside down face",
+  "count": 20
+ },
+ {
+  "token": "🤨",
+  "name": "face with raised eyebrow",
+  "count": 20
+ },
+ {
+  "token": "🙊",
+  "name": "speak no evil monkey",
+  "count": 19
+ },
+ {
+  "token": "💟",
+  "name": "heart decoration",
+  "count": 19
+ },
+ {
+  "token": "♀",
+  "name": "female sign",
+  "count": 19
+ },
+ {
+  "token": "👽",
+  "name": "alien",
+  "count": 19
+ },
+ {
+  "token": "🫂",
+  "name": "people hugging",
+  "count": 19
+ },
+ {
+  "token": "🏆",
+  "name": "trophy",
+  "count": 18
+ },
+ {
+  "token": "🤦",
+  "name": "person facepalming",
+  "count": 18
+ },
+ {
+  "token": "😩",
+  "name": "weary face",
+  "count": 18
+ },
+ {
+  "token": "✊",
+  "name": "raised fist",
+  "count": 18
+ },
+ {
+  "token": "🔔",
+  "name": "bell",
+  "count": 18
+ },
+ {
+  "token": "💎",
+  "name": "gem stone",
+  "count": 18
+ },
+ {
+  "token": "🥵",
+  "name": "hot face",
+  "count": 18
+ },
+ {
+  "token": "🕊",
+  "name": "dove",
+  "count": 18
+ },
+ {
+  "token": "🎈",
+  "name": "balloon",
+  "count": 17
+ },
+ {
+  "token": "🌼",
+  "name": "blossom",
+  "count": 17
+ },
+ {
+  "token": "🤧",
+  "name": "sneezing face",
+  "count": 17
+ },
+ {
+  "token": "🎼",
+  "name": "musical score",
+  "count": 17
+ }
+]

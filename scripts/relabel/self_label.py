@@ -25,6 +25,15 @@ context reset) loses nothing; the next session continues with `next`.
         data/external/semeval2020/self_labels.jsonl; `semeval-report` writes agreement
         counts (no text) to reports/semeval_hinglish_relabel.json
 
+    venv/bin/python scripts/relabel/self_label.py next --pool v3 [--n 100]
+        MuRIL v3 comments (scripts/data/pool_v3.py select: 2,000 new YouTube comments from
+        channels without gold comments), in the selection's shuffled order, shown with the
+        video title, blind (no model prediction, no selection reason); answers go to
+        data/relabel/v3_labels.jsonl
+    venv/bin/python scripts/relabel/self_label.py next --pool v3check [--n 100]
+        the second, independent pass on the 200 rows marked check=1 (in a different order);
+        answers go to data/relabel/v3_check_labels.jsonl; pool_v3.py report gives kappa
+
 Production order is a fixed shuffle of the in-scope rows, so any prefix is a
 random sample. --gold-dev serves the non-English gold-dev items (shuffled, no
 video title) for validation; their answers go to self_gold_dev.jsonl.
@@ -71,6 +80,10 @@ SEMEVAL_POOL = SEMEVAL / 'relabel_pool.csv'
 SEMEVAL_TWEETS = SEMEVAL / 'tweets.jsonl'
 SEMEVAL_LABELS = SEMEVAL / 'self_labels.jsonl'
 SEMEVAL_REPORT = ROOT / 'reports' / 'semeval_hinglish_relabel.json'
+V3_POOL = RELABEL / 'pool_v3.jsonl'
+V3_SELECT = RELABEL / 'v3_select.csv'
+V3_LABELS = RELABEL / 'v3_labels.jsonl'
+V3_CHECK_LABELS = RELABEL / 'v3_check_labels.jsonl'
 SHORT = {'pos': 'positive', 'neg': 'negative', 'neu': 'neutral', 'mix': 'mixed', 'skip': 'skip'}
 # Gold items whose gold label was displayed in this project's working sessions
 # after gold was final (error analysis sample, emoji-fix flips); reported
@@ -98,6 +111,25 @@ def semeval_pool():
             f'{SEMEVAL_POOL.relative_to(ROOT)} missing: run scripts/data/semeval_hinglish.py build/predict/split'
         )
     return [('semeval', r['uid']) for r in csv.DictReader(SEMEVAL_POOL.open())]
+
+
+def v3_refs(check=False):
+    rows = list(csv.DictReader(V3_SELECT.open()))
+    if check:
+        rows = [r for r in rows if r['check'] == '1']
+        random.Random(31).shuffle(rows)
+    return [('v3pool', r['comment_id']) for r in rows]
+
+
+def v3_texts():
+    titles = {
+        v['id']: v['title'] for v in json.loads((ROOT / 'scripts/data/videos_v3.json').read_text())['videos']
+    }
+    out = {}
+    for line in V3_POOL.open():
+        c = json.loads(line)
+        out[c['comment_id']] = f"[video: {titles.get(c['video_id'], '')}] {c['text']}"
+    return out
 
 
 def semeval_texts():
@@ -214,7 +246,13 @@ def cmd_next(args):
     if shutil.disk_usage(ROOT).free < 2 * 1024**3:
         sys.exit('less than 2 GB free disk; stopping')
     BATCHES.mkdir(parents=True, exist_ok=True)
-    if args.pool == 'semeval':
+    if args.pool in ('v3', 'v3check'):
+        check = args.pool == 'v3check'
+        done = done_keys(V3_CHECK_LABELS if check else V3_LABELS)
+        refs = [k for k in v3_refs(check) if k not in done][: args.n]
+        bid = f"{'v3c' if check else 'v3'}_{len(done):05d}"
+        texts = v3_texts()
+    elif args.pool == 'semeval':
         done = done_keys(SEMEVAL_LABELS)
         refs = [k for k in semeval_pool() if k not in done][: args.n]
         bid = f'sv{len(done):06d}'
@@ -239,7 +277,7 @@ def cmd_next(args):
     (BATCHES / f'{bid}.json').write_text(json.dumps({'refs': refs}))
     print(f'batch {bid} ({len(refs)} items)')
     for n, (src, ref) in enumerate(refs, 1):
-        text = texts[ref] if src == 'semeval' else text_of(src, ref)
+        text = texts[ref] if src in ('semeval', 'v3pool') else text_of(src, ref)
         print(f'{n}\t{" ".join(text.split())}')
 
 
@@ -275,7 +313,11 @@ def cmd_save(args):
             ],
         )
     else:
-        if args.batch.startswith('sv'):
+        if args.batch.startswith('v3c_'):
+            path = V3_CHECK_LABELS
+        elif args.batch.startswith('v3_'):
+            path = V3_LABELS
+        elif args.batch.startswith('sv'):
             path = SEMEVAL_LABELS
         elif args.batch.startswith('h'):
             path = HARD_LABELS
@@ -368,6 +410,10 @@ def cmd_status(_):
     if hard:
         hd = done_keys(HARD_LABELS)
         print(f'hard_en sample {len(hard)}, labelled {sum(k in hd for k in hard)}')
+    if V3_SELECT.exists():
+        for name, check, path in (('v3', False, V3_LABELS), ('v3check', True, V3_CHECK_LABELS)):
+            refs, d = v3_refs(check), done_keys(path)
+            print(f'{name}: {len(refs)} selected, labelled {sum(k in d for k in refs)}')
 
 
 def main():
@@ -376,7 +422,7 @@ def main():
     n = sub.add_parser('next')
     n.add_argument('--n', type=int, default=100)
     n.add_argument('--gold-dev', action='store_true')
-    n.add_argument('--pool', choices=['self', 'hard_en', 'semeval'], default='self')
+    n.add_argument('--pool', choices=['self', 'hard_en', 'semeval', 'v3', 'v3check'], default='self')
     h = sub.add_parser('sample-hard')
     h.add_argument('--n', type=int, default=2000)
     sub.add_parser('hard-report')
