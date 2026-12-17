@@ -1,0 +1,636 @@
+{
+  "date": "2026-12-18",
+  "model": "models/stage4/muril_v2 (serve file model.w8_a8_e8.onnx)",
+  "scope": "gold dev + test, Latin script, not mixed; other = non-target languages (not in the primary metric)",
+  "scored": 566,
+  "errors": 141,
+  "errors_per_lang": {
+    "en": {
+      "errors": 48,
+      "scored": 235
+    },
+    "ne_rom": {
+      "errors": 22,
+      "scored": 93
+    },
+    "ne_en_mix": {
+      "errors": 15,
+      "scored": 93
+    },
+    "hi_rom": {
+      "errors": 34,
+      "scored": 110
+    },
+    "other": {
+      "errors": 22,
+      "scored": 35
+    }
+  },
+  "direction": {
+    "positive->neutral": 63,
+    "neutral->negative": 22,
+    "negative->neutral": 22,
+    "neutral->positive": 18,
+    "positive->negative": 12,
+    "negative->positive": 4
+  },
+  "categories": {
+    "implicit_praise": {
+      "definition": "Implicit praise: approval, nostalgia, wishes, welcome or support with no plain sentiment word",
+      "n": 25,
+      "per_lang": {
+        "en": 11,
+        "ne_rom": 3,
+        "ne_en_mix": 3,
+        "hi_rom": 8,
+        "other": 0
+      },
+      "direction": {
+        "positive->neutral": 24,
+        "positive->negative": 1
+      },
+      "item_ids": [
+        "g025",
+        "g050",
+        "g056",
+        "g081",
+        "g089",
+        "g101",
+        "g116",
+        "g127",
+        "g151",
+        "g158",
+        "g160",
+        "g162",
+        "g168",
+        "g174",
+        "g183",
+        "g230",
+        "g260",
+        "g331",
+        "g370",
+        "g388",
+        "g415",
+        "g460",
+        "g482",
+        "g527",
+        "g623"
+      ]
+    },
+    "non_target_language": {
+      "definition": "Not one of the four target languages (Spanish, Portuguese, Punjabi)",
+      "n": 22,
+      "per_lang": {
+        "en": 0,
+        "ne_rom": 0,
+        "ne_en_mix": 0,
+        "hi_rom": 0,
+        "other": 22
+      },
+      "direction": {
+        "positive->neutral": 13,
+        "positive->negative": 6,
+        "neutral->positive": 2,
+        "neutral->negative": 1
+      },
+      "item_ids": [
+        "g061",
+        "g068",
+        "g075",
+        "g084",
+        "g240",
+        "g261",
+        "g308",
+        "g318",
+        "g503",
+        "g505",
+        "g506",
+        "g510",
+        "g530",
+        "g532",
+        "g546",
+        "g549",
+        "g551",
+        "g559",
+        "g566",
+        "g573",
+        "g575",
+        "g593"
+      ]
+    },
+    "implicit_negative": {
+      "definition": "Criticism, complaint, boycott call or threat with no strong negative word",
+      "n": 15,
+      "per_lang": {
+        "en": 8,
+        "ne_rom": 1,
+        "ne_en_mix": 3,
+        "hi_rom": 3,
+        "other": 0
+      },
+      "direction": {
+        "negative->neutral": 14,
+        "negative->positive": 1
+      },
+      "item_ids": [
+        "g092",
+        "g093",
+        "g114",
+        "g121",
+        "g161",
+        "g202",
+        "g225",
+        "g241",
+        "g315",
+        "g329",
+        "g377",
+        "g445",
+        "g480",
+        "g528",
+        "g556"
+      ]
+    },
+    "romanized_slang_spelling": {
+      "definition": "Romanized Nepali/Hindi slang, idiom or spelling the model misreads (\"babal\", \"op\", \"ek no\", \"dar lagdo\", \"hawa\", \"mankhusi\")",
+      "n": 13,
+      "per_lang": {
+        "en": 0,
+        "ne_rom": 8,
+        "ne_en_mix": 2,
+        "hi_rom": 3,
+        "other": 0
+      },
+      "direction": {
+        "positive->neutral": 8,
+        "neutral->positive": 2,
+        "negative->neutral": 2,
+        "positive->negative": 1
+      },
+      "item_ids": [
+        "g006",
+        "g030",
+        "g049",
+        "g142",
+        "g196",
+        "g211",
+        "g212",
+        "g255",
+        "g269",
+        "g294",
+        "g395",
+        "g434",
+        "g522"
+      ]
+    },
+    "emoji_carried": {
+      "definition": "Emoji-carried positive: the sentiment is mainly ❤ or other emojis (all [UNK] for the model)",
+      "n": 12,
+      "per_lang": {
+        "en": 10,
+        "ne_rom": 1,
+        "ne_en_mix": 0,
+        "hi_rom": 1,
+        "other": 0
+      },
+      "direction": {
+        "positive->neutral": 12
+      },
+      "item_ids": [
+        "g148",
+        "g155",
+        "g197",
+        "g199",
+        "g343",
+        "g375",
+        "g418",
+        "g453",
+        "g467",
+        "g475",
+        "g524",
+        "g592"
+      ]
+    },
+    "negative_word_trap": {
+      "definition": "A negative-sounding word in a neutral or positive comment (\"underrated\", \"criticize\", \"only\", \"dislike\")",
+      "n": 10,
+      "per_lang": {
+        "en": 4,
+        "ne_rom": 3,
+        "ne_en_mix": 1,
+        "hi_rom": 2,
+        "other": 0
+      },
+      "direction": {
+        "neutral->negative": 8,
+        "positive->negative": 2
+      },
+      "item_ids": [
+        "g029",
+        "g058",
+        "g086",
+        "g096",
+        "g126",
+        "g135",
+        "g217",
+        "g246",
+        "g281",
+        "g570"
+      ]
+    },
+    "neutral_vs_positive_rule": {
+      "definition": "Neutral by the guide (request, greeting, \"love from <place>\", suggestion) but warm words or ❤ make the model say positive",
+      "n": 10,
+      "per_lang": {
+        "en": 1,
+        "ne_rom": 1,
+        "ne_en_mix": 6,
+        "hi_rom": 2,
+        "other": 0
+      },
+      "direction": {
+        "neutral->positive": 10
+      },
+      "item_ids": [
+        "g043",
+        "g238",
+        "g600",
+        "g601",
+        "g633",
+        "g637",
+        "g641",
+        "g642",
+        "g654",
+        "g660"
+      ]
+    },
+    "mixed_comparison": {
+      "definition": "Comparison or mixed praise and complaint where the gold label follows the overall stance",
+      "n": 10,
+      "per_lang": {
+        "en": 5,
+        "ne_rom": 1,
+        "ne_en_mix": 0,
+        "hi_rom": 4,
+        "other": 0
+      },
+      "direction": {
+        "positive->neutral": 5,
+        "neutral->negative": 3,
+        "positive->negative": 2
+      },
+      "item_ids": [
+        "g001",
+        "g357",
+        "g416",
+        "g426",
+        "g451",
+        "g452",
+        "g463",
+        "g493",
+        "g520",
+        "g569"
+      ]
+    },
+    "sarcasm_mockery": {
+      "definition": "Sarcasm, mockery or gloating (e.g. happy about dislikes)",
+      "n": 9,
+      "per_lang": {
+        "en": 7,
+        "ne_rom": 0,
+        "ne_en_mix": 0,
+        "hi_rom": 2,
+        "other": 0
+      },
+      "direction": {
+        "negative->neutral": 6,
+        "negative->positive": 3
+      },
+      "item_ids": [
+        "g046",
+        "g062",
+        "g239",
+        "g278",
+        "g349",
+        "g431",
+        "g466",
+        "g485",
+        "g561"
+      ]
+    },
+    "laughter_joke": {
+      "definition": "Laughter or banter (😂, 🤣, hahaha) read as negative or positive",
+      "n": 9,
+      "per_lang": {
+        "en": 1,
+        "ne_rom": 1,
+        "ne_en_mix": 0,
+        "hi_rom": 7,
+        "other": 0
+      },
+      "direction": {
+        "neutral->negative": 7,
+        "neutral->positive": 1,
+        "positive->neutral": 1
+      },
+      "item_ids": [
+        "g090",
+        "g167",
+        "g189",
+        "g268",
+        "g285",
+        "g309",
+        "g323",
+        "g410",
+        "g414"
+      ]
+    },
+    "label_debatable": {
+      "definition": "Gold label debatable (both annotators flagged unsure, meaning unclear)",
+      "n": 6,
+      "per_lang": {
+        "en": 1,
+        "ne_rom": 3,
+        "ne_en_mix": 0,
+        "hi_rom": 2,
+        "other": 0
+      },
+      "direction": {
+        "neutral->positive": 3,
+        "neutral->negative": 3
+      },
+      "item_ids": [
+        "g232",
+        "g242",
+        "g271",
+        "g283",
+        "g468",
+        "g555"
+      ]
+    }
+  },
+  "surface_features": {
+    "very_short": {
+      "errors_with": 11,
+      "scored_with": 38,
+      "error_rate_with": 0.289,
+      "error_rate_without": 0.246
+    },
+    "long": {
+      "errors_with": 11,
+      "scored_with": 49,
+      "error_rate_with": 0.224,
+      "error_rate_without": 0.251
+    },
+    "emoji_only": {
+      "errors_with": 0,
+      "scored_with": 0,
+      "error_rate_with": 0.0,
+      "error_rate_without": 0.249
+    },
+    "emoji_heavy": {
+      "errors_with": 24,
+      "scored_with": 113,
+      "error_rate_with": 0.212,
+      "error_rate_without": 0.258
+    },
+    "emoji_glued_to_word": {
+      "errors_with": 23,
+      "scored_with": 115,
+      "error_rate_with": 0.2,
+      "error_rate_without": 0.262
+    }
+  },
+  "emoji": {
+    "tokenizer": "models/stage4/muril_v2/tokenizer.json",
+    "vocab_entries_with_an_emoji": 0,
+    "gold_all": {
+      "comments": 662,
+      "comments_with_emoji": 335,
+      "emoji_occurrences": 1036,
+      "distinct_emojis": 110,
+      "share_of_emoji_occurrences_unk": 1.0,
+      "distinct_emojis_known": 0,
+      "comments_with_word_lost_to_glued_emoji": 129,
+      "words_lost_to_glued_emoji": 159,
+      "top20": [
+        {
+          "emoji": "❤",
+          "count": 304,
+          "known": false
+        },
+        {
+          "emoji": "🎉",
+          "count": 113,
+          "known": false
+        },
+        {
+          "emoji": "😂",
+          "count": 94,
+          "known": false
+        },
+        {
+          "emoji": "😠",
+          "count": 44,
+          "known": false
+        },
+        {
+          "emoji": "🇳🇵",
+          "count": 41,
+          "known": false
+        },
+        {
+          "emoji": "😊",
+          "count": 37,
+          "known": false
+        },
+        {
+          "emoji": "🙏",
+          "count": 35,
+          "known": false
+        },
+        {
+          "emoji": "😍",
+          "count": 20,
+          "known": false
+        },
+        {
+          "emoji": "😅",
+          "count": 19,
+          "known": false
+        },
+        {
+          "emoji": "😢",
+          "count": 19,
+          "known": false
+        },
+        {
+          "emoji": "🤣",
+          "count": 18,
+          "known": false
+        },
+        {
+          "emoji": "😭",
+          "count": 17,
+          "known": false
+        },
+        {
+          "emoji": "😡",
+          "count": 17,
+          "known": false
+        },
+        {
+          "emoji": "😮",
+          "count": 12,
+          "known": false
+        },
+        {
+          "emoji": "👍",
+          "count": 12,
+          "known": false
+        },
+        {
+          "emoji": "♥",
+          "count": 9,
+          "known": false
+        },
+        {
+          "emoji": "👏",
+          "count": 8,
+          "known": false
+        },
+        {
+          "emoji": "☺",
+          "count": 8,
+          "known": false
+        },
+        {
+          "emoji": "🧐",
+          "count": 8,
+          "known": false
+        },
+        {
+          "emoji": "🤘",
+          "count": 7,
+          "known": false
+        }
+      ]
+    },
+    "trainset": {
+      "comments": 54045,
+      "comments_with_emoji": 1650,
+      "emoji_occurrences": 4862,
+      "distinct_emojis": 267,
+      "share_of_emoji_occurrences_unk": 1.0,
+      "distinct_emojis_known": 0,
+      "comments_with_word_lost_to_glued_emoji": 137,
+      "words_lost_to_glued_emoji": 152,
+      "top20": [
+        {
+          "emoji": "😂",
+          "count": 1032,
+          "known": false
+        },
+        {
+          "emoji": "🙏",
+          "count": 301,
+          "known": false
+        },
+        {
+          "emoji": "🤣",
+          "count": 265,
+          "known": false
+        },
+        {
+          "emoji": "❤",
+          "count": 211,
+          "known": false
+        },
+        {
+          "emoji": "😍",
+          "count": 175,
+          "known": false
+        },
+        {
+          "emoji": "😭",
+          "count": 152,
+          "known": false
+        },
+        {
+          "emoji": "😘",
+          "count": 110,
+          "known": false
+        },
+        {
+          "emoji": "😊",
+          "count": 87,
+          "known": false
+        },
+        {
+          "emoji": "🌹",
+          "count": 86,
+          "known": false
+        },
+        {
+          "emoji": "🇮🇳",
+          "count": 73,
+          "known": false
+        },
+        {
+          "emoji": "😁",
+          "count": 63,
+          "known": false
+        },
+        {
+          "emoji": "💕",
+          "count": 60,
+          "known": false
+        },
+        {
+          "emoji": "✌",
+          "count": 59,
+          "known": false
+        },
+        {
+          "emoji": "😜",
+          "count": 59,
+          "known": false
+        },
+        {
+          "emoji": "🎂",
+          "count": 59,
+          "known": false
+        },
+        {
+          "emoji": "👏",
+          "count": 54,
+          "known": false
+        },
+        {
+          "emoji": "👍",
+          "count": 49,
+          "known": false
+        },
+        {
+          "emoji": "😆",
+          "count": 48,
+          "known": false
+        },
+        {
+          "emoji": "💐",
+          "count": 41,
+          "known": false
+        },
+        {
+          "emoji": "😎",
+          "count": 40,
+          "known": false
+        }
+      ]
+    },
+    "trainset_by_source": {
+      "pool": 20,
+      "semeval": 1630,
+      "train": 0
+    }
+  }
+}
