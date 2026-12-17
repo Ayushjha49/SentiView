@@ -31,12 +31,13 @@ FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '120'))  # 0 = no
 
 # ── Stage 4 transformer served with onnxruntime (src/onnx_model.py) ─────────
 # ONNX_MODEL: comma-separated folder names under models/stage4/ (or paths), tried
-# in order; the first that loads is served. Default: MuRIL (owner decision
-# 2026-12-18; best on Romanized Nepali, ~42 s per 2,000 comments on the M2),
+# in order; the first that loads is served. Default: MuRIL v2 (owner decision
+# 2026-12-18: v1 + relabelled SemEval Hinglish tweets, gold-test 0.738 vs 0.714,
+# reports/muril_v2_vs_v1.md; ~47 s per 2,000 comments on the M2), then MuRIL v1,
 # then MiniLM (faster, ~11 s per 2,000). If none loads, the server logs a
 # warning and falls back to the old ML + BiLSTM models. Empty = transformer off.
 STAGE4_MODELS_DIR = ROOT_DIR / 'models' / 'stage4'
-ONNX_MODEL = os.getenv('ONNX_MODEL', 'muril,minilm')
+ONNX_MODEL = os.getenv('ONNX_MODEL', 'muril_v2,muril,minilm')
 ONNX_THREADS = int(os.getenv('ONNX_THREADS', '2'))  # the deployment target has 2 CPUs
 
 # ── Analysis jobs (progress over Server-Sent Events) ────────────────────────

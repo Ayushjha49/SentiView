@@ -246,6 +246,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
     - The container measurement is deferred to deployment.
     - The comment limit is capped at 5,000 (`MAX_COMMENTS`; Latest presets 500 / 1,000 / 2,000 / 5,000). This replaces the 20,000 limit in 7.2 and BE-15.
     - Disk cleanup: only the served files remain locally (plus MuRIL's `model.onnx`). XLM-R and the pilot are deleted; their scores are in `reports/`.
+  - **Decision (owner, 2026-12-18, later): MuRIL v2** (v1 + relabelled SemEval Hinglish, same `w8_a8_e8` quantization) is the default: `ONNX_MODEL=muril_v2,muril,minilm`. Gold-test primary 0.738 vs 0.714 (not significant; Nepali-English mix −0.035); `reports/muril_v2_vs_v1.md`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).
   - If going from 50 % to 100 % gains less than the CI, more labelling is not the bottleneck: stop relabelling and spend effort on the model or the data mix.

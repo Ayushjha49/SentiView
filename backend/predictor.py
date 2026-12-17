@@ -6,7 +6,7 @@ predictor.py — Unified inference engine for ML + DL sentiment prediction
 PREDICTION FLOW:
   0. Comments without usable text are skipped and counted (preprocess.skip_reason)
   Default ('auto'): the Stage 4 transformer (ONNX, src/onnx_model.py): the first
-  folder in ONNX_MODEL that loads (default 'muril,minilm'); otherwise steps 1-3 below.
+  folder in ONNX_MODEL that loads (default 'muril_v2,muril,minilm'); otherwise steps 1-3 below.
   1. Raw comment texts  →  each model's own TextCleaner  →  Cleaned texts
   2a. ML-cleaned texts  →  TF-IDF  →  ML Ensemble  →  probabilities
   2b. DL-cleaned texts  →  Tokenize/Pad  →  BiLSTM  →  probabilities
@@ -201,7 +201,7 @@ class SentimentPredictor:
     # ── Stage 4 transformer (ONNX) ────────────────────────────────────────
     def load_onnx(self, setting: Optional[str] = None):
         """Load the first folder in ONNX_MODEL (or `setting`) that loads: a comma-separated
-        list tried in order, e.g. 'muril,minilm'. Raises RuntimeError if none is available."""
+        list tried in order, e.g. 'muril_v2,muril,minilm'. Raises RuntimeError if none is available."""
         if self._onnx_loaded:
             return
         from src import config
