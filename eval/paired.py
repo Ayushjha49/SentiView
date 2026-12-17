@@ -37,16 +37,24 @@ def main():
     lang = np.array([r['lang'] for r in rows])
     pa = np.array([A[r['item_id']] for r in rows])
     pb = np.array([B[r['item_id']] for r in rows])
-    rng = np.random.default_rng(0)
-    groups = [np.where(lang == g)[0] for g in LATIN_GROUPS]
+    r = paired_diff(y, lang, pa, pb, args.n)
+    print(f"n={len(rows)}  primary A={r['a']:.3f}  B={r['b']:.3f}  "
+          f"B-A={r['diff']:+.3f} [{r['ci'][0]:+.3f}, {r['ci'][1]:+.3f}]  "
+          f"P(B>A)={r['p_b_better']:.2f}  changed preds={int((pa != pb).sum())}")
+
+
+def paired_diff(y, lang, pa, pb, n=2000, metric=primary, seed=0):
+    """metric(B) - metric(A) with a paired bootstrap 95% CI (resampled within language group)."""
+    rng = np.random.default_rng(seed)
+    groups = [np.where(lang == g)[0] for g in LATIN_GROUPS if (lang == g).any()]
     diffs = []
-    for _ in range(args.n):
+    for _ in range(n):
         idx = np.concatenate([rng.choice(ix, len(ix)) for ix in groups])
-        diffs.append(primary(y[idx], pb[idx], lang[idx]) - primary(y[idx], pa[idx], lang[idx]))
-    d = primary(y, pb, lang) - primary(y, pa, lang)
-    print(f'n={len(rows)}  primary A={primary(y, pa, lang):.3f}  B={primary(y, pb, lang):.3f}  '
-          f'B-A={d:+.3f} [{np.percentile(diffs, 2.5):+.3f}, {np.percentile(diffs, 97.5):+.3f}]  '
-          f'P(B>A)={np.mean(np.array(diffs) > 0):.2f}  changed preds={int((pa != pb).sum())}')
+        diffs.append(metric(y[idx], pb[idx], lang[idx]) - metric(y[idx], pa[idx], lang[idx]))
+    a, b = metric(y, pa, lang), metric(y, pb, lang)
+    return {'a': float(a), 'b': float(b), 'diff': float(b - a),
+            'ci': [float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))],
+            'p_b_better': float(np.mean(np.array(diffs) > 0)), 'n_boot': n}
 
 
 if __name__ == '__main__':
