@@ -226,6 +226,14 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
   - `notebooks/stage4_finetune.ipynb` runs the models on Colab (instructions in `docs/COLAB_STAGE4.md`).
   - `eval/onnx_predict.py` scores on gold and measures speed and RAM on the M2.
   - Pilot: `reports/stage4_pilot.md`.
+- [ ] 4.6c *(2026-12-17: M2 done, container pending)* Quantization fix and gold comparison: `reports/stage4_models.md`.
+  - **Quantization:** the default int8 export broke MuRIL (39 % agreement with fp32) and was lossy for XLM-R (93.5 %). `scripts/train/quantize.py` builds gentler variants; `scripts/train/quant_check.py` picks one per model on the training validation split and records it as `serve_file` in `onnx_meta.json`, which the server loader honours.
+  - **Picks:**
+    - MiniLM per-channel int8: 11 s per 2,000 comments, 714 MB.
+    - MuRIL and XLM-R 8-bit weights with an int8 embedding table: 42 s and 47 s per 2,000, which is **over the 30 s budget** on the M2.
+  - **Gold-test:** all three beat the v1 ensemble by +0.12 to +0.13 primary (significant) and do not differ from each other overall.
+  - **Recommended:** MiniLM. MuRIL if the budget can be ~45 s.
+  - **Still to do:** the 2-CPU / 2 GB container measurement and `docs/MODEL_SELECTION.md`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).
   - If going from 50 % to 100 % gains less than the CI, more labelling is not the bottleneck: stop relabelling and spend effort on the model or the data mix.

@@ -2,7 +2,7 @@
 onnx_predict.py: score a Stage 4 ONNX model on gold and measure its speed and memory.
 Needs only onnxruntime + tokenizers (no torch).
 
-    venv/bin/python eval/onnx_predict.py models/stage4/<name> [--name <config>] [--file model.int8.onnx]
+    venv/bin/python eval/onnx_predict.py models/stage4/<name> [--name <config>] [--file model.<variant>.onnx]
     venv/bin/python -m eval.evaluate --model none --split test --external <config>=data/gold/preds_<config>_raw.csv
 
 Inference is backend/src/onnx_model.py, the same code the server uses (text
@@ -48,6 +48,35 @@ def OnnxModel(model_dir, file, threads):
     return OnnxSentimentModel(Path(model_dir), threads=threads, model_file=file)
 
 
+BENCH_TEXTS = ROOT / 'data/train/stage4_new_include_f1.csv'
+
+
+def bench_sample(bench_texts=BENCH_TEXTS, n=2000):
+    """The fixed sample of 2,000 training-validation comments used for every speed/RAM benchmark."""
+    val = [r['text'] for r in csv.DictReader(open(bench_texts)) if r['split'] == 'val']
+    rng = np.random.default_rng(0)
+    return [val[i] for i in rng.choice(len(val), size=min(n, len(val)), replace=False)]
+
+
+def run_bench(model_dir, file, sample, name, threads=(2, 4)):
+    """bench_child in a fresh process for each thread count; returns its results."""
+    tmp = Path('/tmp' if sys.platform != 'darwin' else '/private/tmp') / f'bench_{name}.json'
+    tmp.write_text(json.dumps(sample))
+    out = []
+    try:
+        for t in threads:
+            res = subprocess.run(
+                [sys.executable, __file__, str(model_dir), '--file', file, '--_child', str(t), str(tmp)],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            out.append(json.loads(res.stdout.strip().splitlines()[-1]))
+    finally:
+        tmp.unlink(missing_ok=True)
+    return out
+
+
 def bench_child(model_dir, file, threads, texts_path):
     """Runs in a fresh process: load, warm up, time 2,000 comments, report peak RSS."""
     texts = json.loads(Path(texts_path).read_text())
@@ -78,8 +107,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('model_dir')
     ap.add_argument('--name', help='config name for the outputs (default: folder name)')
-    ap.add_argument('--file', default='model.int8.onnx')
-    ap.add_argument('--bench-texts', default=str(ROOT / 'data/train/stage4_new_include_f1.csv'))
+    ap.add_argument('--file', default=None, help="model file (default: the folder's serve_file, as served)")
+    ap.add_argument('--bench-texts', default=str(BENCH_TEXTS))
     ap.add_argument('--_child', nargs=2, metavar=('THREADS', 'TEXTS_JSON'), help=argparse.SUPPRESS)
     args = ap.parse_args()
     model_dir = Path(args.model_dir)
@@ -89,6 +118,7 @@ def main():
     name = args.name or model_dir.name
     rows = [json.loads(line) for line in GOLD.open()]
     m = OnnxModel(model_dir, args.file, threads=4)
+    args.file = m.file  # the file actually loaded (serve_file when --file is not given)
     proba = m.proba([r['text'] for r in rows])
     out = ROOT / 'data' / 'gold' / f'preds_{name}_raw.csv'
     with out.open('w', newline='') as f:
@@ -98,30 +128,7 @@ def main():
             w.writerow([r['item_id'], *[f'{x:.4f}' for x in p]])
 
     # 2,000 validation comments (training data, not gold) for the speed/RAM budget
-    val = [r['text'] for r in csv.DictReader(open(args.bench_texts)) if r['split'] == 'val']
-    rng = np.random.default_rng(0)
-    sample = [val[i] for i in rng.choice(len(val), size=min(2000, len(val)), replace=False)]
-    tmp = Path('/tmp' if sys.platform != 'darwin' else '/private/tmp') / f'bench_{name}.json'
-    tmp.write_text(json.dumps(sample))
-    bench = []
-    for threads in (2, 4):
-        res = subprocess.run(
-            [
-                sys.executable,
-                __file__,
-                str(model_dir),
-                '--file',
-                args.file,
-                '--_child',
-                str(threads),
-                str(tmp),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        bench.append(json.loads(res.stdout.strip().splitlines()[-1]))
-    tmp.unlink()
+    bench = run_bench(model_dir, args.file, bench_sample(args.bench_texts), name, threads=(2, 4))
     two = bench[0]
     meta = {
         'latency_ms_per_1k': two['ms_per_1k'],
