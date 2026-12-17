@@ -1,6 +1,6 @@
 # Labelling guide — gold set v1 (draft)
 
-Status: **v0.5** (comparison example for Mixed in v0.5; support calls rule 8 in v0.4; rule 7 added after the owner's resolutions in v0.2; NE vs NE-EN language rule in v0.3; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
+Status: **v0.6** (prayers/wishes, real disasters, slogans, positive-part tie-break and titles in v0.6; comparison example for Mixed in v0.5; support calls rule 8 in v0.4; rule 7 added after the owner's resolutions in v0.2; NE vs NE-EN language rule in v0.3; v0.1 was used for both independent labelling passes of gold set v1; method: `docs/PLAN.md` Stage 2.1). We refine it after the owner's resolution and spot-check. Any change is recorded at the bottom with the reason.
 
 ## The question
 **What attitude does the commenter express, overall, in this comment?** Judge only the text, as a typical viewer of that video would read it. The video title is shown for context; don't guess at intent the text doesn't show.
@@ -17,6 +17,7 @@ Status: **v0.5** (comparison example for Mixed in v0.5; support calls rule 8 in 
 Decision rules:
 1. **Dominant attitude wins.** If one side is clearly stronger, use it instead of Mixed ("Bit long, but honestly the best tutorial on this" → Positive).
 2. **Sadness ≠ negative.** Grief, nostalgia or "I cried" comments are not Negative unless the commenter disapproves of something. They are Positive only when appreciation or affection is stated ("RIP legend, we miss you", "this song makes me miss him… loved the lyrics" → Positive); a personal sad story or heartbreak with no stated appreciation is Neutral (rule 7).
+   **Real disasters and tragedies (added v0.6):** distress or sadness about a real disaster or tragedy (floods, accidents, deaths in the news) is **Negative** ("So many people lost their homes 😢", "this flood is terrible"). Grief for a person and tributes stay as above ("RIP legend, we miss you" → Positive). A prayer for the victims is Positive (rule 7).
 3. **Questions and requests are Neutral** unless they carry a clear attitude ("Why is this so bad?" → Negative; "Can you make part 2? Loved this" → Positive).
 4. **Sarcasm:** label the intended meaning and set flag X ("Wow, great job ruining the song" → Negative + X).
 5. **Emoji:** count them as words, but they never create an attitude the text lacks (rule 7). 😡 on a complaint = Negative. Emoji-only comments: label them if the meaning is clear; otherwise Neutral.
@@ -25,10 +26,12 @@ Decision rules:
 7. **Neutral vs Positive (added v0.2, from the owner's resolutions).** Positive needs an explicit positive attitude toward something: praise, approval, thanks, affection, excitement or agreement ("Lovely podcast", "Thank you for 255 subscribers ❤", "Marques entering his villain era. Holy shit", "Literally yrr hamro history 😮"). These are **Neutral**, whatever emoji they carry:
    - jokes, memes, quotes, banter and teasing marked only by 😂🤣😅 ("Finally ye gold ka nhi he 😂😂😂", "7:55 chapri chacha entry😂");
    - fear or shock reactions to horror/suspense content ("Dar lagyo 😮😮");
-   - requests, suggestions, greetings, religious phrases and tags, even with ❤ or 😊 ("Buddha was born in Nepal plz explore lumbini ❤❤", "Jay Bajarangbali 😊");
+   - requests, suggestions, greetings, bare religious slogans and tags, even with ❤ or 😊 ("Buddha was born in Nepal plz explore lumbini ❤❤", "Jay Bajarangbali 😊");
    - personal stories, heartbreak or nostalgia without stated appreciation;
    - mild complaints phrased as suggestions or observations ("Bring back the sd card and it will lower the price").
-   Mixed comments where one side clearly dominates take the dominant label (rule 1): "lovely, but please keep your old style" → Positive.
+   Mixed comments where one side clearly dominates take the dominant label (rule 1): "lovely, but please keep your old style" → Positive. Praise followed by a mild suggestion is Positive, not Mixed.
+   **Prayers, wishes and slogans (added v0.6, owner decision):** a prayer or wish for someone's good is **Positive** ("Bhagwan Nepal ki raksha karna 🙏", "hope she stays happy always ❤", "best of luck", "suvakamana"). A bare religious slogan is Neutral ("Jay Bajarangbali", "Jai Shree Ram"). Patriotic slogans are Positive ("Jai Nepal", "Jai Hind").
+   **Tie-break (added v0.6):** neutral parts (sadness, nostalgia, a story, a question) do not cancel an explicit positive part such as praise or a wish: the comment is Positive. Only an explicit negative part (criticism, complaint) makes it Mixed (rules 1 and 6).
 8. **Support calls and fan roll-calls are Positive (added v0.4, owner decision).** Urging others to watch or support ("let's all go watch it in the hall", "everyone support this song") and fan roll-calls ("X's fans, where are you? ❤") state support, so they are Positive, in any script. A bare request to the creator ("make part 2", "change the thumbnail") stays Neutral (rule 3).
 9. If you hesitate between two labels for more than a few seconds, pick the better one and set **U (unsure)**. Unsure rows get extra attention in review.
 
@@ -43,7 +46,7 @@ Decision rules:
 | I | `hi_dev` | Hindi in Devanagari |
 | O | `other` | Other languages, emoji-only, numbers-only |
 
-**Nepali vs Nepali-English mix (rule added v0.3, owner decision):** a Nepali comment is `ne_en_mix` if it contains **at least one English phrase of two or more words** ("enjoy your trip", "best of luck", "keep it up"). Single everyday loanwords on their own (video, movie, phone, content, song, bro, vlog, collab, nice) keep it `ne_rom`. Nepali vs Hindi markers: *cha/xa, xaina, ramro, garnu, malai* (Nepali) vs *hai, nahi, accha, bhai, kya, mein* (Hindi). If the comment is mixed Nepali + Hindi, pick the dominant one.
+**Nepali vs Nepali-English mix (rule added v0.3, owner decision):** a Nepali comment is `ne_en_mix` if it contains **at least one English phrase of two or more words** ("enjoy your trip", "best of luck", "keep it up"). Single everyday loanwords on their own (video, movie, phone, content, song, bro, vlog, collab, nice) keep it `ne_rom`. **Names and titles (added v0.6)** of shows, songs, films, bands or channels ("The Voice of Nepal", "Comedy Champion") don't count as English phrases. Nepali vs Hindi markers: *cha/xa, xaina, ramro, garnu, malai* (Nepali) vs *hai, nahi, accha, bhai, kya, mein* (Hindi). If the comment is mixed Nepali + Hindi, pick the dominant one.
 
 ## Flags (optional)
 - **X sarcasm/irony:** the intended meaning differs from the literal one.
@@ -55,6 +58,7 @@ Decision rules:
 - Don't spend more than ~15 s on one comment: use U.
 
 ## Change log
+- **v0.6 (2026-12-18):** rule 7 adds prayers and wishes (Positive), bare religious slogans (Neutral), patriotic slogans (Positive), praise + mild suggestion (Positive) and the tie-break (neutral parts don't cancel a positive part; only criticism makes Mixed). Rule 2 adds distress about real disasters (Negative). The language rule says names and titles don't count as English phrases. Reason: the owner's spot-check of 30 of the 2,000 new YouTube labels (v3 pool) found 10 wrong. 4 were annotator mistakes, 2 were owner decisions, and 4 were cases the guide did not cover: prayers for people's safety, distress about a real flood, and a show title. **Gold change:** g242 (test) Neutral → Positive. It is a heartbreak story with an explicit wish for the other person's good; the old rule 7 ("heartbreak … Neutral") and the new wish rule disagreed, and the owner chose the tie-break above. Applied via `scripts/gold/overrides_v06.json`. All other gold items were checked against v0.6 and already match it. g305 ("Extra voice") stays `ne_en_mix`, since it is unclear whether that is a name.
 - **v0.5 (2026-12-18):** comparison example for Mixed under rule 6. Reason: the owner's spot-check of 30 SemEval Hinglish relabels found 2 wrong, both comparison tweets (praise for one side, criticism of another) labelled Positive that should be Mixed.
 - **v0.4 (2026-12-11):** rule 8 (support calls and fan roll-calls → Positive), from the owner's decision after the gold-dev check, where the in-session annotator had labelled such Devanagari comments Neutral. Old rule 8 is now rule 9.
 - v0.1 (2026-12-11): first draft.

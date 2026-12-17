@@ -97,3 +97,36 @@ def kappa(a, b):
     from sklearn.metrics import cohen_kappa_score
 
     return float(cohen_kappa_score(a, b)) if len(set(a) | set(b)) > 1 else 1.0
+
+
+# v3 pool (scripts/data/pool_v3.py): first-pass labels, guide v0.6 revisions, owner spot-checks
+V3_LABELS = RELABEL / 'v3_labels.jsonl'
+V3_REVISIONS = RELABEL / 'v3_labels_v06.jsonl'
+V3_SPOT_ROUNDS = [  # (items, owner answers) per spot-check round
+    (RELABEL / 'v3_spotcheck_items.jsonl', RELABEL / 'v3_spotcheck_owner.jsonl'),
+    (RELABEL / 'v3_spotcheck2_items.jsonl', RELABEL / 'v3_spotcheck2_owner.jsonl'),
+]
+# spot-check items where the owner later kept the annotator's label (decision 2026-12-18)
+V3_OWNER_KEPT_ANNOTATOR = {'UgxpCifK1EPT6srO3XF4AaABAg', 'UgyoxlDGiCIM-UDj8cR4AaABAg'}
+
+
+def v3_final_labels():
+    """({ref: label record}, counts). Precedence: first pass < guide v0.6 revision < owner's "wrong" verdict."""
+    labels = {r['ref']: r for r in read_jsonl(V3_LABELS)}
+    revised = {r['ref']: r for r in read_jsonl(V3_REVISIONS)} if V3_REVISIONS.exists() else {}
+    owner = {}
+    for _, answers in V3_SPOT_ROUNDS:
+        if answers.exists():
+            for r in read_jsonl(answers):
+                ref = r['item_id'][2:]
+                if r['verdict'] == 'wrong' and ref not in V3_OWNER_KEPT_ANNOTATOR:
+                    owner[ref] = {**labels[ref], 'sentiment': r['sentiment'], 'lang': r['lang']}
+                elif ref in owner and r['verdict'] != 'wrong':
+                    del owner[ref]
+    final = {ref: owner.get(ref) or revised.get(ref) or r for ref, r in labels.items()}
+    counts = {
+        'revised_to_guide_v0.6': len(revised),
+        'owner_spotcheck_corrected': len(owner),
+        'owner_kept_annotator_label': len(V3_OWNER_KEPT_ANNOTATOR),
+    }
+    return final, counts

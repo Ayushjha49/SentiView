@@ -62,3 +62,22 @@ None were found. Nothing changed.
 - **Hinglish balance:** the negative share stays capped at 45 %. The new non-negative Hinglish rows let a few more SemEval negatives stay in.
 - Counts: `reports/trainset_stage4_new_include_semeval_v3_f1.json`.
 - Colab steps: `docs/COLAB_STAGE4.md`, section "MuRIL v3".
+
+## 5. Owner spot-check and guide v0.6 (2026-12-18)
+- **Round 1 of the owner's spot-check:** 10 of 30 labels were wrong, 7 of them on sentiment. On review:
+  - 4 were annotator mistakes: misread Nepali praise, praise with a mild suggestion labelled Mixed, and an English phrase missed by the language rule.
+  - 2 were the owner's labels departing from the written guide.
+  - 4 were cases the guide did not cover: prayers for people's safety, distress about a real flood, and a show title.
+- **Guide v0.6** (`docs/LABELING_GUIDE.md`, change log):
+  - A prayer or wish for someone's good is Positive. A bare religious slogan is Neutral. A patriotic slogan is Positive.
+  - Distress about a real disaster is Negative.
+  - Neutral parts don't cancel a positive part; only criticism makes a comment Mixed.
+  - Names and titles don't count as English phrases.
+- **Gold:** every gold item was checked against v0.6. One changed: g242 (test), Neutral → Positive, by owner decision (`scripts/gold/overrides_v06.json`). Gold-test primary moves by +0.003 for MuRIL v2, MuRIL v1 and MiniLM alike (all three predict Positive), so the model ranking is unchanged. The README table still shows the pre-v0.6 numbers.
+- **The 2,000 v3 labels:** I re-checked every prayer, wish, slogan, disaster and Mixed label, every Nepali Negative, and the Neutrals with praise words, for v0.6 and for the two annotator mistake patterns.
+  - 84 rows were revised, each with the rule recorded (`data/relabel/v3_labels_v06.jsonl`). Mostly neutral → positive (56, nearly all prayers and wishes); mixed → positive (10); neutral → negative (6, real disaster).
+  - With the owner's corrections, 86 of 2,000 labels differ from the first pass: 84 on sentiment, 3 on language.
+  - Two of the owner's round-1 confirmations met a revision. One stays as confirmed (Mixed for "praise + make episodes longer", and a near-identical comment was left Mixed too). The other was a flood prayer confirmed Neutral under v0.5; it is now Positive under v0.6.
+- **Trainset:** `build_trainset.py` now applies first pass < v0.6 revision < owner "wrong" verdict (`common.v3_final_labels`). The owner chose to keep the annotator's label on 2 items. Result: 50,410 train + 5,603 val; 1,968 v3 rows.
+- **Round 2 of the spot-check:** 30 items the owner has not seen, showing the current labels (`pool_v3.py spotcheck --round 2`).
+- **Not changed:** gold labels a bare "Welcome to Nepal" Positive (g087, g311, g353), while the v3 labels treat a bare welcome as a Neutral greeting under rule 7. Welcomes that include a wish (enjoy your trip, ride safely) are now Positive.

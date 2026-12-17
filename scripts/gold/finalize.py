@@ -7,6 +7,8 @@ Precedence per item (later wins):
   3. owner spot-check verdict "wrong" + owner's label (spotcheck_v1_owner.jsonl)
   4. language re-tag under guide v0.3 (NE vs NE-EN rule), data/gold/lang_retag_v03.json,
      applied only where the owner did not set the language personally.
+  5. owner decisions under later guide versions, scripts/gold/overrides_v06.json
+     ({item_id: {sentiment?, lang?, reason}}); source gets '+guide_v0.6'.
 
 Batches: v1 (g001-g500), topup (g501-g607), topup2 (g608-g662).
 
@@ -84,6 +86,15 @@ def main():
         r['lang'] = new_lang
         r['source'] += '+lang_v0.3'
 
+    overrides = json.loads((ROOT / 'scripts' / 'gold' / 'overrides_v06.json').read_text())
+    for iid, o in overrides.items():
+        r = rows[iid]
+        for field in ('sentiment', 'lang'):
+            if field in o and r[field] != o[field]:
+                changed[f'{field} {r[field]}->{o[field]} (v0.6)'] += 1
+                r[field] = o[field]
+        r['source'] += '+guide_v0.6'
+
     with (G / 'gold_v1_labels.csv').open('w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['item_id', 'comment_id', 'video_id', 'sentiment', 'lang', 'flags', 'source'])
@@ -103,7 +114,7 @@ def main():
         for r in sorted(rows.values(), key=lambda r: r['item_id']):
             f.write(json.dumps({k: v for k, v in r.items() if k != 'owner_lang'}, ensure_ascii=False) + '\n')
 
-    print(f'items {len(rows)}  language re-tags applied: {dict(changed)} (total {sum(changed.values())})')
+    print(f'items {len(rows)}  changes applied: {dict(changed)} (total {sum(changed.values())})')
     print('sentiment', dict(Counter(r['sentiment'] for r in rows.values())))
     print('lang', dict(Counter(r['lang'] for r in rows.values())))
     print('source', dict(Counter(r['source'] for r in rows.values())))
