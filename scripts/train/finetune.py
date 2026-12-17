@@ -16,8 +16,16 @@ Training
   - class-weighted cross-entropy when any class is under 20 % of the training
     rows (--class-weights auto), since model selection uses macro-F1
   - resumes from the newest checkpoint in --out after a disconnect
+  - Hugging Face hub kernels are disabled: on a GPU they swap layers such as
+    GELU for CUDA-only code, and the trained model then fails on CPU
+Export (always on CPU)
+  - reloads best/ from disk on CPU, runs a forward-pass check (and compares it
+    with the GPU predictions when training ran in the same process), exports,
+    then checks the ONNX output against PyTorch
+  - if export fails, rerunning skips training (trained.flag) and only exports
 Outputs in --out
   best/              model + tokenizer (no optimizer state)
+  trained.flag       training finished; metrics.json has the val scores
   model.onnx         fp32 ONNX (input_ids, attention_mask -> logits)
   model.int8.onnx    dynamic int8 quantization of model.onnx
   tokenizer.json     fast tokenizer for onnx inference without transformers
@@ -34,6 +42,12 @@ import shutil
 import sys
 import time
 from pathlib import Path
+
+# Must be set before transformers is imported. transformers 5 loads models with
+# hub kernels on by default when the `kernels` package is installed (it is a
+# transformers dependency). On Colab's GPU this binds GELU to a CUDA-only kernel,
+# so the model breaks on CPU (ONNX export, CPU eval).
+os.environ['USE_HUB_KERNELS'] = 'NO'
 
 import numpy as np
 import pandas as pd
@@ -82,10 +96,64 @@ def macro_f1(y, p):
     return float(f1_score(y, p, labels=[0, 1, 2], average='macro', zero_division=0))
 
 
-def export_onnx(model, tok, out, max_len):
+def kernel_layers(model):
+    """Names of submodules whose code comes from a hub kernel instead of torch/transformers."""
+    return [
+        name
+        for name, m in model.named_modules()
+        if 'kernels' in (type(m).__module__ + ' ' + getattr(type(m).forward, '__module__', ''))
+    ]
+
+
+def load_cpu_model(best_dir):
+    """Reload the saved best model from disk, on CPU, fp32, without hub kernels."""
+    model = (
+        AutoModelForSequenceClassification.from_pretrained(
+            str(best_dir), use_kernels=False, dtype=torch.float32
+        )
+        .to('cpu')
+        .eval()
+    )
+    bad = kernel_layers(model)
+    if model.use_kernels or bad:
+        sys.exit(
+            f'EXPORT CHECK FAILED: hub kernels are still active after reloading {best_dir} '
+            f'(layers: {bad[:5]}). Uninstall the "kernels" package and rerun.'
+        )
+    return model
+
+
+def cpu_check(model, tok, texts, max_len, ref_logits=None):
+    """Forward pass on CPU with a clear message on failure. Returns the logits."""
+    enc = tok(texts, padding=True, truncation=True, max_length=max_len, return_tensors='pt')
+    try:
+        with torch.no_grad():
+            logits = model(input_ids=enc['input_ids'], attention_mask=enc['attention_mask']).logits
+    except Exception as e:
+        sys.exit(
+            f'EXPORT CHECK FAILED: the saved model does not run on CPU ({type(e).__name__}: {e}). '
+            'A GPU-only layer (e.g. a hub kernel) is the usual cause; nothing was exported.'
+        )
+    if tuple(logits.shape) != (len(texts), len(CLASSES)) or not torch.isfinite(logits).all():
+        sys.exit(f'EXPORT CHECK FAILED: CPU output has shape {tuple(logits.shape)} or non-finite values.')
+    msg = f'CPU check passed: {len(texts)} texts, output {tuple(logits.shape)}'
+    if ref_logits is not None:
+        agree = float((logits.argmax(-1).numpy() == np.asarray(ref_logits).argmax(-1)).mean())
+        msg += f', same label as the training run for {agree:.0%}'
+        if agree < 0.95:
+            sys.exit(
+                f'EXPORT CHECK FAILED: the reloaded CPU model agrees with the training run on only {agree:.0%} '
+                'of the check texts (expected >= 95%).'
+            )
+    print(msg, flush=True)
+    return logits.numpy(), enc
+
+
+def export_onnx(model, tok, out, max_len, check_texts, ref_logits=None):
+    import onnxruntime as ort
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
-    model = model.to('cpu').eval()
+    torch_logits, check_enc = cpu_check(model, tok, check_texts, max_len, ref_logits)
     enc = tok(['a short example', 'another one'], padding=True, return_tensors='pt')
     onnx_path, int8_path = out / 'model.onnx', out / 'model.int8.onnx'
     torch.onnx.export(
@@ -105,9 +173,22 @@ def export_onnx(model, tok, out, max_len):
     quantize_dynamic(str(onnx_path), str(int8_path), weight_type=QuantType.QInt8)
     tok.backend_tokenizer.save(str(out / 'tokenizer.json'))
     (out / 'onnx_meta.json').write_text(json.dumps({'labels': CLASSES, 'max_length': max_len}, indent=2))
+
+    # ONNX must match PyTorch on CPU (fp32 closely; int8 mostly the same labels).
+    feeds = {k: check_enc[k].numpy().astype(np.int64) for k in ('input_ids', 'attention_mask')}
+    fp32 = ort.InferenceSession(str(onnx_path), providers=['CPUExecutionProvider']).run(None, feeds)[0]
+    int8 = ort.InferenceSession(str(int8_path), providers=['CPUExecutionProvider']).run(None, feeds)[0]
+    diff = float(np.abs(fp32 - torch_logits).max())
+    int8_agree = float((int8.argmax(-1) == torch_logits.argmax(-1)).mean())
+    if diff > 1e-3:
+        sys.exit(f'EXPORT CHECK FAILED: ONNX fp32 differs from PyTorch by {diff:.2g} (max abs logit).')
+    print(f'ONNX check passed: fp32 max diff {diff:.1e}; int8 same label for {int8_agree:.0%}', flush=True)
     return {
         'onnx_mb': round(onnx_path.stat().st_size / 2**20, 1),
         'int8_mb': round(int8_path.stat().st_size / 2**20, 1),
+        'onnx_fp32_max_diff': round(diff, 6),
+        'int8_label_agreement': round(int8_agree, 4),
+        'check_texts': len(check_texts),
     }
 
 
@@ -135,6 +216,17 @@ def main():
         print(f'{out} already done; delete done.flag to retrain')
         return
     set_seed(args.seed)
+    try:
+        import kernels  # noqa: F401
+
+        kern = 'installed, disabled'
+    except ImportError:
+        kern = 'not installed'
+    print(
+        f'python {platform.python_version()}, torch {torch.__version__}, transformers {transformers.__version__}; '
+        f'hub kernels: {kern} (USE_HUB_KERNELS={os.environ["USE_HUB_KERNELS"]})',
+        flush=True,
+    )
 
     df = pd.read_csv(args.data, keep_default_na=False)
     df['y'] = df['label'].map({c: i for i, c in enumerate(CLASSES)})
@@ -164,12 +256,39 @@ def main():
         f'class-weighted loss: {use_w}'
     )
 
+    best_dir = out / 'best'
+    n_check = min(64, len(va))
+    check_texts, ref_logits = va.text[:n_check].tolist(), None
+    if (out / 'trained.flag').exists():
+        print('training already finished (trained.flag); exporting only', flush=True)
+        metrics = json.loads((out / 'metrics.json').read_text())
+    else:
+        metrics, ref_logits = train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check)
+    if not args.no_export:
+        model = load_cpu_model(best_dir)
+        tok = AutoTokenizer.from_pretrained(str(best_dir))
+        metrics['export'] = export_onnx(model, tok, out, args.max_len, check_texts, ref_logits)
+        (out / 'metrics.json').write_text(json.dumps(metrics, indent=2) + '\n')
+    shutil.rmtree(out / 'checkpoints', ignore_errors=True)
+    (out / 'done.flag').write_text(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
+    print(
+        json.dumps(
+            {k: metrics[k] for k in ('model', 'val_macro_f1', 'val_per_lang', 'train_seconds', 'device')},
+            indent=2,
+        )
+    )
+
+
+def train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check):
+    """Train, save best/ and metrics.json, write trained.flag. Returns (metrics, logits of the check rows)."""
     model = AutoModelForSequenceClassification.from_pretrained(
         spec['model'],
         num_labels=3,
         id2label=dict(enumerate(CLASSES)),
         label2id={c: i for i, c in enumerate(CLASSES)},
+        use_kernels=False,
     )
+    assert not model.use_kernels and not kernel_layers(model), 'hub kernels must be off'
     steps_per_epoch = math.ceil(len(tr) / args.bs)
     eval_steps = max(50, steps_per_epoch // 3)
     if args.max_steps > 0:
@@ -222,7 +341,8 @@ def main():
     trainer.train(resume_from_checkpoint=str(ckpts[-1]) if ckpts else None)
     train_s = time.time() - t0
 
-    pred = trainer.predict(DS(va)).predictions.argmax(-1)
+    logits = trainer.predict(DS(va)).predictions
+    pred = logits.argmax(-1)
     per_lang = {
         lang: {
             'n': int((va.lang == lang).sum()),
@@ -264,17 +384,12 @@ def main():
         },
         'history': [h for h in trainer.state.log_history if 'eval_macro_f1' in h],
     }
-    if not args.no_export:
-        metrics['export'] = export_onnx(trainer.model, tok, out, args.max_len)
     (out / 'metrics.json').write_text(json.dumps(metrics, indent=2) + '\n')
-    shutil.rmtree(out / 'checkpoints', ignore_errors=True)
-    (out / 'done.flag').write_text(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
-    print(
-        json.dumps(
-            {k: metrics[k] for k in ('model', 'val_macro_f1', 'val_per_lang', 'train_seconds', 'device')},
-            indent=2,
-        )
-    )
+    (out / 'trained.flag').write_text(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')
+    del trainer, model
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return metrics, logits[:n_check]
 
 
 if __name__ == '__main__':

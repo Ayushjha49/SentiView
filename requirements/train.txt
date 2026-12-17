@@ -12,3 +12,4 @@ torch==2.15.0
 transformers==5.27.1
 accelerate==1.16.0
 onnx==1.23.2
+onnx-ir==1.2.0          # scripts/train/quantize.py: 8-bit weight-only variants (MatMulNBits)

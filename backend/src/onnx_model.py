@@ -3,9 +3,15 @@ onnx_model.py — serve a Stage 4 fine-tuned transformer with onnxruntime only
 (no torch, no transformers).
 
 A model folder (written by scripts/train/finetune.py) holds:
-  model.int8.onnx   int8-quantized graph: inputs input_ids + attention_mask, output logits
+  model.onnx        fp32 graph: inputs input_ids + attention_mask, output logits
+  model.int8.onnx   the export's default int8 graph (broken for MuRIL: 39 % label agreement with fp32)
+  model.<variant>.onnx  gentler quantizations from scripts/train/quantize.py
   tokenizer.json    Hugging Face `tokenizers` file (adds the special tokens itself)
-  onnx_meta.json    {"labels": [...], "max_length": N}
+  onnx_meta.json    {"labels": [...], "max_length": N, "serve_file": "model.<variant>.onnx"}
+
+The file served is, in order: the model_file argument; onnx_meta.json's
+serve_file (written by scripts/train/quant_check.py, which picks it on the
+training validation split); model.int8.onnx; model.onnx.
 
 The folder is chosen with the ONNX_MODEL setting (src/config.py): a folder name
 under models/stage4/ or a path. Text gets the same light normalisation as the
@@ -68,12 +74,17 @@ class OnnxSentimentModel:
         for p in (meta_path, tok_path):
             if not p.exists():
                 raise FileNotFoundError(f'{p.name} missing in {model_dir}')
-        names = (model_file,) if model_file else MODEL_FILES  # model_file: force one file
+        meta = json.loads(meta_path.read_text())
+        if model_file:
+            names = (model_file,)  # force one file
+        elif meta.get('serve_file'):
+            names = (meta['serve_file'],)
+        else:
+            names = MODEL_FILES
         model_file = next((model_dir / f for f in names if (model_dir / f).exists()), None)
         if model_file is None:
             raise FileNotFoundError(f'no {" or ".join(names)} in {model_dir}')
 
-        meta = json.loads(meta_path.read_text())
         labels = list(meta['labels'])
         if sorted(labels) != sorted(LABELS):
             raise ValueError(f'unexpected labels in onnx_meta.json: {labels}')
