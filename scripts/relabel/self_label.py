@@ -18,6 +18,12 @@ context reset) loses nothing; the next session continues with `next`.
     venv/bin/python scripts/relabel/self_label.py next --pool hard_en [--n 100]
         serves that sample blind (no API label, no old label); `save` sends its
         answers to hard_en_labels.jsonl; `hard-report` writes the agreement report
+    venv/bin/python scripts/relabel/self_label.py next --pool semeval [--n 100]
+        SemEval-2020 SentiMix Hinglish tweets from the relabel pool built by
+        scripts/data/semeval_hinglish.py, in its fixed shuffled order, blind (no SemEval
+        label, no model prediction); `save` sends the answers to
+        data/external/semeval2020/self_labels.jsonl; `semeval-report` writes agreement
+        counts (no text) to reports/semeval_hinglish_relabel.json
 
 Production order is a fixed shuffle of the in-scope rows, so any prefix is a
 random sample. --gold-dev serves the non-English gold-dev items (shuffled, no
@@ -60,6 +66,11 @@ HARD_SAMPLE = RELABEL / 'hard_en_sample.csv'
 HARD_LABELS = RELABEL / 'hard_en_labels.jsonl'
 HARD_REPORT = ROOT / 'reports' / 'relabel_hard_en.json'
 HARD_SEED = 20261215
+SEMEVAL = ROOT / 'data' / 'external' / 'semeval2020'  # third-party text: gitignored, never committed
+SEMEVAL_POOL = SEMEVAL / 'relabel_pool.csv'
+SEMEVAL_TWEETS = SEMEVAL / 'tweets.jsonl'
+SEMEVAL_LABELS = SEMEVAL / 'self_labels.jsonl'
+SEMEVAL_REPORT = ROOT / 'reports' / 'semeval_hinglish_relabel.json'
 SHORT = {'pos': 'positive', 'neg': 'negative', 'neu': 'neutral', 'mix': 'mixed', 'skip': 'skip'}
 # Gold items whose gold label was displayed in this project's working sessions
 # after gold was final (error analysis sample, emoji-fix flips); reported
@@ -79,6 +90,51 @@ def hard_sample():
     return (
         [(r['source'], r['ref']) for r in csv.DictReader(HARD_SAMPLE.open())] if HARD_SAMPLE.exists() else []
     )
+
+
+def semeval_pool():
+    if not SEMEVAL_POOL.exists():
+        sys.exit(
+            f'{SEMEVAL_POOL.relative_to(ROOT)} missing: run scripts/data/semeval_hinglish.py build/predict/split'
+        )
+    return [('semeval', r['uid']) for r in csv.DictReader(SEMEVAL_POOL.open())]
+
+
+def semeval_texts():
+    return {r['uid']: r['text'] for r in read_jsonl(SEMEVAL_TWEETS)}
+
+
+def cmd_semeval_report(_):
+    pool = {r['uid']: r['semeval_label'] for r in csv.DictReader(SEMEVAL_POOL.open())}
+    preds = {r['uid']: r['pred'] for r in read_jsonl(SEMEVAL / 'muril_preds.jsonl')}
+    mine = {str(r['ref']): r for r in read_jsonl(SEMEVAL_LABELS)}
+    use = [u for u in mine if mine[u]['sentiment'] in ('positive', 'negative', 'neutral')]
+    y = [mine[u]['sentiment'] for u in use]
+
+    def agree(other):
+        o = [other[u] for u in use]
+        return {
+            'kappa': round(kappa(y, o), 3),
+            'agreement': round(sum(a == b for a, b in zip(y, o)) / max(len(use), 1), 3),
+        }
+
+    out = {
+        'note': 'SemEval-2020 SentiMix Hinglish relabel pool, labelled blind by the in-session annotator '
+        '(guide v0.4). Counts only; the text stays in data/external/ (gitignored).',
+        'pool': len(pool),
+        'labelled': len(mine),
+        'mine': dict(Counter(r['sentiment'] for r in mine.values())),
+        'lang': dict(Counter(r['lang'] for r in mine.values())),
+        'unsure_flag': sum('U' in r['flags'] for r in mine.values()),
+        'semeval_vs_mine': agree(pool),
+        'muril_vs_mine': agree(preds),
+        'semeval_x_mine': {
+            f'{a}->{b}': n
+            for (a, b), n in sorted(Counter((pool[u], mine[u]['sentiment']) for u in mine).items())
+        },
+    }
+    SEMEVAL_REPORT.write_text(json.dumps(out, indent=2) + '\n')
+    print(json.dumps(out, indent=2))
 
 
 def cmd_sample_hard(args):
@@ -158,7 +214,12 @@ def cmd_next(args):
     if shutil.disk_usage(ROOT).free < 2 * 1024**3:
         sys.exit('less than 2 GB free disk; stopping')
     BATCHES.mkdir(parents=True, exist_ok=True)
-    if args.pool == 'hard_en':
+    if args.pool == 'semeval':
+        done = done_keys(SEMEVAL_LABELS)
+        refs = [k for k in semeval_pool() if k not in done][: args.n]
+        bid = f'sv{len(done):06d}'
+        texts = semeval_texts()
+    elif args.pool == 'hard_en':
         done = done_keys(HARD_LABELS)
         refs = [k for k in hard_sample() if k not in done][: args.n]
         bid = f'h{len(done):06d}'
@@ -178,7 +239,8 @@ def cmd_next(args):
     (BATCHES / f'{bid}.json').write_text(json.dumps({'refs': refs}))
     print(f'batch {bid} ({len(refs)} items)')
     for n, (src, ref) in enumerate(refs, 1):
-        print(f'{n}\t{" ".join(text_of(src, ref).split())}')
+        text = texts[ref] if src == 'semeval' else text_of(src, ref)
+        print(f'{n}\t{" ".join(text.split())}')
 
 
 def cmd_save(args):
@@ -213,7 +275,12 @@ def cmd_save(args):
             ],
         )
     else:
-        path = HARD_LABELS if args.batch.startswith('h') else LABELS
+        if args.batch.startswith('sv'):
+            path = SEMEVAL_LABELS
+        elif args.batch.startswith('h'):
+            path = HARD_LABELS
+        else:
+            path = LABELS
         done = done_keys(path)
         append_jsonl(
             path,
@@ -291,6 +358,12 @@ def cmd_status(_):
         f'self scope {len(rows)}, labelled {n_done} ({n_done / len(rows):.1%}) in {len(batches)} batches, left {len(rows) - n_done}; '
         f'gold-dev answers {len(read_jsonl(GOLD_DEV))}/{len(gold_dev_items())}'
     )
+    if SEMEVAL_POOL.exists():
+        pool = semeval_pool()
+        sd = done_keys(SEMEVAL_LABELS)
+        print(
+            f'semeval pool {len(pool)}, labelled {sum(k in sd for k in pool)}, left {sum(k not in sd for k in pool)}'
+        )
     hard = hard_sample()
     if hard:
         hd = done_keys(HARD_LABELS)
@@ -303,10 +376,11 @@ def main():
     n = sub.add_parser('next')
     n.add_argument('--n', type=int, default=100)
     n.add_argument('--gold-dev', action='store_true')
-    n.add_argument('--pool', choices=['self', 'hard_en'], default='self')
+    n.add_argument('--pool', choices=['self', 'hard_en', 'semeval'], default='self')
     h = sub.add_parser('sample-hard')
     h.add_argument('--n', type=int, default=2000)
     sub.add_parser('hard-report')
+    sub.add_parser('semeval-report')
     s = sub.add_parser('save')
     s.add_argument('batch')
     s.add_argument('answers')
@@ -320,6 +394,7 @@ def main():
         'status': cmd_status,
         'sample-hard': cmd_sample_hard,
         'hard-report': cmd_hard_report,
+        'semeval-report': cmd_semeval_report,
     }[args.cmd](args)
 
 
