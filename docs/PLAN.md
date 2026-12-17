@@ -206,6 +206,10 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
 - [ ] 3.2 EV-08: normalized-text dedupe; resolve 657 conflicting groups; guarantee no gold `comment_id`/near-duplicate text in training (MinHash or normalized match).
 - [ ] 3.3 DA-03 *(detection done 2026-12-11, run in parallel with Stage 2 as requested; no retrain until the gold set is final)*: confident-learning pass (cleanlab, ~1 MB pure Python, **install needs OK**) on OOF probabilities; I review the top ~2,000 suspects and propose fixes, you spot-check 200; relabelled file kept as a new versioned CSV (original untouched).
 - [ ] 3.4 DA-01 + DA-02: more Priority-1 data. **Hinglish:** look for public labelled datasets (e.g. SemEval-2020 Task 9 SentiMix) and check each licence before use (recorded in the data card). **Nepali / NE-EN:** our own YouTube collection + labelling (model-assisted proposal + your review). Rebalance labels within each language.
+  - *(2026-12-18, branch `semeval-hinglish`)* SemEval-2020 Hinglish added: `build_trainset.py --semeval` → `data/train/stage4_new_include_semeval_f1.csv`, counts in `reports/trainset_stage4_new_include_semeval_f1.json`.
+    - Owner spot-check of 30 relabels: 2 wrong (comparison tweets → Mixed; guide v0.5).
+    - Cleaning shared with serving (`onnx_model.clean`: URLs, @mentions, "#", leading RT, trailing "…"); 7 of 662 gold comments change text, 0 change MuRIL's label.
+    - Hinglish negative share capped at 45 % (was 57 % with all tweets): the whole "keep" group and 127 relabelled negatives dropped. Hinglish rows 1,990 → 9,527.
 - [ ] 3.5 DA-04: training-time augmentation matching live input (case, emojis, repeated letters) **or** a serving normalizer that mirrors the dataset (decide by gold numbers); Devanagari handling decision (transliterate vs model support).
 
 **Acceptance:** data card committed; overlap check reports 0 gold items in training; retrained ML on cleaned data evaluated on gold with CI; per-language label skew reduced (Hindi positive share reported before/after). **Risks:** relabelling is slow; diminishing returns. **Effort:** L. **Needs you:** provenance, review time, API quota.

@@ -123,6 +123,22 @@ def test_normalise():
     assert normalise('  Ramro   XA\n') == 'ramro xa'
 
 
+def test_normalise_cleaning():
+    # URLs, mentions (YouTube handles with . and -), leading RT, trailing …; hashtag words kept
+    assert normalise('@user-ab3.cd bhai maza aa gaya https://youtu.be/x #Viral www.a.com') == (
+        'bhai maza aa gaya viral'
+    )
+    assert normalise('RT @a_b: Kya baat hai … ') == 'kya baat hai'
+    assert normalise('@@handle nice') == 'nice'
+    assert normalise('@a_@b hai.@news ok') == 'hai. ok'
+    # kept: emails, spelling, emoji, inner ellipsis, timestamps, "..."
+    assert (
+        normalise('mail me@x.com 2:15 sooo goood 😂 wait… what...')
+        == 'mail me@x.com 2:15 sooo goood 😂 wait… what...'
+    )
+    assert normalise('Like / RT kare') == 'like / rt kare'
+
+
 # ── Predictor integration ───────────────────────────────────────────────────
 def test_auto_mode_uses_the_transformer(tiny_dir, monkeypatch):
     monkeypatch.setattr(config, 'ONNX_MODEL', str(tiny_dir))
