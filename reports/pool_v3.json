@@ -127,18 +127,18 @@
   },
   "final_labels": {
     "changes": {
-      "revised_to_guide_v0.6": 84,
+      "revised_to_guide_v0.6": 115,
       "owner_spotcheck_corrected": 8,
       "owner_kept_annotator_label": 2
     },
     "sentiment": {
-      "neutral": 631,
-      "positive": 1004,
+      "neutral": 600,
+      "positive": 1035,
       "negative": 333,
       "mixed": 29,
       "skip": 3
     },
-    "changed_vs_first_pass": 86
+    "changed_vs_first_pass": 117
   },
   "owner_spotcheck_round1": {
     "checked": 30,
