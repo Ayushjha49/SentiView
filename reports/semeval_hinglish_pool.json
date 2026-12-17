@@ -1,0 +1,43 @@
+{
+  "source": "SemEval-2020 Task 9 SentiMix Hinglish, train + dev (zenodo.org/record/3974927, CC-BY-4.0)",
+  "tweets_train_dev": 17000,
+  "by_split": {
+    "train": 14000,
+    "dev": 3000
+  },
+  "hinglish_filter": ">= 3 Hin-tagged content words, Hin >= 30% of content words, and a common Hindi function word (lang_markers.HINDI + HINDI_EXTRA) among them tagged Hin",
+  "hinglish": 12042,
+  "hinglish_by_split": {
+    "train": 9877,
+    "dev": 2165
+  },
+  "hinglish_semeval_labels": {
+    "neutral": 4482,
+    "negative": 4469,
+    "positive": 3091
+  },
+  "muril_predictions": {
+    "neutral": 3551,
+    "positive": 3529,
+    "negative": 4962
+  },
+  "muril_model_file": "muril/model.w8_a8_e8.onnx",
+  "muril_vs_semeval_agreement": 0.554,
+  "keep": 2849,
+  "keep_rule": "SemEval label negative and MuRIL predicts negative",
+  "relabel": 9193,
+  "relabel_by_semeval_label": {
+    "neutral": 4482,
+    "positive": 3091,
+    "negative": 1620
+  },
+  "relabel_order_seed": 20261222,
+  "filter_check": {
+    "n": 200,
+    "hinglish_by_hand": 149,
+    "hinglish_by_filter": 145,
+    "agreement": 0.97,
+    "missed_hinglish": 5,
+    "non_hinglish_let_through": 1
+  }
+}
