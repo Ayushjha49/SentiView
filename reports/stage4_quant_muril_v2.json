@@ -1,0 +1,129 @@
+{
+  "model": "muril_v2",
+  "date": "2026-12-18",
+  "data": "stage4_new_include_f1.csv, split=val (4531 rows); gold not used",
+  "rule": {
+    "min_agreement_with_fp32": 0.97,
+    "max_val_macro_f1_drop": 0.005,
+    "budget": "<= 30 s per 2,000 comments at 2 threads, <= 2048 MB peak RSS",
+    "choice": "lowest 2-thread latency among usable; within 5% = tie -> highest agreement, then smaller file"
+  },
+  "machine": "Apple M2, 16 GB; inference batch 1 as served",
+  "files": {
+    "model.onnx": {
+      "file_mb": 906.5,
+      "val_seconds_4_threads": 218.8,
+      "agreement": 1.0,
+      "agreement_per_lang": {
+        "en": 1.0,
+        "ne_rom": 1.0,
+        "ne_en_mix": 1.0,
+        "hi_rom": 1.0
+      },
+      "prob_abs_diff_mean": 0.0,
+      "prob_abs_diff_max": 0.0,
+      "val_macro_f1": 0.9083,
+      "val_macro_f1_per_lang": {
+        "en": 0.9186,
+        "ne_rom": 0.8709,
+        "ne_en_mix": 0.941,
+        "hi_rom": 0.8243
+      },
+      "pred_share": {
+        "negative": 0.259,
+        "neutral": 0.327,
+        "positive": 0.414
+      },
+      "bench_2_threads": {
+        "threads": 2,
+        "n": 2000,
+        "seconds": 106.46,
+        "ms_per_1k": 53232,
+        "load_seconds": 1.1,
+        "peak_rss_mb": 2320
+      },
+      "seconds_per_2000": 106.5,
+      "peak_rss_mb": 2320,
+      "usable": false,
+      "accurate_and_fits_ram": false
+    },
+    "model.int8.onnx": {
+      "file_mb": 227.3,
+      "val_seconds_4_threads": 106.1,
+      "agreement": 0.3893,
+      "agreement_per_lang": {
+        "en": 0.4404,
+        "ne_rom": 0.2869,
+        "ne_en_mix": 0.3119,
+        "hi_rom": 0.2714
+      },
+      "prob_abs_diff_mean": 0.3462,
+      "prob_abs_diff_max": 0.9728,
+      "val_macro_f1": 0.2778,
+      "val_macro_f1_per_lang": {
+        "en": 0.3335,
+        "ne_rom": 0.1598,
+        "ne_en_mix": 0.1756,
+        "hi_rom": 0.1939
+      },
+      "pred_share": {
+        "negative": 0.018,
+        "neutral": 0.934,
+        "positive": 0.048
+      },
+      "bench_2_threads": {
+        "threads": 2,
+        "n": 2000,
+        "seconds": 34.71,
+        "ms_per_1k": 17353,
+        "load_seconds": 0.43,
+        "peak_rss_mb": 645
+      },
+      "seconds_per_2000": 34.7,
+      "peak_rss_mb": 645,
+      "usable": false,
+      "accurate_and_fits_ram": false
+    },
+    "model.w8_a8_e8.onnx": {
+      "file_mb": 240.9,
+      "val_seconds_4_threads": 103.2,
+      "agreement": 0.9954,
+      "agreement_per_lang": {
+        "en": 0.9966,
+        "ne_rom": 0.9929,
+        "ne_en_mix": 0.9962,
+        "hi_rom": 0.9849
+      },
+      "prob_abs_diff_mean": 0.0031,
+      "prob_abs_diff_max": 0.1779,
+      "val_macro_f1": 0.9073,
+      "val_macro_f1_per_lang": {
+        "en": 0.9174,
+        "ne_rom": 0.8708,
+        "ne_en_mix": 0.9368,
+        "hi_rom": 0.8333
+      },
+      "pred_share": {
+        "negative": 0.259,
+        "neutral": 0.325,
+        "positive": 0.416
+      },
+      "bench_2_threads": {
+        "threads": 2,
+        "n": 2000,
+        "seconds": 40.6,
+        "ms_per_1k": 20299,
+        "load_seconds": 0.47,
+        "peak_rss_mb": 742
+      },
+      "seconds_per_2000": 40.6,
+      "peak_rss_mb": 742,
+      "usable": false,
+      "accurate_and_fits_ram": true
+    }
+  },
+  "usable": [],
+  "chosen": null,
+  "best_over_speed_budget": "model.w8_a8_e8.onnx",
+  "serve_file_written": "model.w8_a8_e8.onnx"
+}
