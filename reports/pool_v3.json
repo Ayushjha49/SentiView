@@ -128,21 +128,26 @@
   "final_labels": {
     "changes": {
       "revised_to_guide_v0.6": 115,
-      "owner_spotcheck_corrected": 8,
+      "owner_spotcheck_corrected": 11,
       "owner_kept_annotator_label": 2
     },
     "sentiment": {
       "neutral": 600,
       "positive": 1035,
-      "negative": 333,
-      "mixed": 29,
+      "negative": 332,
+      "mixed": 30,
       "skip": 3
     },
-    "changed_vs_first_pass": 117
+    "changed_vs_first_pass": 120
   },
   "owner_spotcheck_round1": {
     "checked": 30,
     "wrong": 10,
     "wrong_sentiment": 7
+  },
+  "owner_spotcheck_round2": {
+    "checked": 30,
+    "wrong": 3,
+    "wrong_sentiment": 3
   }
 }

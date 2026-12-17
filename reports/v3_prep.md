@@ -81,5 +81,5 @@ None were found. Nothing changed.
   - With the owner's corrections, 117 of 2,000 labels differ from the first pass: 115 on sentiment, 3 on language (was 86 before the welcome step).
   - Two of the owner's round-1 confirmations met a revision. One stays as confirmed (Mixed for "praise + make episodes longer", and a near-identical comment was left Mixed too). The other was a flood prayer confirmed Neutral under v0.5; it is now Positive under v0.6.
 - **Trainset:** `build_trainset.py` now applies first pass < v0.6 revision < owner "wrong" verdict (`common.v3_final_labels`). The owner chose to keep the annotator's label on 2 items. Result: 50,410 train + 5,603 val; 1,968 v3 rows.
-- **Round 2 of the spot-check:** 30 items the owner has not seen, showing the current labels (`pool_v3.py spotcheck --round 2`).
+- **Round 2 of the spot-check:** 30 items the owner had not seen, showing the current labels (`pool_v3.py spotcheck --round 2`). **Passed: 3 of 30 wrong** (all sentiment; round 1 was 10 of 30). The owner's 3 corrections are applied like round 1's. With them, 120 of 2,000 labels differ from the first pass. Trainset rebuilt: 50,408 train + 5,604 val; 1,967 v3 rows (one correction is Mixed, which the trainset drops).
 - **Welcomes now match gold:** gold labels a bare "Welcome to Nepal" Positive (g087, g311, g353); the v3 labels now do too.
