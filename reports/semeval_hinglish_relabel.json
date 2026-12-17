@@ -1,0 +1,87 @@
+{
+  "note": "SemEval-2020 SentiMix Hinglish relabel pool, labelled blind by the in-session annotator (guide v0.4). Counts only; the text stays in data/external/ (gitignored).",
+  "pool": 9193,
+  "labelled": 9193,
+  "mine": {
+    "neutral": 2408,
+    "positive": 2619,
+    "negative": 4145,
+    "mixed": 20,
+    "skip": 1
+  },
+  "lang": {
+    "hi_rom": 9050,
+    "en": 43,
+    "other": 100
+  },
+  "unsure_flag": 1384,
+  "semeval_vs_mine": {
+    "kappa": 0.326,
+    "agreement": 0.531
+  },
+  "muril_vs_mine": {
+    "kappa": 0.328,
+    "agreement": 0.54
+  },
+  "semeval_x_mine": {
+    "negative->negative": 1343,
+    "negative->neutral": 201,
+    "negative->positive": 76,
+    "neutral->mixed": 11,
+    "neutral->negative": 2186,
+    "neutral->neutral": 1632,
+    "neutral->positive": 652,
+    "neutral->skip": 1,
+    "positive->mixed": 9,
+    "positive->negative": 616,
+    "positive->neutral": 575,
+    "positive->positive": 1891
+  },
+  "batch_consistency": {
+    "batches": 92,
+    "neg_share": {
+      "mean": 0.45,
+      "sd": 0.052,
+      "min": 0.35,
+      "max": 0.59
+    },
+    "pos_share": {
+      "mean": 0.28,
+      "sd": 0.044,
+      "min": 0.19,
+      "max": 0.4
+    },
+    "neu_share": {
+      "mean": 0.26,
+      "sd": 0.051,
+      "min": 0.15,
+      "max": 0.4
+    },
+    "unsure_share_by_quarter": [
+      0.07,
+      0.06,
+      0.2,
+      0.26
+    ],
+    "note": "no batch dominated by one label; unsure-flag rate rises from about 7% to about 22% from batch sv004800"
+  },
+  "independent_recheck": {
+    "n": 150,
+    "seed": 20261218,
+    "scored_3class": 149,
+    "agreement": 0.899,
+    "kappa": 0.846,
+    "agreement_unsure_flagged": {
+      "n": 27,
+      "agreement": 0.74
+    },
+    "agreement_not_flagged": {
+      "n": 122,
+      "agreement": 0.93
+    },
+    "recheck_vs_semeval": {
+      "agreement": 0.55,
+      "kappa": 0.344
+    }
+  }
+}
