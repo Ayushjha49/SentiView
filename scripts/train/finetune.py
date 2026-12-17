@@ -18,6 +18,13 @@ Training
   - resumes from the newest checkpoint in --out after a disconnect
   - Hugging Face hub kernels are disabled: on a GPU they swap layers such as
     GELU for CUDA-only code, and the trained model then fails on CPU
+  - --emoji-tokens FILE (MuRIL v3 onwards): adds the emojis listed in FILE
+    (scripts/train/emoji_tokens.json, built by scripts/train/emoji_vocab.py) as new
+    tokens, so they stop being [UNK]. Each new embedding row starts as the mean of
+    the embeddings of the emoji's name ("❤" from "red heart"). The text must come
+    from backend/src/onnx_model.normalise, which puts spaces around emojis. The
+    embedding table grows only if the tokenizer outgrows it; the ONNX export and
+    tokenizer.json carry the new tokens, so serving needs no change.
 Export (always on CPU)
   - reloads best/ from disk on CPU, runs a forward-pass check (and compares it
     with the GPU predictions when training ran in the same process), exports,
@@ -206,6 +213,7 @@ def main():
     ap.add_argument('--class-weights', choices=['auto', 'on', 'off'], default='auto')
     ap.add_argument('--no-export', action='store_true')
     ap.add_argument('--cpu', action='store_true', help='train on CPU (on a 16 GB Mac, MPS swapped heavily)')
+    ap.add_argument('--emoji-tokens', help='JSON list of {"token", "name"}: emojis to add as new tokens')
     args = ap.parse_args()
 
     spec = CANDIDATES.get(args.model, {'model': args.model, 'tokenizer': args.model, 'lr': 2e-5})
@@ -232,6 +240,7 @@ def main():
     df['y'] = df['label'].map({c: i for i, c in enumerate(CLASSES)})
     tr, va = df[df.split == 'train'].reset_index(drop=True), df[df.split == 'val'].reset_index(drop=True)
     tok = AutoTokenizer.from_pretrained(spec['tokenizer'])
+    new_tokens = add_emoji_tokens(tok, args.emoji_tokens) if args.emoji_tokens else []
 
     class DS(torch.utils.data.Dataset):
         def __init__(self, frame):
@@ -263,7 +272,9 @@ def main():
         print('training already finished (trained.flag); exporting only', flush=True)
         metrics = json.loads((out / 'metrics.json').read_text())
     else:
-        metrics, ref_logits = train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check)
+        metrics, ref_logits = train(
+            args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check, new_tokens
+        )
     if not args.no_export:
         model = load_cpu_model(best_dir)
         tok = AutoTokenizer.from_pretrained(str(best_dir))
@@ -279,7 +290,44 @@ def main():
     )
 
 
-def train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check):
+def add_emoji_tokens(tok, path):
+    """Add the emojis in `path` to the tokenizer (in file order, so ids are the same on every
+    run and on resume). Returns [(token, id, name)] for the tokens that were not known yet."""
+    spec = json.loads(Path(path).read_text())
+    unk = tok.unk_token_id
+    fresh = [e for e in spec if tok(e['token'], add_special_tokens=False).input_ids in ([], [unk])]
+    tok.add_tokens([e['token'] for e in fresh])
+    out = [(e['token'], tok.convert_tokens_to_ids(e['token']), e['name']) for e in fresh]
+    for t, i, _ in out:
+        assert (
+            tok(f'a {t} b', add_special_tokens=False).input_ids.count(i) == 1
+        ), f'{t} not tokenized as one token'
+    print(
+        f'emoji tokens: {len(out)} added ({len(spec) - len(out)} already known); vocab {len(tok):,}',
+        flush=True,
+    )
+    return out
+
+
+def init_emoji_embeddings(model, tok, new_tokens):
+    """Grow the embedding table if needed and start each new row at the mean of its name's embeddings."""
+    rows = model.get_input_embeddings().weight.shape[0]
+    if len(tok) > rows:
+        model.resize_token_embeddings(len(tok), mean_resizing=False)
+    emb = model.get_input_embeddings().weight
+    with torch.no_grad():
+        for _token, i, name in new_tokens:
+            ids = tok(name, add_special_tokens=False).input_ids
+            ids = [j for j in ids if j != tok.unk_token_id and j < rows] or [tok.unk_token_id]
+            emb[i] = emb[ids].mean(0)
+    return {
+        'emoji_tokens_added': len(new_tokens),
+        'embedding_rows_before': rows,
+        'embedding_rows_after': int(emb.shape[0]),
+    }
+
+
+def train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check, new_tokens=()):
     """Train, save best/ and metrics.json, write trained.flag. Returns (metrics, logits of the check rows)."""
     model = AutoModelForSequenceClassification.from_pretrained(
         spec['model'],
@@ -289,6 +337,9 @@ def train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check)
         use_kernels=False,
     )
     assert not model.use_kernels and not kernel_layers(model), 'hub kernels must be off'
+    emoji_info = init_emoji_embeddings(model, tok, new_tokens) if new_tokens else None
+    if emoji_info:
+        print(f'embeddings: {emoji_info}', flush=True)
     steps_per_epoch = math.ceil(len(tr) / args.bs)
     eval_steps = max(50, steps_per_epoch // 3)
     if args.max_steps > 0:
@@ -383,6 +434,7 @@ def train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check)
             'python': platform.python_version(),
         },
         'history': [h for h in trainer.state.log_history if 'eval_macro_f1' in h],
+        'emoji_tokens': {**emoji_info, 'file': Path(args.emoji_tokens).name} if emoji_info else None,
     }
     (out / 'metrics.json').write_text(json.dumps(metrics, indent=2) + '\n')
     (out / 'trained.flag').write_text(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')

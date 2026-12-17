@@ -29,6 +29,27 @@ All three use seed 42 and the same data. Training checkpoints stay on Colab's lo
 
 **Optional pilot first.** In cell 4, set `PILOT = True` before Run all. That trains 1 epoch of `minilm` only, which takes about 10 minutes.
 
+## MuRIL v3 (new YouTube labels + emoji tokens)
+1. On your Mac: `venv/bin/python scripts/train/build_trainset.py --semeval --v3pool`
+   (writes `data/train/stage4_new_include_semeval_v3_f1.csv`).
+2. Upload to `SentiView/stage4` on Drive, replacing the older copies:
+   - `data/train/stage4_new_include_semeval_v3_f1.csv`
+   - `scripts/train/finetune.py` (now has `--emoji-tokens`)
+   - `scripts/train/emoji_tokens.json`
+   - `notebooks/stage4_finetune.ipynb` (now has `RUN_TAG` and `EMOJI_TOKENS`)
+3. In cell 4 set:
+   ```
+   DATA_FILE = 'stage4_new_include_semeval_v3_f1.csv'
+   MODELS = ['muril']
+   RUN_TAG = '_v3'
+   EMOJI_TOKENS = 'emoji_tokens.json'
+   ```
+   Leave `EPOCHS = 3`, `SEED = 42` and `PILOT = False`.
+4. Runtime → Run all. The output goes to `SentiView/stage4/models/muril_v3/`. The log should say
+   `emoji tokens: 150 added (0 already known)` (a few may be "already known" to MuRIL).
+5. Download `model.onnx`, `tokenizer.json`, `onnx_meta.json`, `metrics.json` and `train.log` into
+   `models/stage4/muril_v3/` on the Mac. `scripts/train/quantize.py` then makes the `w8_a8_e8` file as for v1 and v2.
+
 ## Bringing the models back for scoring
 For each model, open `SentiView/stage4/models/<name>/` in Drive. Download these four files into `models/stage4/<name>/` in the project folder (create the folders if needed):
 - `model.int8.onnx`

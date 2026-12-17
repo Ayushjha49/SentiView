@@ -1,0 +1,434 @@
+{
+ "approved": true,
+ "note": "MuRIL v3 training comments. Owner chose (2026-12-18) to fetch new videos instead of the gold pool; picked by scripts/data/pool_v3.py discover with the rules in its docstring (no channel with gold comments, one video per channel).",
+ "search_quota_units": 2525,
+ "queries_run": [
+  "cricket match highlights hindi",
+  "gaming video",
+  "hindi comedy video",
+  "hindi movie trailer",
+  "hindi news debate",
+  "hindi song official video",
+  "hindi vlog",
+  "mobile review nepali",
+  "nepal cricket",
+  "nepal news",
+  "nepali comedy",
+  "nepali cooking",
+  "nepali dohori song",
+  "nepali interview",
+  "nepali movie trailer",
+  "nepali podcast",
+  "nepali reaction video",
+  "nepali short film",
+  "nepali song",
+  "nepali travel vlog",
+  "nepali vlog",
+  "official music video",
+  "smartphone review",
+  "smartphone review hindi",
+  "stand up comedy"
+ ],
+ "videos": [
+  {
+   "id": "XUNKO_AqNy4",
+   "cat": "hi_tech",
+   "title": "Realme 16 5G Unboxing & Test - India’s First Selfie Mirror Phone!",
+   "comments": 1786,
+   "query": "smartphone review hindi",
+   "channel": "UC1tVU8H153ZFO9eRsxdJlhA"
+  },
+  {
+   "id": "hSY8KyR6T10",
+   "cat": "hi_tech",
+   "title": "Nothing Phone (4a) Review 🔥‼️🚀 . . . #techmaster #viral #trending #smartphoneseries #smartphone",
+   "comments": 1336,
+   "query": "smartphone review hindi",
+   "channel": "UCnArL98bP19LRpBsfM21Tbw"
+  },
+  {
+   "id": "wiqjTbR35SU",
+   "cat": "hi_tech",
+   "title": "Motorola Signature 27 Hands On & First Look ⚡️ #Shorts",
+   "comments": 794,
+   "query": "smartphone review hindi",
+   "channel": "UCkm0j0CQdElEFtWw7agfOlA"
+  },
+  {
+   "id": "N4wK3NtVRT0",
+   "cat": "hi_song",
+   "title": "Pardesiya - Param Sundari | Sidharth M, Janhvi K | Sachin-Jigar, Sonu Nigam, Krishnakali, Amitabh B",
+   "comments": 27843,
+   "query": "hindi song official video",
+   "channel": "UCye6Oz0mg46S362LwARGVcA"
+  },
+  {
+   "id": "CoEmMKrFY2k",
+   "cat": "hi_song",
+   "title": "Shael Oswal - Hiriye (Official Music Video) | Revibe | Hindi Songs",
+   "comments": 9444,
+   "query": "hindi song official video",
+   "channel": "UCOQZiBbxmbPo3euu6ECwFUA"
+  },
+  {
+   "id": "hNgapcwD0Pc",
+   "cat": "hi_song",
+   "title": "JALWAGAR | Zubeen Garg | Mohit Chauhan | Raaj Aashoo| Shivashish Mishra| Mehran Amrohi | DSM",
+   "comments": 3969,
+   "query": "hindi song official video",
+   "channel": "UCjBpntVsEry6GpSr1KDep1w"
+  },
+  {
+   "id": "VLqKzkDaE_U",
+   "cat": "hi_comedy",
+   "title": "किसी ने देखा तो नहीं 😜🤪 Comedy Shorts #trending #comedy #funny #shorts #youtubeshorts",
+   "comments": 5594,
+   "query": "hindi comedy video",
+   "channel": "UClyw32fdzLCsqbkfzhdrtXA"
+  },
+  {
+   "id": "Us6pVG4NK8Q",
+   "cat": "hi_comedy",
+   "title": "Phir Hera Pheri (Full Movie ) - अक्षय कुमार, सुनील शेट्टी, परेश रावल  | Best comedy Film",
+   "comments": 4991,
+   "query": "hindi comedy video",
+   "channel": "UCBOmfqgTZi7yDp4-3Lr_3lA"
+  },
+  {
+   "id": "Myhuc9liCIA",
+   "cat": "hi_vlog",
+   "title": "Diwali Vlog 2026 😍 Best Diwali ",
+   "comments": 11321,
+   "query": "hindi vlog",
+   "channel": "UCjvgGbPPn-FgYeguc5nxG4A"
+  },
+  {
+   "id": "-pc8cTYXnYs",
+   "cat": "hi_vlog",
+   "title": "India's Secret Heaven in Uttarakhand | Darma Valley and Villages",
+   "comments": 6493,
+   "query": "hindi vlog",
+   "channel": "UCIKAsBdkwH3ERoJd3hJQ-Jg"
+  },
+  {
+   "id": "lNaSdnz2I8g",
+   "cat": "hi_trailer",
+   "title": "Namit Malhotra’s Ramayana- Hindi Trailer | Nitesh Tiwari | Ranbir, Yash, Hans Zimmer, A.R.Rahman",
+   "comments": 109163,
+   "query": "hindi movie trailer",
+   "channel": "UCE_2NIASLA2RH3BuV6YRv9A"
+  },
+  {
+   "id": "ICA0FzFn1eE",
+   "cat": "hi_trailer",
+   "title": "KING | Official Hindi Trailer | Shah Rukh Khan | Siddharth Anand | In cinemas 24.12.26",
+   "comments": 86388,
+   "query": "hindi movie trailer",
+   "channel": "UCjJKg01HAP01xCLVhDmnLhw"
+  },
+  {
+   "id": "F3izGjVFZOY",
+   "cat": "hi_news",
+   "title": "IITian Baba Interview: जब LIVE Debate में भिड़े IIT बाबा और धर्मगुरू!|Tnnb|#shorts",
+   "comments": 6700,
+   "query": "hindi news debate",
+   "channel": "UCMk9Tdc-d1BIcAFaSppiVkw"
+  },
+  {
+   "id": "mJkvYBvNLqg",
+   "cat": "hi_news",
+   "title": "बिलबिलाने लगे मौलाना रशीदी😛😛 #shorts #shortsfeed #viral #hindinews #upcm",
+   "comments": 1027,
+   "query": "hindi news debate",
+   "channel": "UCg2ZCQj0iYe0dTu8NALScMQ"
+  },
+  {
+   "id": "O2h1qSmMxk4",
+   "cat": "hi_cricket",
+   "title": "1st T20 | Hindi | Highlights | India Tour Of Sri Lanka | 27th July 2024",
+   "comments": 5901,
+   "query": "cricket match highlights hindi",
+   "channel": "UCOQNJjhXwvAScuELTT_i7cQ"
+  },
+  {
+   "id": "I7ZyCCZub9g",
+   "cat": "ne_song",
+   "title": "DUSMAN HEREKO HERAI | Durgesh Thapa/Priyanka Karki/Kabita Nepali/Ananda Karki/Samikshya/Eleena,Pema",
+   "comments": 25488,
+   "query": "nepali song",
+   "channel": "UCLig1yYc9U13Al5f6S7wWoA"
+  },
+  {
+   "id": "z07zEDONmX4",
+   "cat": "ne_song",
+   "title": "BardiyaKo Bagh - Kata Kata - Kamal BC Maldai - New Nepali Song 2026",
+   "comments": 2630,
+   "query": "nepali song",
+   "channel": "UCixXC0hEOcT1FJPfHoJsTAg"
+  },
+  {
+   "id": "szioZL2J94E",
+   "cat": "ne_song",
+   "title": "Sakalaka Boom Boom | Khem Century | Deepika Bayambu | Anjali Adhikari | New Nepali Song 2083/2026",
+   "comments": 829,
+   "query": "nepali song",
+   "channel": "UC8zI5OirrTa3xJUV48921qw"
+  },
+  {
+   "id": "zqE63Dbg0Kg",
+   "cat": "ne_vlog",
+   "title": "Hindi vs Nepali vs Bhojpuri vs Bengali 😅🤣",
+   "comments": 1839,
+   "query": "nepali vlog",
+   "channel": "UCPvbxPGbMDWJVk-475bJ6eQ"
+  },
+  {
+   "id": "Bp15UkRe048",
+   "cat": "ne_vlog",
+   "title": "LOST IN THE MOMENT Ep. 01 ft. VTEN & JOHN RAI | Corny Clouds",
+   "comments": 1263,
+   "query": "nepali vlog",
+   "channel": "UCy4rc24aV6rref42NPoFKeg"
+  },
+  {
+   "id": "CTfTIVQo05E",
+   "cat": "ne_vlog",
+   "title": "Aayoush ka First Visit to My Family After Marriage🥺| We are in Dubai 🇦🇪 #alizehjamali  #vlog #viral ",
+   "comments": 868,
+   "query": "nepali vlog",
+   "channel": "UCvwfEDUxYfpSckdXOI2Zdyw"
+  },
+  {
+   "id": "ZJn1L3D9Dy4",
+   "cat": "ne_podcast",
+   "title": "आफैले खोजिदिएको डाक्टरसंग श्रीमानको अफेयर, थाहा पाएपछि पागल झैं भइन श्रीमती ||Tapashya Ranaa, Anisha",
+   "comments": 2483,
+   "query": "nepali podcast",
+   "channel": "UCk_x-cJNPiJHKakw9NIJNGQ"
+  },
+  {
+   "id": "KdU_hx4scvw",
+   "cat": "ne_podcast",
+   "title": "“The Nation Speaks”With Rajendra Baniya | Gyanendra Shahi | Kछ Nepal | EP-19",
+   "comments": 566,
+   "query": "nepali podcast",
+   "channel": "UCfd9lDWGvMBMY06kF6rqSSg"
+  },
+  {
+   "id": "6tv8QrZiBBw",
+   "cat": "ne_comedy",
+   "title": "खाईस ? Khaes | Nepali comedy vines | @Prakashanjuofficial",
+   "comments": 821,
+   "query": "nepali comedy",
+   "channel": "UCJXyDXByJ5zjWc7UFk4cd7w"
+  },
+  {
+   "id": "J_PmZZJeKP4",
+   "cat": "ne_comedy",
+   "title": "Halka Ramailo | हल्का रमाईलो || Episode 359 || 06 December 2026 || Balchhi Dhurbe || Nepali Comedy",
+   "comments": 715,
+   "query": "nepali comedy",
+   "channel": "UCsPE7oNu6dj7LjyuOgLn_KQ"
+  },
+  {
+   "id": "AgQFr7qhlIs",
+   "cat": "ne_news",
+   "title": "Nepal floods: People run for their lives | #shorts",
+   "comments": 544,
+   "query": "nepal news",
+   "channel": "UCY0hLvZl90ALbeaUMjKlsyw"
+  },
+  {
+   "id": "_h0PRv2W_wg",
+   "cat": "ne_news",
+   "title": "सबैभन्दा ठूलो देशब्यापी मोबाइल जफत अपरेसन,कर्मचारीका घरमा प्रहरी#MobileSeized #EmployeePrivacyRights",
+   "comments": 420,
+   "query": "nepal news",
+   "channel": "UCHFJbvS8jzXOGeHp4Dnaz1w"
+  },
+  {
+   "id": "AmNVQQ-YOoE",
+   "cat": "en_tech",
+   "title": "Samsung S26 Ultra Review - Breaking Point.",
+   "comments": 14275,
+   "query": "smartphone review",
+   "channel": "UCMiJRAwDNSNzuYeN2uWa0pA"
+  },
+  {
+   "id": "IANdTEDwI8I",
+   "cat": "en_tech",
+   "title": "A level of repair that Apple can only dream of...",
+   "comments": 6358,
+   "query": "smartphone review",
+   "channel": "UCWFKCr40YwOZQx8FHU_ZqqQ"
+  },
+  {
+   "id": "Oa_RSwwpPaA",
+   "cat": "en_music",
+   "title": "Benson Boone - Beautiful Things (Official Music Video)",
+   "comments": 154145,
+   "query": "official music video",
+   "channel": "UCvILah8hAWYhYOmAG3ZjvBA"
+  },
+  {
+   "id": "mrV8kK5t0V8",
+   "cat": "en_music",
+   "title": "Bruno Mars - I Just Might [Official Music Video]",
+   "comments": 74376,
+   "query": "official music video",
+   "channel": "UCoUM-UJ7rirJYP8CQ0EIaHA"
+  },
+  {
+   "id": "q6fgVVmdpgY",
+   "cat": "en_gaming",
+   "title": "$250,000 Hunger Games In Real Life",
+   "comments": 80540,
+   "query": "gaming video",
+   "channel": "UCX6OQ3DkcsbYNE6H8uQQuVA"
+  },
+  {
+   "id": "169ZzvPxvvM",
+   "cat": "en_gaming",
+   "title": "MY FIRST DAY IN VICE CITY | GTA 6 GAMEPLAY #1",
+   "comments": 55769,
+   "query": "gaming video",
+   "channel": "UCX8pnu3DYUnx8qy8V_c6oHg"
+  },
+  {
+   "id": "qjIcTIJvn1M",
+   "cat": "en_comedy",
+   "title": "Just CASUALLY UNRAVELING a relationship live 😅 #standupcomedy #comedy #relationship",
+   "comments": 16093,
+   "query": "stand up comedy",
+   "channel": "UCPb94mX2ZKs0fGLehjGLcBQ"
+  },
+  {
+   "id": "Qjvvrn1AvKw",
+   "cat": "en_comedy",
+   "title": "4 YEAR OLD AT MY SHOW!?! 😳 #standupcomedy",
+   "comments": 7666,
+   "query": "stand up comedy",
+   "channel": "UCRa3vKZ7BG0Dcv4t_add-KQ"
+  },
+  {
+   "id": "f3DLz3y06FY",
+   "cat": "ne_song",
+   "title": "Prakash Saput_Janaki Tarami प्रकाश सपुतको गाउने शैली र क्षमता अदभुत, जानकीसँग रमाइलो दोहोरी । HD",
+   "comments": 631,
+   "query": "nepali dohori song",
+   "channel": "UCJZdKTQFtn-Qej3HRI_3HGQ"
+  },
+  {
+   "id": "Sw0xr8NclmA",
+   "cat": "ne_song",
+   "title": "Manma Bhako Bhagyama Nabhako",
+   "comments": 300,
+   "query": "nepali dohori song",
+   "channel": "UCc4MH1rK7LRZA0A5eQfvueA"
+  },
+  {
+   "id": "7E_2FhoBDTY",
+   "cat": "ne_film",
+   "title": "हुण्डी । HUNDI । Nepali Short Film । Madan Krishna । Hari Bansa",
+   "comments": 614,
+   "query": "nepali short film",
+   "channel": "UCHYrzVJ0HKY40U97DiFu2Zw"
+  },
+  {
+   "id": "uV5QE0cu8b0",
+   "cat": "ne_film",
+   "title": "Button | टाख | Short Film | Ayanka Films | Priyanka Karki | Samten Bhutia | Ayushman Joshi",
+   "comments": 581,
+   "query": "nepali short film",
+   "channel": "UCqEpuM7yrbk8-6gzX4FCCuA"
+  },
+  {
+   "id": "bC_NFLWc6pQ",
+   "cat": "ne_film",
+   "title": "Sangini Full Movie | संगिनी || Nepali short Movie",
+   "comments": 421,
+   "query": "nepali short film",
+   "channel": "UCdGq2iVBB0nUf6gCWInwn2A"
+  },
+  {
+   "id": "IHlXuJbNdgo",
+   "cat": "ne_vlog",
+   "title": "A Big Difference in Civic Sense? | Nepal vs India | INDIAN REACTION",
+   "comments": 842,
+   "query": "nepali reaction video",
+   "channel": "UCrCsdUcQegO_yI018uJ9XRg"
+  },
+  {
+   "id": "vcick7gp6jc",
+   "cat": "ne_vlog",
+   "title": "Savage Khagendra Sunar THUG LIFE 😎😂 || Meme ko Jhatkaaa",
+   "comments": 372,
+   "query": "nepali reaction video",
+   "channel": "UCodF2HAxXEnpPMo7KRuWe-Q"
+  },
+  {
+   "id": "ltCMwK6k3tI",
+   "cat": "ne_podcast",
+   "title": "गुल्मीका दिलिप भण्डारी | LOCAL LEGENDS | GULMI | RAJENDRA BANIYA",
+   "comments": 1465,
+   "query": "nepali interview",
+   "channel": "UC6a3uUACrVTgCL0wyuM3CPw"
+  },
+  {
+   "id": "_95eW12D3h0",
+   "cat": "ne_podcast",
+   "title": "Princy Anmol सँग रोमान्टिक बन्दा बन्दै रो#इन | Ramailo With Utsav | Epi-60",
+   "comments": 671,
+   "query": "nepali interview",
+   "channel": "UCmdBdDnYnsOEO8vbuHn8orA"
+  },
+  {
+   "id": "8ljAwZMZph8",
+   "cat": "ne_vlog",
+   "title": "Chicken chatpatey #minivlog #foodienepal #cooking #food #nepalifoodvlog #cookingfood #foodie",
+   "comments": 1201,
+   "query": "nepali cooking",
+   "channel": "UCagmh4mC5cTyCwS8sB6eOhA"
+  },
+  {
+   "id": "cp9YbMswAT4",
+   "cat": "ne_vlog",
+   "title": "Spicy NEPALI Kimchi🥵🌶️#shortsfeed #food #shorts #foodshorts #kimchi #recipe #koreanfood #cooking",
+   "comments": 1078,
+   "query": "nepali cooking",
+   "channel": "UC6SdcNkDGjpoHj8ZnFk5AFQ"
+  },
+  {
+   "id": "ex7rj3LIWSc",
+   "cat": "ne_vlog",
+   "title": "Entering Nepal🇳🇵| Via Raxaul To Kathmandu Pashupatinath",
+   "comments": 3662,
+   "query": "nepali travel vlog",
+   "channel": "UCfA2ry4izp8ldvJVLIlnUCg"
+  },
+  {
+   "id": "BIuu4bF2554",
+   "cat": "ne_vlog",
+   "title": "Can’t Believe This is NEPAL 🇳🇵😍",
+   "comments": 3138,
+   "query": "nepali travel vlog",
+   "channel": "UCBElRVEL-H0eDYdL2mb1Sng"
+  },
+  {
+   "id": "8pz4mpAza3U",
+   "cat": "ne_cricket",
+   "title": "Sompal Six against 🇮🇳 #foryou #nepalicricket #nepalcricketteam #indiacricket #jadeja",
+   "comments": 839,
+   "query": "nepal cricket",
+   "channel": "UCEpOoYbxImPilxBSgN5WAQQ"
+  },
+  {
+   "id": "GQ8WBUK5gBI",
+   "cat": "ne_cricket",
+   "title": "Highlights | Match 4 | India 'A' v Nepal | DP World Men's Asia Cup Rising Stars 2026",
+   "comments": 822,
+   "query": "nepal cricket",
+   "channel": "UC7ITT3ooYWDYY_ehIUbt6eg"
+  }
+ ]
+}

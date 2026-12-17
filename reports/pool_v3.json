@@ -1,0 +1,128 @@
+{
+  "select": {
+    "pool_comments": 14943,
+    "videos": 50,
+    "dropped": {
+      "app_skips_devanagari": 1706,
+      "repeat_within_pool": 1212,
+      "app_skips_no_usable_text": 116,
+      "app_skips_empty_from_api": 22,
+      "app_skips_other_script": 47,
+      "gold_duplicate_or_near": 37,
+      "equals_training_row": 13,
+      "app_skips_spam": 6
+    },
+    "eligible": 11784,
+    "eligible_by_lang_guess": {
+      "en": 6055,
+      "hi_rom": 2035,
+      "unknown": 1968,
+      "ne_rom": 960,
+      "ne_en_mix": 757,
+      "other": 9
+    },
+    "candidates_by_reason": {
+      "disagree+unsure": 485,
+      "unsure": 553,
+      "disagree": 970
+    },
+    "selected": 2000,
+    "selected_by_lang_guess": {
+      "hi_rom": 700,
+      "ne_rom": 500,
+      "en": 350,
+      "unknown": 149,
+      "ne_en_mix": 300,
+      "other": 1
+    },
+    "selected_by_reason": {
+      "disagree": 616,
+      "least_confident_fill": 692,
+      "unsure": 367,
+      "disagree+unsure": 325
+    },
+    "max_per_video": 90,
+    "second_pass_sample": 200
+  },
+  "labels": {
+    "labelled": 2000,
+    "sentiment": {
+      "neutral": 689,
+      "positive": 936,
+      "negative": 335,
+      "mixed": 37,
+      "skip": 3
+    },
+    "lang": {
+      "hi_rom": 720,
+      "ne_rom": 453,
+      "en": 723,
+      "ne_dev": 23,
+      "ne_en_mix": 49,
+      "other": 22,
+      "hi_dev": 10
+    },
+    "lang_x_sentiment": {
+      "en/mixed": 19,
+      "en/negative": 101,
+      "en/neutral": 251,
+      "en/positive": 352,
+      "hi_dev/mixed": 2,
+      "hi_dev/negative": 1,
+      "hi_dev/neutral": 4,
+      "hi_dev/positive": 3,
+      "hi_rom/mixed": 5,
+      "hi_rom/negative": 170,
+      "hi_rom/neutral": 275,
+      "hi_rom/positive": 270,
+      "ne_dev/mixed": 1,
+      "ne_dev/negative": 4,
+      "ne_dev/neutral": 7,
+      "ne_dev/positive": 11,
+      "ne_en_mix/mixed": 4,
+      "ne_en_mix/negative": 4,
+      "ne_en_mix/neutral": 8,
+      "ne_en_mix/positive": 33,
+      "ne_rom/mixed": 6,
+      "ne_rom/negative": 53,
+      "ne_rom/neutral": 133,
+      "ne_rom/positive": 261,
+      "other/negative": 2,
+      "other/neutral": 11,
+      "other/positive": 6,
+      "other/skip": 3
+    },
+    "flags": {
+      "U": 420,
+      "X": 9
+    },
+    "guess_vs_label_lang_agreement": 0.668
+  },
+  "second_pass": {
+    "n": 200,
+    "sentiment_kappa": 0.866,
+    "sentiment_agreement": 0.915,
+    "lang_kappa": 0.971,
+    "sentiment_kappa_by_lang": {
+      "en": {
+        "n": 64,
+        "kappa": 0.785
+      },
+      "hi_rom": {
+        "n": 79,
+        "kappa": 0.882
+      },
+      "ne_rom": {
+        "n": 48,
+        "kappa": 0.927
+      }
+    },
+    "confusion_first_x_second": {
+      "negative->mixed": 2,
+      "negative->neutral": 1,
+      "neutral->negative": 3,
+      "neutral->positive": 9,
+      "positive->neutral": 2
+    }
+  }
+}

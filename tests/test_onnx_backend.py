@@ -139,6 +139,19 @@ def test_normalise_cleaning():
     assert normalise('Like / RT kare') == 'like / rt kare'
 
 
+def test_normalise_emoji_spacing():
+    # an emoji glued to a word is split off (else the tokenizer turns the whole word into [UNK])
+    assert normalise('Atti babal❤') == 'atti babal ❤'
+    assert normalise('support🙏thanks') == 'support 🙏 thanks'
+    # variation selector, skin tone and zero-width joiner dropped; flags stay one unit
+    assert normalise('❤️ 👍🏽 👨‍👩‍👧') == '❤ 👍 👨 👩 👧'
+    assert normalise('Nepal🇳🇵 🇮🇳') == 'nepal 🇳🇵 🇮🇳'
+    # a run of the same emoji (spaced or not) is capped at 3; different emoji are kept
+    assert normalise('😂😂 😂😂😂😂 haha 😂🤣😂') == '😂 😂 😂 haha 😂 🤣 😂'
+    # letters, digits, currency, Devanagari untouched
+    assert normalise('₹500 नमस्ते') == '₹500 नमस्ते'
+
+
 # ── Predictor integration ───────────────────────────────────────────────────
 def test_auto_mode_uses_the_transformer(tiny_dir, monkeypatch):
     monkeypatch.setattr(config, 'ONNX_MODEL', str(tiny_dir))
