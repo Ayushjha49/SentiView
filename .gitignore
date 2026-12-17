@@ -63,3 +63,6 @@ baselines/
 # Stage 4 training data (has comment text) and trained models
 data/train/
 models/
+
+# Third-party datasets (licence allows use, not redistribution of the text)
+data/external/
