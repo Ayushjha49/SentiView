@@ -142,22 +142,22 @@ function ErrorBanner({ message, onDismiss }) {
 
 /* ─── Sample options ─────────────────────────────── */
 // Two sample types (PLAN decision BE-15, option B). YouTube only returns about
-// 1,200 "most relevant" comments, so Top has smaller presets. Time estimates
-// are added once Stage 4/5 benchmarks exist.
+// 1,200 "most relevant" comments, so Top has smaller presets. Default 1,000
+// comments (owner decision 2026-12-18; about 20 s with the default MuRIL model).
 const SAMPLE_TYPES = [
   {
     id: 'relevance',
     title: 'Top comments',
     sub: 'The ones YouTube shows first. Up to ~1,200.',
-    presets: [200, 500, 1200],
-    default: 500,
+    presets: [200, 500, 1000, 1200],
+    default: 1000,
   },
   {
     id: 'time',
     title: 'Latest comments',
     sub: 'Newest first. Up to 20,000.',
-    presets: [500, 2000, 5000, 20000],
-    default: 2000,
+    presets: [1000, 2000, 5000, 20000],
+    default: 1000,
   },
 ]
 
@@ -581,9 +581,9 @@ export default function Home() {
   const [error, setError] = useState('')
   const [model, setModel] = useState('auto') // lifted up — survives error remount
   const [order, setOrder] = useState('relevance') // 'relevance' = top, 'time' = latest
-  const [maxN, setMaxN] = useState(500) // lifted up — survives error remount
+  const [maxN, setMaxN] = useState(1000) // lifted up — survives error remount
   const [elapsed, setElapsed] = useState(0)
-  const [progress, setProgress] = useState(initialProgress(500))
+  const [progress, setProgress] = useState(initialProgress(1000))
   const [cancelling, setCancelling] = useState(false)
   const timerRef = useRef(null)
   const streamRef = useRef(null) // { close } of the open event stream

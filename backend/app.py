@@ -178,9 +178,13 @@ async def health_check():
         ml_model_version=getattr(predictor, 'ml_version', None),
         default_model=f'transformer:{name}' if name else ('ml+dl_ensemble' if loaded else None),
         transformer_error=(
-            'ONNX_MODEL is set but the model did not load; see the server log.'
+            'ONNX_MODEL is set but no model in it loaded; see the server log.'
             if _cfg.ONNX_MODEL and not name
-            else None
+            else (
+                f'The first choice in ONNX_MODEL did not load; serving the fallback {name}. See the server log.'
+                if name and getattr(predictor, 'onnx_error', None)
+                else None
+            )
         ),
     )
 

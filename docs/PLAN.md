@@ -234,6 +234,13 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
   - **Gold-test:** all three beat the v1 ensemble by +0.12 to +0.13 primary (significant) and do not differ from each other overall.
   - **Recommended:** MiniLM. MuRIL if the budget can be ~45 s.
   - **Still to do:** the 2-CPU / 2 GB container measurement and `docs/MODEL_SELECTION.md`.
+  - **Decision (owner, 2026-12-18):**
+    - MuRIL (`serve_file` = `model.w8_a8_e8.onnx`) is the app's default.
+    - New budget: ≤ 45 s per 2,000 comments, ≤ 2 GB RAM; the default preset is 1,000 comments.
+    - MiniLM stays as a fallback; the old ML + BiLSTM models are the last fallback.
+    - Wired in on `stage-5-backend`: `ONNX_MODEL=muril,minilm`, tried in order.
+    - The container measurement is deferred to deployment.
+    - Disk cleanup: only the served files remain locally (plus MuRIL's `model.onnx`). XLM-R and the pilot are deleted; their scores are in `reports/`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).
   - If going from 50 % to 100 % gains less than the CI, more labelling is not the bottleneck: stop relabelling and spend effort on the model or the data mix.

@@ -1,6 +1,6 @@
 # YouTube Sentiment Analyzer
 
-Sentiment analysis for YouTube comments — built to handle **English, Romanized Nepali, Romanized Hindi, and code-mixed text**. Trained on 125k+ comments using a BiLSTM + Attention model and a 5-model ML ensemble.
+Sentiment analysis for YouTube comments — built to handle **English, Romanized Nepali, Romanized Hindi, and code-mixed text**. The default model is MuRIL, a multilingual transformer fine-tuned on ~45k labelled comments and served on CPU with ONNX Runtime; a faster MiniLM model and the original BiLSTM + ML ensemble are kept as fallbacks.
 
 ![Python](https://img.shields.io/badge/Python-3.10-blue) ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange) ![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green) ![Next.js](https://img.shields.io/badge/Next.js-14-black)
 
@@ -17,8 +17,8 @@ Works well on comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas h
 ## Stack
 
 - **Backend** — FastAPI + Python
-- **ML models** — scikit-learn, XGBoost (TF-IDF features)
-- **DL model** — BiLSTM + Attention (TensorFlow/Keras)
+- **Default model** — MuRIL fine-tuned for sentiment, 8-bit ONNX (onnxruntime; no PyTorch at serving time)
+- **Fallbacks** — multilingual MiniLM (ONNX, faster); the original ML ensemble (scikit-learn, XGBoost, TF-IDF) + BiLSTM + Attention (TensorFlow/Keras)
 - **Frontend** — Next.js 14 + Tailwind CSS + Recharts
 - **Data source** — YouTube Data API v3
 
@@ -102,15 +102,20 @@ Open http://localhost:3000
 
 ## Models
 
-Measured on the hand-checked gold set (662 YouTube comments, `python -m eval.evaluate --model all`, see `reports/eval_baselines_2026-12-11.md`). Primary metric = macro-F1 averaged over Romanized Nepali, Nepali-English mix, Romanized Hindi and English.
+Scored on the **gold-test** split of the hand-checked gold set: 437 Latin-script YouTube comments that no model was trained or tuned on (`python -m eval.stage4_gold`; full results in `reports/stage4_models.md`). Primary metric = macro-F1 averaged over Romanized Nepali, Nepali-English mix, Romanized Hindi and English, with a 95% bootstrap CI. Speed and memory: 2,000 comments, one at a time, 2 CPU threads, Apple M2.
 
-| Model | Primary macro-F1 [95% CI] | Accuracy (Latin-script rows) |
-|-------|--------------|------|
-| ML Ensemble (LR + SVM + XGB) | 0.571 [0.520, 0.613] | 0.590 |
-| BiLSTM + Attention | 0.593 [0.543, 0.636] | 0.624 |
-| ML + DL combined (default) | 0.592 [0.541, 0.632] | 0.618 |
+| Model | Primary macro-F1 [95% CI] | Romanized Nepali | Nepali-English mix | Romanized Hindi | English | Time per 2,000 comments | RAM |
+|-------|---------------------------|------|------|------|------|------|------|
+| **MuRIL (default)** | **0.714** [0.659, 0.759] | 0.673 | 0.816 | 0.641 | 0.726 | ~42 s | ~0.75 GB |
+| MiniLM (fallback, `ONNX_MODEL=minilm`) | 0.702 [0.642, 0.748] | 0.614 | 0.788 | 0.650 | 0.755 | ~11 s | ~0.7 GB |
+| Old app: ML ensemble + BiLSTM | 0.582 [0.524, 0.631] | 0.526 | 0.651 | 0.548 | 0.603 | ~3 s | ~1.3 GB |
 
-The differences between the three are inside the confidence intervals. The combined ensemble is used by default. Devanagari-only comments are skipped (the models were not trained on Devanagari).
+- **Both transformers beat the old app by a clear margin** (+0.12 to +0.13; the paired-bootstrap CIs exclude zero).
+- **MuRIL and MiniLM are close overall** (difference +0.012, within the CI). MuRIL is chosen because it is ahead on Romanized Nepali in every measurement: training validation 0.76 vs 0.72, gold-dev and gold-test.
+- **MiniLM** is about four times faster, so use it when speed matters more.
+- **Devanagari-only comments** are still skipped.
+
+The server's model is set by `ONNX_MODEL` in `backend/.env` (default `muril,minilm`: the first that loads is used; if neither loads, the old models are used). The comment-count picker defaults to 1,000 comments, which takes about 20 s with MuRIL.
 
 ---
 
@@ -133,8 +138,8 @@ comment_text,sentiment
 ```json
 {
   "url": "https://youtube.com/watch?v=...", 
-  "max_comments": 500,
-  "model": "ensemble"
+  "max_comments": 1000,
+  "model": "auto"
 }
 ```
 
