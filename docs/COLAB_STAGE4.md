@@ -23,32 +23,56 @@ All three use seed 42 and the same data. Training checkpoints stay on Colab's lo
 3. Choose **Runtime → Run all**.
 4. When Colab asks to **connect to Google Drive**, click **Connect to Google Drive**, pick your account and click **Allow**. Cell 3 continues after that.
 5. Cell 2 installs the tested versions and prints them (python, torch, transformers, …, GPU). It stops with **VERSION CHECK FAILED** if a version is wrong, the `kernels` package is still there, or torch can't see the GPU.
-6. Keep the tab open; you don't need to watch it. Each model prints `=== name ===`, then its output appears live in cell 6 (also saved as `train.log` in the model's Drive folder). At the end of each model you should see `CPU check passed` and `ONNX check passed`.
+6. Keep the tab open; you don't need to watch it. Each model prints `=== name ===`, then its output appears live in cell 7 (also saved as `train.log` in the model's Drive folder). At the end of each model you should see `CPU check passed` and `ONNX check passed`.
 7. **If it disconnects** (free Colab stops after a few hours or when idle): click **Reconnect**, then **Runtime → Run all** again. Finished models are skipped and the unfinished one starts again from the beginning (its checkpoints were on the disconnected machine).
-8. When cell 7 shows the comparison table, it's done. The table is also saved as `SentiView/stage4/comparison.csv`.
+8. When cell 8 shows the comparison table, it's done. The table is also saved as `SentiView/stage4/comparison.csv`.
 
 **Optional pilot first.** In cell 4, set `PILOT = True` before Run all. That trains 1 epoch of `minilm` only, which takes about 10 minutes.
 
-## MuRIL v3 (new YouTube labels + emoji tokens)
-1. On your Mac: `venv/bin/python scripts/train/build_trainset.py --semeval --v3pool`
-   (writes `data/train/stage4_new_include_semeval_v3_f1.csv`).
-2. Upload to `SentiView/stage4` on Drive, replacing the older copies:
-   - `data/train/stage4_new_include_semeval_v3_f1.csv`
-   - `scripts/train/finetune.py` (now has `--emoji-tokens`)
-   - `scripts/train/emoji_tokens.json`
-   - `notebooks/stage4_finetune.ipynb` (now has `RUN_TAG` and `EMOJI_TOKENS`)
-3. In cell 4 set:
+## MuRIL v3 (new YouTube labels ×2, emoji tokens, optional DAPT)
+Same Google account and Drive folder as v2: `MyDrive/SentiView/stage4_semeval`. v2's files there are not touched; v3 writes to new folders (`models/muril_v3/`, `dapt_v3/`).
+
+1. **On your Mac**, in the project folder, build the two input files (both contain comment text, so they stay out of git):
    ```
-   DATA_FILE = 'stage4_new_include_semeval_v3_f1.csv'
+   venv/bin/python scripts/train/build_trainset.py --semeval --v3pool --v3-repeat 2
+   venv/bin/python scripts/data/dapt_corpus.py build
+   ```
+   The first writes `data/train/stage4_new_include_semeval_v3x2_f1.csv`: the 2,000 new YouTube labels appear twice in the train split, never in val. The second writes `data/dapt/dapt_corpus.txt`, about 74k unlabelled comments for DAPT. Both are already built; rerun them only if labels or comments change.
+2. **Upload these 6 files to `MyDrive/SentiView/stage4_semeval`**, replacing older copies with the same name:
+   - `data/train/stage4_new_include_semeval_v3x2_f1.csv` (about 7 MB)
+   - `data/dapt/dapt_corpus.txt` (about 5 MB)
+   - `scripts/train/finetune.py` (now has `--init`)
+   - `scripts/train/dapt.py` (new)
+   - `scripts/train/emoji_tokens.json`
+   - `notebooks/stage4_finetune.ipynb` (now has a DAPT cell)
+3. **Open the notebook from that folder** and set cell 4 to exactly this:
+   ```
+   DRIVE_DIR = '/content/drive/MyDrive/SentiView/stage4_semeval'
+   LOCAL_CKPT = '/content/ckpt'
+   DATA_FILE = 'stage4_new_include_semeval_v3x2_f1.csv'
    MODELS = ['muril']
+   EPOCHS = 3
+   SEED = 42
+   PILOT = False
    RUN_TAG = '_v3'
    EMOJI_TOKENS = 'emoji_tokens.json'
+   DAPT = True
+   DAPT_CORPUS = 'dapt_corpus.txt'
+   DAPT_MINUTES = 55
+   DAPT_BS = 32
    ```
-   Leave `EPOCHS = 3`, `SEED = 42` and `PILOT = False`.
-4. Runtime → Run all. The output goes to `SentiView/stage4/models/muril_v3/`. The log should say
-   `emoji tokens: 150 added (0 already known)` (a few may be "already known" to MuRIL).
-5. Download `model.onnx`, `tokenizer.json`, `onnx_meta.json`, `metrics.json` and `train.log` into
-   `models/stage4/muril_v3/` on the Mac. `scripts/train/quantize.py` then makes the `w8_a8_e8` file as for v1 and v2.
+4. **Runtime → Change runtime type → T4 GPU, then Runtime → Run all.** Expect about 1¼ hours: about 5 minutes of installs, then DAPT (cell 6, about 20–40 minutes, never more than 55), then the fine-tune (cell 7, about 20 minutes plus export).
+   - Cell 6 prints `emoji tokens: 150 added (0 already known)`, then `held-out masked-LM loss before: …`, training progress, and `… after: …`. The "after" value should be clearly lower.
+   - Cell 7 prints `emoji tokens: 0 added (150 already known)`: the tokens came from DAPT, with their trained embeddings. A load report listing only `classifier.weight` and `classifier.bias` as MISSING is expected. At the end you should see `CPU check passed` and `ONNX check passed`.
+5. **What lands on Drive:**
+   - `stage4_semeval/dapt_v3/`: `final/` (DAPT encoder + tokenizer, about 1 GB), `dapt_metrics.json`, `dapt.log`, `done.flag`
+   - `stage4_semeval/models/muril_v3/`: `model.onnx`, `model.int8.onnx`, `tokenizer.json`, `onnx_meta.json`, `metrics.json`, `train.log`, `done.flag`
+
+   Checkpoints stay on Colab's local disk (`/content/ckpt/…`) and are deleted after each step. Drive needs about 2.5 GB free.
+6. **If it disconnects:** Reconnect, then Run all again. If `dapt_v3/done.flag` exists, DAPT is skipped and its checkpoint is copied back from Drive; otherwise DAPT starts again. A finished model (`done.flag` in its folder) is skipped.
+7. **Bring back:** download `model.onnx`, `tokenizer.json`, `onnx_meta.json`, `metrics.json` and `train.log` from `models/muril_v3/` into `models/stage4/muril_v3/` on the Mac. Also download `dapt_v3/dapt_metrics.json` into the same folder (its numbers go in the report). Then `scripts/train/quantize.py` makes the `w8_a8_e8` file as for v1 and v2.
+
+**Without DAPT** (for a comparison): set `DAPT = False` and `RUN_TAG = '_v3nodapt'`. Everything else stays the same.
 
 ## Bringing the models back for scoring
 For each model, open `SentiView/stage4/models/<name>/` in Drive. Download these four files into `models/stage4/<name>/` in the project folder (create the folders if needed):
@@ -69,10 +93,11 @@ venv/bin/python -m eval.evaluate --model none --split test --external <name>=dat
 - **Speed and memory:** these are measured on your Mac (2 threads, the deployment target).
 
 ## Troubleshooting
-- **A model fails:** cell 6 stops with "<name> failed" and the last lines of its output; the full output is in `train.log` in that model's Drive folder. If training had finished and the runtime is still connected (`/content/ckpt/<name>` has `trained.flag`), Run all again only redoes the export, not the training.
+- **A model fails:** cell 7 stops with "<name> failed" and the last lines of its output; the full output is in `train.log` in that model's Drive folder. If training had finished and the runtime is still connected (`/content/ckpt/<name>` has `trained.flag`), Run all again only redoes the export, not the training.
 - **"EXPORT CHECK FAILED":** the trained model did not run correctly on CPU, so nothing was exported. Send me the message. (The Dec 2026 pilot failed this way: transformers 5 used a CUDA-only GELU "hub kernel" on the GPU. finetune.py now turns hub kernels off and cell 2 removes the `kernels` package.)
 - **"VERSION CHECK FAILED … cannot see the GPU":** first check the runtime type (T4 GPU). If it still fails, the Colab GPU driver is too old for torch 2.15 (CUDA 13); send me the driver version that cell 1 prints.
 - **"NO GPU" in cell 1:** do step 2 again (Runtime → Change runtime type → T4 GPU).
-- **"missing …" in cell 5:** the CSV or `finetune.py` isn't in `MyDrive/SentiView/stage4`, or its name doesn't match.
-- **Out of GPU memory:** in cell 6, add `'--bs', '16'` to the command list.
+- **"missing …" in cell 5:** a file named in cell 4 (or `finetune.py`, `dapt.py`) isn't in the `DRIVE_DIR` folder, or its name doesn't match.
+- **Out of GPU memory:** in the fine-tune (cell 7), add `'--bs', '16'` to the command list. In DAPT (cell 6), set `DAPT_BS = 16` in cell 4.
+- **"DAPT failed":** the last lines of its output are shown and the full log is `dapt_v3/dapt.log` on Drive. Send me the message.
 - **"You cannot currently connect to a GPU":** the free daily GPU quota is used up. Try again later (usually the next day). Finished models on Drive are kept.

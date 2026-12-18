@@ -25,6 +25,10 @@ Training
     from backend/src/onnx_model.normalise, which puts spaces around emojis. The
     embedding table grows only if the tokenizer outgrows it; the ONNX export and
     tokenizer.json carry the new tokens, so serving needs no change.
+  - --init DIR (optional): start from a local checkpoint instead of the hub weights, e.g. the
+    DAPT output of scripts/train/dapt.py (<out>/final). Its tokenizer is used too, so emoji
+    tokens added there are already known ("0 added (150 already known)") and keep their
+    trained embeddings. --model still sets the learning rate and the name in metrics.json.
 Export (always on CPU)
   - reloads best/ from disk on CPU, runs a forward-pass check (and compares it
     with the GPU predictions when training ran in the same process), exports,
@@ -214,10 +218,14 @@ def main():
     ap.add_argument('--no-export', action='store_true')
     ap.add_argument('--cpu', action='store_true', help='train on CPU (on a 16 GB Mac, MPS swapped heavily)')
     ap.add_argument('--emoji-tokens', help='JSON list of {"token", "name"}: emojis to add as new tokens')
+    ap.add_argument('--init', help='start from this local checkpoint (model + tokenizer), e.g. DAPT output')
     args = ap.parse_args()
 
     spec = CANDIDATES.get(args.model, {'model': args.model, 'tokenizer': args.model, 'lr': 2e-5})
     lr = args.lr or spec['lr']
+    if args.init:
+        assert (Path(args.init) / 'config.json').exists(), f'--init {args.init}: no config.json there'
+        spec = {**spec, 'model': args.init, 'tokenizer': args.init}
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     if (out / 'done.flag').exists():
@@ -325,6 +333,29 @@ def init_emoji_embeddings(model, tok, new_tokens):
         'embedding_rows_before': rows,
         'embedding_rows_after': int(emb.shape[0]),
     }
+
+
+def init_info(init):
+    """What --init started from: the folder name and, for a DAPT checkpoint, its summary."""
+    if not init:
+        return None
+    info = {'dir': Path(init).name}
+    m = Path(init) / 'dapt_metrics.json'
+    if m.exists():
+        d = json.loads(m.read_text())
+        info['dapt'] = {
+            k: d.get(k)
+            for k in (
+                'corpus',
+                'train_lines',
+                'steps_done',
+                'epoch_fraction_done',
+                'heldout_mlm_loss_before',
+                'heldout_mlm_loss_after',
+                'train_minutes',
+            )
+        }
+    return info
 
 
 def train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check, new_tokens=()):
@@ -435,6 +466,7 @@ def train(args, spec, lr, out, tok, DS, tr, va, shares, use_w, weights, n_check,
         },
         'history': [h for h in trainer.state.log_history if 'eval_macro_f1' in h],
         'emoji_tokens': {**emoji_info, 'file': Path(args.emoji_tokens).name} if emoji_info else None,
+        'init': init_info(args.init),
     }
     (out / 'metrics.json').write_text(json.dumps(metrics, indent=2) + '\n')
     (out / 'trained.flag').write_text(time.strftime('%Y-%m-%d %H:%M:%S') + '\n')

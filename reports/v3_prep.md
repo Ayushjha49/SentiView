@@ -83,3 +83,19 @@ None were found. Nothing changed.
 - **Trainset:** `build_trainset.py` now applies first pass < v0.6 revision < owner "wrong" verdict (`common.v3_final_labels`). The owner chose to keep the annotator's label on 2 items. Result: 50,410 train + 5,603 val; 1,968 v3 rows.
 - **Round 2 of the spot-check:** 30 items the owner had not seen, showing the current labels (`pool_v3.py spotcheck --round 2`). **Passed: 3 of 30 wrong** (all sentiment; round 1 was 10 of 30). The owner's 3 corrections are applied like round 1's. With them, 120 of 2,000 labels differ from the first pass. Trainset rebuilt: 50,408 train + 5,604 val; 1,967 v3 rows (one correction is Mixed, which the trainset drops).
 - **Welcomes now match gold:** gold labels a bare "Welcome to Nepal" Positive (g087, g311, g353); the v3 labels now do too.
+
+## 6. Oversampling and DAPT (2026-12-18)
+- **Round-2 corrections in the trainset:** rebuilt with the 3 round-2 corrections. 50,408 train + 5,604 val rows; 1,967 v3 rows.
+- **Oversampling** (`build_trainset.py --v3-repeat 2`, file `stage4_new_include_semeval_v3x2_f1.csv`): the split is drawn on unique rows first, then the v3 rows of the train split are written twice.
+  - Train: 52,184 rows (50,408 unique; 1,776 v3 rows ×2 = 3,552).
+  - Val: 5,604 rows, unchanged, with no copies (191 v3 rows). No row is in both train and val.
+- **DAPT corpus** (`scripts/data/dapt_corpus.py`, counts in `reports/dapt_corpus.json`, text gitignored in `data/dapt/`):
+  - Sources: the 12,943 unlabelled comments of the v3 pool, plus 91,102 new comments from 108 new videos (`scripts/data/videos_dapt.json`, 80 Hindi or Nepali videos with 1,000+ comments and 28 Nepali videos with 300+). No gold video or channel, one video per channel, no v3 video. YouTube quota used: 3,737 units for discovery + 934 for comments.
+  - Filters as for the v3 selection: comments the app skips (6,309 Devanagari), 76 gold duplicates or near duplicates, 771 comments equal to a training row (train or val), 15,260 repeats. 78,713 were eligible.
+  - Mix: every non-English comment is kept; English is capped at 40 %. Result: **74,030 lines**, about 900k words, 17.6 MuRIL tokens per line on average. 28,048 lines are Hinglish or Roman Nepali by the word-list guess (hi_rom 20,000, ne_rom 5,371, ne_en_mix 2,677), 16,370 unknown (mostly short or emoji-heavy) and 29,612 English.
+  - The corpus is under the ~100k target because few Nepali videos outside gold channels have many comments: round 1 found only 28 Nepali videos with 1,000+ comments, so round 2 lowered the minimum to 300.
+- **DAPT step** (`scripts/train/dapt.py`, notebook cell 6, `DAPT = True`):
+  - Steps: add the 150 emoji tokens as in `finetune.py`, then one epoch of masked-LM on MuRIL-base (15 % masking, lr 5e-5, batch 32, fp16). About 2,250 steps, roughly 20–40 minutes on a T4, with a hard stop at 55 minutes. The held-out masked-LM loss on 2,000 lines is measured before and after.
+  - Output: the encoder with MuRIL's original pooler (masked-LM does not train it) plus the tokenizer. Fine-tuning starts from it via `finetune.py --init`.
+  - Checkpoints stay on local disk; only the final files go to Drive.
+- **Local checks (CPU, a few steps only):** DAPT ran and the held-out loss fell. The time budget stops training. Fine-tuning from the DAPT checkpoint found all 150 emoji tokens already known, and only the classifier layer was new. The CPU and ONNX export checks passed, and the exported tokenizer keeps emojis as single tokens. The notebook's DAPT cell was run with local paths, both fresh and resuming from Drive.

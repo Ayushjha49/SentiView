@@ -6,17 +6,34 @@
     "frac": 1.0,
     "semeval": true,
     "v3pool": true,
+    "v3_repeat": 1,
     "seed": 42
   },
   "rows": 56012,
   "train": 50408,
+  "train_unique": 50408,
   "val": 5604,
+  "v3_repeat": 1,
   "origin": {
     "api": 27553,
     "self": 15795,
     "hard_en": 1960,
     "semeval_self": 8737,
     "v3pool": 1967
+  },
+  "origin_train_written": {
+    "api": 24822,
+    "self": 14219,
+    "hard_en": 1742,
+    "semeval_self": 7849,
+    "v3pool": 1776
+  },
+  "origin_val": {
+    "api": 2731,
+    "self": 1576,
+    "semeval_self": 888,
+    "hard_en": 218,
+    "v3pool": 191
   },
   "synthetic_flagged_rows_in_set_before_filter": 1034,
   "dropped": {

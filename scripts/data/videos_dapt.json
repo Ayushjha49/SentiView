@@ -1,0 +1,910 @@
+{
+ "approved": true,
+ "note": "Unlabelled comments for MuRIL DAPT (masked-LM). Owner asked (2026-12-18) for up to ~100k comments weighted to Hinglish and Roman Nepali, only from videos/channels not in gold; picked by scripts/data/dapt_corpus.py discover with the rules in its docstring.",
+ "search_quota_units": 3737,
+ "queries_run": [
+  "bollywood song",
+  "hindi cooking recipe",
+  "hindi gaming",
+  "hindi motivational video",
+  "hindi movie review",
+  "hindi podcast",
+  "hindi reaction video",
+  "hindi roast video",
+  "hindi stand up comedy",
+  "hindi travel vlog",
+  "hindi web series",
+  "indian family vlog",
+  "ipl highlights",
+  "nepal travel",
+  "nepali comedy serial",
+  "nepali comedy video",
+  "nepali cover song",
+  "nepali daily vlog",
+  "nepali dohori live",
+  "nepali full movie",
+  "nepali gaming",
+  "nepali interview podcast",
+  "nepali lok dohori",
+  "nepali love song",
+  "nepali motivational speech",
+  "nepali movie trailer new",
+  "nepali news today",
+  "nepali podcast interview",
+  "nepali prank video",
+  "nepali rap song",
+  "nepali reaction",
+  "nepali reality show",
+  "nepali short movie",
+  "nepali song new",
+  "nepali teej song",
+  "nepali village life",
+  "nepali vlogger"
+ ],
+ "videos": [
+  {
+   "id": "x6vhoysU4xY",
+   "cat": "dapt_hi",
+   "title": "Unplugged ft. Sunanda Sharma 2.O | Love, Heartbreak & Life | Musical Journey | Punjabi Music",
+   "comments": 10428,
+   "query": "hindi podcast",
+   "channel": "UCYalWwW79BdxmMTKUyBFj5g"
+  },
+  {
+   "id": "kJKD-E9Ipi0",
+   "cat": "dapt_hi",
+   "title": "Bharti Singh On Trolls, Body Shaming, Comedy, Family & Kapil Sharma | FO396 Raj Shamani",
+   "comments": 8187,
+   "query": "hindi podcast",
+   "channel": "UCzwCEE_PchiBULMnAJqhGVg"
+  },
+  {
+   "id": "1-AY7D26L_o",
+   "cat": "dapt_hi",
+   "title": "Delimitation Bill 2026: Why is the Government So Desperate to Pass It? Explained by Ankit Avasthi",
+   "comments": 2746,
+   "query": "hindi podcast",
+   "channel": "UCHOKvQW2N4kLVhKYn2bvF7A"
+  },
+  {
+   "id": "MNCHAAupzBo",
+   "cat": "dapt_hi",
+   "title": "PROOF OF GOD'S EXISTENCE - Quantum Science Explained | Time Travel, AI & Reality | Sufiyan A | TRS",
+   "comments": 2513,
+   "query": "hindi podcast",
+   "channel": "UCneyi-aYq4VIBYIAQgWmk_w"
+  },
+  {
+   "id": "Lp1tVH8VVl4",
+   "cat": "dapt_hi",
+   "title": "Avadh Ojha Podcast | Khan Sir Controversy | Cockroach Janta Party | The Sonu Sharma Show",
+   "comments": 2312,
+   "query": "hindi podcast",
+   "channel": "UCwrzhaGy4oAHu8clPCVol3g"
+  },
+  {
+   "id": "36a-E7A35F8",
+   "cat": "dapt_hi",
+   "title": "Panchayat Season 5 - Official Trailer | Jitendra Kumar, Raghubir Yadav, Neena Gupta, Sanvikaa",
+   "comments": 11730,
+   "query": "hindi web series",
+   "channel": "UC4zWG9LccdWGUlF77LZ8toA"
+  },
+  {
+   "id": "GX9x62kFsVU",
+   "cat": "dapt_hi",
+   "title": "Gehra Hua | Dhurandhar | Ranveer Singh, Sara Arjun, Shashwat Sachdev, Arijit Singh, Irshad Kamil",
+   "comments": 31275,
+   "query": "bollywood song",
+   "channel": "UC_A7K2dXFsTMAciGmnNxy-Q"
+  },
+  {
+   "id": "7SLGxEDyqWo",
+   "cat": "dapt_hi",
+   "title": "Chunnari Chunnari - Biwi No.1 (1999) | Abhijeet | Anuradha Sriram | 90s Hindi Song",
+   "comments": 12414,
+   "query": "bollywood song",
+   "channel": "UCA4ecKiyFW71Br7WU-Bcy_g"
+  },
+  {
+   "id": "ujtwJ2z7QrY",
+   "cat": "dapt_hi",
+   "title": "Kaho Na Kaho - 8K/4K Music Video | Emraan Hashmi, Mallika Sherawat | Amir Jamal | Anu Malik | Murder",
+   "comments": 1149,
+   "query": "bollywood song",
+   "channel": "UC56gTxNs4f9xZ7Pa2i5xNzg"
+  },
+  {
+   "id": "l_V9CAtCDRI",
+   "cat": "dapt_hi",
+   "title": "BTS Members Singing Hindi Song 😍 | Blackpink Reaction",
+   "comments": 130256,
+   "query": "hindi reaction video",
+   "channel": "UCvnVJAyy_TAwMhlTgJ7oJ6A"
+  },
+  {
+   "id": "n18BTQmwDmQ",
+   "cat": "dapt_hi",
+   "title": "When video reach wrong audience pt 179 | Funny instagram comments | Ankur khan",
+   "comments": 6002,
+   "query": "hindi reaction video",
+   "channel": "UCRd3JpaCReY0OUCQG8J_6cA"
+  },
+  {
+   "id": "lhDhIt_tpKM",
+   "cat": "dapt_hi",
+   "title": "Not Your Type INDIAN CITY PARODY Animations😂",
+   "comments": 5743,
+   "query": "hindi reaction video",
+   "channel": "UCc7h-w42GLvShOJp9mLEnfQ"
+  },
+  {
+   "id": "eF5EjCjmI54",
+   "cat": "dapt_hi",
+   "title": "King Shahrukh Khan Trailer REVIEW | Deeksha Sharma",
+   "comments": 5716,
+   "query": "hindi reaction video",
+   "channel": "UCeiAKuJGZrIjYvaq0nMwbJg"
+  },
+  {
+   "id": "hVrK54eWWeM",
+   "cat": "dapt_hi",
+   "title": "KING Trailer • Reaction",
+   "comments": 4141,
+   "query": "hindi reaction video",
+   "channel": "UCbPUDwXjjV7KOYGdz3tLpXw"
+  },
+  {
+   "id": "mzpTzkcL93E",
+   "cat": "dapt_hi",
+   "title": "SOLO VS SQUAD WITH**🤫 | GARENA FREE FIRE GAMEPLAY",
+   "comments": 18388,
+   "query": "hindi gaming",
+   "channel": "UC5c9VlYTSvBSCaoMu_GI6gQ"
+  },
+  {
+   "id": "OpZYAej0GEM",
+   "cat": "dapt_hi",
+   "title": "WE BOUGHT OUR FIRST HOUSE | GTA 6 GAMEPLAY #10",
+   "comments": 15941,
+   "query": "hindi gaming",
+   "channel": "UCX8pnu3DYUnx8qy8V_c6oHg"
+  },
+  {
+   "id": "dk7LlVvogXE",
+   "cat": "dapt_hi",
+   "title": "Railway Chai Wala (Indian Horror Game)",
+   "comments": 7346,
+   "query": "hindi gaming",
+   "channel": "UCFwKgzKe-EdTz83r6wzhmOw"
+  },
+  {
+   "id": "OK1UEi7SOOQ",
+   "cat": "dapt_hi",
+   "title": "Total Gaming’s Biggest Mistake 🤮",
+   "comments": 5287,
+   "query": "hindi gaming",
+   "channel": "UC-uj7cMP9Ezji3MyNFmjahg"
+  },
+  {
+   "id": "EBYn9RFB41o",
+   "cat": "dapt_hi",
+   "title": "Amit Bhai @DesiGamers_ What is This ??🤔 Bhari Cheating Hogaya 😁 #shorts #freefire #tondegamer",
+   "comments": 2075,
+   "query": "hindi gaming",
+   "channel": "UCD5EC8IWhOFalXtePCkhJTA"
+  },
+  {
+   "id": "Fmm2vOEj5wA",
+   "cat": "dapt_hi",
+   "title": "Consistency नहीं बन रही? ये सुन लो | Napoleon Hill की Powerful Speech",
+   "comments": 33234,
+   "query": "hindi motivational video",
+   "channel": "UCRkYR8DZ2N2ZhRuBEZxEHLQ"
+  },
+  {
+   "id": "uSCHmIQ9mo0",
+   "cat": "dapt_hi",
+   "title": "This Video Will Change Your Life Completely - Best Motivational Video by Rewirs",
+   "comments": 4826,
+   "query": "hindi motivational video",
+   "channel": "UCht20FQcvP8KATxdKAxJL8A"
+  },
+  {
+   "id": "tYEO-ufRASE",
+   "cat": "dapt_hi",
+   "title": "मैं इधर Rule करने आया हूँ 🔥😎 | SKT | Shashish Kumar Tiwari",
+   "comments": 3129,
+   "query": "hindi motivational video",
+   "channel": "UCskSOSNR12wP3zoQmQPn0Yg"
+  },
+  {
+   "id": "uqm_i-y8Bi4",
+   "cat": "dapt_hi",
+   "title": "GIRLS! Watch This Before.. It’s Late! 🔥 Motivational Video #studymotivation",
+   "comments": 3025,
+   "query": "hindi motivational video",
+   "channel": "UC7AyUr6ra_E_IJQuaQoI8kw"
+  },
+  {
+   "id": "-8uqYzai8kk",
+   "cat": "dapt_hi",
+   "title": "The Power of Mental Discipline | Book summary in hindi | Motivational video | Audiobook ",
+   "comments": 2349,
+   "query": "hindi motivational video",
+   "channel": "UCfEXCIZJsLXD6bgEFg6fGKQ"
+  },
+  {
+   "id": "VJc9rat9ijg",
+   "cat": "dapt_hi",
+   "title": "Cheeni Paratha 😍🍡 #recipe #cooking #indianfood #mothersday #streetfood #mother #shorts #food",
+   "comments": 5162,
+   "query": "hindi cooking recipe",
+   "channel": "UCgAq9LRKx0NUSZ0ZtB3DWIg"
+  },
+  {
+   "id": "HHNvv6LpIrM",
+   "cat": "dapt_hi",
+   "title": "SIMPLE pumpkin soup recipe #hindi #pumpkin",
+   "comments": 4124,
+   "query": "hindi cooking recipe",
+   "channel": "UCsbFefxpne9aYgoQ7baNnRg"
+  },
+  {
+   "id": "VfFcNz_M9Wc",
+   "cat": "dapt_hi",
+   "title": "Aloo Bhuna Dhaba Style Recipe | Spicy Aloo Gravy Sabji | Aloo Bhuna Masala",
+   "comments": 3935,
+   "query": "hindi cooking recipe",
+   "channel": "UCScuGRzmH5tutfRznKT1UlA"
+  },
+  {
+   "id": "w26caCdKze8",
+   "cat": "dapt_hi",
+   "title": "7 Days Zero Oil Thali - महीने मे 1 हफ्ते बनाती हूँ बिना तेल का खाना, कैसे? चलो बताती हूँ सारे Secret",
+   "comments": 3560,
+   "query": "hindi cooking recipe",
+   "channel": "UCSTwNIWgQmfpdDgs5A-IVeg"
+  },
+  {
+   "id": "v3zuJAjx2KA",
+   "cat": "dapt_hi",
+   "title": "Inside World’s Narrowest City in China 🇨🇳",
+   "comments": 3677,
+   "query": "hindi travel vlog",
+   "channel": "UCBElRVEL-H0eDYdL2mb1Sng"
+  },
+  {
+   "id": "jw2V_8y9ZGo",
+   "cat": "dapt_hi",
+   "title": "India’s Most Peaceful State | Mizoram | Northeast India",
+   "comments": 3442,
+   "query": "hindi travel vlog",
+   "channel": "UCIKAsBdkwH3ERoJd3hJQ-Jg"
+  },
+  {
+   "id": "8x6vXibEVKE",
+   "cat": "dapt_hi",
+   "title": "The Ultimate PARIS Travel Vlog 🇫🇷",
+   "comments": 1699,
+   "query": "hindi travel vlog",
+   "channel": "UCK2_PiPOB0VEZfbbaHj-z5w"
+  },
+  {
+   "id": "NnDZ6afnuKo",
+   "cat": "dapt_hi",
+   "title": "Ultimate Friends Trip 😝 Full Masti",
+   "comments": 1373,
+   "query": "hindi travel vlog",
+   "channel": "UCF-Ii5VJY__HHkz3qdM78cQ"
+  },
+  {
+   "id": "D0ciwLywEkI",
+   "cat": "dapt_hi",
+   "title": "Travelling to a Country which has Oldest Connection to India 🇬🇷",
+   "comments": 1208,
+   "query": "hindi travel vlog",
+   "channel": "UCD_IHEDvNMMk0Y9Kjbq3DaQ"
+  },
+  {
+   "id": "IEfBBYmxtIo",
+   "cat": "dapt_hi",
+   "title": "UPSC - Stand Up Comedy Ft. Anubhav Singh Bassi",
+   "comments": 50752,
+   "query": "hindi stand up comedy",
+   "channel": "UCKnZHF24IV9PT0cdSdHoWug"
+  },
+  {
+   "id": "wk62YFS3gqc",
+   "cat": "dapt_hi",
+   "title": "Munawar Faruqui - DHANDHO - Standup Comedy (Full Special)",
+   "comments": 26769,
+   "query": "hindi stand up comedy",
+   "channel": "UC4aTcVTewbHtLeV8eK3enwA"
+  },
+  {
+   "id": "vF6dV6H8QFA",
+   "cat": "dapt_hi",
+   "title": "Casual - Tea | Stand Up Comedy Special by Madhur Virli",
+   "comments": 14850,
+   "query": "hindi stand up comedy",
+   "channel": "UC11O9Kt8H4O37Tfjyxz1O9Q"
+  },
+  {
+   "id": "rBHpA9lXcS0",
+   "cat": "dapt_hi",
+   "title": "\"College Days\" - Stand Up Comedy ft. Pranav Sharma",
+   "comments": 4120,
+   "query": "hindi stand up comedy",
+   "channel": "UCWdEI-adtq0qZIHCus4-6dQ"
+  },
+  {
+   "id": "8GLWPP1pcBc",
+   "cat": "dapt_hi",
+   "title": "\"ANDHBHAKT Part 1\" | Standup Comedy by Shubham Shandilya",
+   "comments": 3196,
+   "query": "hindi stand up comedy",
+   "channel": "UC_qFl5IF_t1yFk68XP34UYQ"
+  },
+  {
+   "id": "wxyt8k-BIFk",
+   "cat": "dapt_hi",
+   "title": "Avengers Doomsday Movie Review (Spoiler Free)",
+   "comments": 6439,
+   "query": "hindi movie review",
+   "channel": "UCKQ5Jj35sjTmJigRtlCPhVQ"
+  },
+  {
+   "id": "xytt3aosGGI",
+   "cat": "dapt_hi",
+   "title": "Avengers Doomsday Movie Review (Spoiler Free)",
+   "comments": 4524,
+   "query": "hindi movie review",
+   "channel": "UCWkHlUiYLeRSIMP8yM7rxxg"
+  },
+  {
+   "id": "H2ZcgV3lPzc",
+   "cat": "dapt_hi",
+   "title": "Avengers Doomsday Movie Review",
+   "comments": 3625,
+   "query": "hindi movie review",
+   "channel": "UCUinnqDgIsNFleLdkZKbP-w"
+  },
+  {
+   "id": "7hqNyRs2w34",
+   "cat": "dapt_hi",
+   "title": "King Trailer REVIEW | Suraj Kumar ",
+   "comments": 2580,
+   "query": "hindi movie review",
+   "channel": "UCd5Os4gT74gxngzUYqGUzzg"
+  },
+  {
+   "id": "yaKOSk7-oIA",
+   "cat": "dapt_hi",
+   "title": "Avengers Doomsday Review | Yogi Bolta Hai",
+   "comments": 2482,
+   "query": "hindi movie review",
+   "channel": "UCIihexFQucy1Sm7V7yvL_mA"
+  },
+  {
+   "id": "iFtH6g5HEVM",
+   "cat": "dapt_hi",
+   "title": "MC SALMAN FT BIGG BOSS - CARRYMINATI",
+   "comments": 147488,
+   "query": "hindi roast video",
+   "channel": "UCj22tfcQrWG7EMEKS0qLeEg"
+  },
+  {
+   "id": "KsEoGDgKdwQ",
+   "cat": "dapt_hi",
+   "title": "Pretty Good Roast Show S1. EP 7/7 | Ft.   @kushakapila5643",
+   "comments": 29723,
+   "query": "hindi roast video",
+   "channel": "UCaUr7y4F9lWGnZ0cbUZyzYA"
+  },
+  {
+   "id": "WH3ZCTlFhpQ",
+   "cat": "dapt_hi",
+   "title": "Online classes me FLIRTING? 😱 SICK!🤢",
+   "comments": 23975,
+   "query": "hindi roast video",
+   "channel": "UCvlgR3RnY_JncmU7aeI4sjQ"
+  },
+  {
+   "id": "a_WqNVz3atQ",
+   "cat": "dapt_hi",
+   "title": "Biggest chappri is back 😂🤮 roast #cringe #funny #roast",
+   "comments": 23770,
+   "query": "hindi roast video",
+   "channel": "UCYD8nXROvJWiL5i38ynRDDA"
+  },
+  {
+   "id": "8oS5s-hoKbU",
+   "cat": "dapt_hi",
+   "title": "Tiger Shroff Roast | Bollywood Roast",
+   "comments": 18710,
+   "query": "hindi roast video",
+   "channel": "UCfLuT3JwLx8rvHjHfTymekw"
+  },
+  {
+   "id": "-H2MAsPk2LQ",
+   "cat": "dapt_hi",
+   "title": "Indian Middle Class Family - Problems & fights - HardToonz",
+   "comments": 12775,
+   "query": "indian family vlog",
+   "channel": "UCIPqzmQYnE2HyZyLkoCJ3Iw"
+  },
+  {
+   "id": "bKnqoKsYNOo",
+   "cat": "dapt_hi",
+   "title": "This is an Indian & Trini Household but my family won’t pass up the chance to dance! #momof9",
+   "comments": 6862,
+   "query": "indian family vlog",
+   "channel": "UCjxCPdpCYLgZwINRMlzaM7A"
+  },
+  {
+   "id": "Hs-zk8dxTqY",
+   "cat": "dapt_hi",
+   "title": "9 years old kid before holi 😂🔥| indian family #shorts #indian #relatable #chotabhai #holi",
+   "comments": 3704,
+   "query": "indian family vlog",
+   "channel": "UC8FqLpnbxRNpNmDuxNHuHHA"
+  },
+  {
+   "id": "-nPqKxcDhlY",
+   "cat": "dapt_hi",
+   "title": "Indian breakfast for my family #trending #familychannel #vlog #shorts",
+   "comments": 3395,
+   "query": "indian family vlog",
+   "channel": "UClKAZxeXot1v48n8uDMN_aA"
+  },
+  {
+   "id": "bHOLUiY0y30",
+   "cat": "dapt_hi",
+   "title": "INDIAN MOM THINGS #shorts #mom #india #family #home #priorities #comedy #funny #parents #explore",
+   "comments": 1710,
+   "query": "indian family vlog",
+   "channel": "UCQPTbtadNWcPYuoS3JqkpYw"
+  },
+  {
+   "id": "RR4K6lVdSNs",
+   "cat": "dapt_hi",
+   "title": "Irfan Pathan on Team India after Sri Lanka defeated India by six wickets in the 1st ODI",
+   "comments": 1445,
+   "query": "ipl highlights",
+   "channel": "UCZLLuQzWzyu-uw4JRq7TUbQ"
+  },
+  {
+   "id": "j6pqm77qmN8",
+   "cat": "dapt_hi",
+   "title": "India Vs Sri Lanka, 1st ODI Highlights | Gambhir| Virat | Rohit |Mendis Century |Shubman| Rathnayake",
+   "comments": 1088,
+   "query": "ipl highlights",
+   "channel": "UCPckg9pijh0KjJm4X0Xhviw"
+  },
+  {
+   "id": "SKu_-H1-L_A",
+   "cat": "dapt_ne",
+   "title": "Halka Ramailo | हल्का रमाईलो || Episode 352 || 18 October   2026 || Balchhi Dhurbe || Nepali Comedy",
+   "comments": 1736,
+   "query": "nepali comedy serial",
+   "channel": "UCsPE7oNu6dj7LjyuOgLn_KQ"
+  },
+  {
+   "id": "UQBWAuoppkw",
+   "cat": "dapt_ne",
+   "title": "On Air With Sanjay #114 - Balen Shah",
+   "comments": 3816,
+   "query": "nepali podcast interview",
+   "channel": "UCL7pUfWNL7NvR2yxwgfw1-w"
+  },
+  {
+   "id": "deseZoCvmNc",
+   "cat": "dapt_ne",
+   "title": "“The Nation Speaks”With Rajendra Baniya | Durga Prasai | Kछ Nepal | EP-16 |",
+   "comments": 2134,
+   "query": "nepali podcast interview",
+   "channel": "UCfd9lDWGvMBMY06kF6rqSSg"
+  },
+  {
+   "id": "k07_dDwWpkw",
+   "cat": "dapt_ne",
+   "title": "SOLO? NEPAL TO LADAKH RIDE ON CF MOTO 450 😍 || 1 million special 🌷 ",
+   "comments": 1529,
+   "query": "nepali vlogger",
+   "channel": "UCmK0Iu33R5NqUYyhy4SHKpQ"
+  },
+  {
+   "id": "4JiULGP01oo",
+   "cat": "dapt_ne",
+   "title": "OMG… Entire Homes Destroyed! Nepal Flood Aftermath 🇳🇵 💔",
+   "comments": 1396,
+   "query": "nepali vlogger",
+   "channel": "UCEI99Jl2Gjt6Oxi-d_si10g"
+  },
+  {
+   "id": "XRQOrycbYf4",
+   "cat": "dapt_ne",
+   "title": "TUKI : INDUSTRY KO BAAGH || Official Music Video || Prod by @PrathamBeats5 ",
+   "comments": 3245,
+   "query": "nepali rap song",
+   "channel": "UC3T8rAKeF-1-6Ut6vwoYOlw"
+  },
+  {
+   "id": "TkWPHSBLMME",
+   "cat": "dapt_ne",
+   "title": "ANTIM BIDAI | Arun shahi| RAP STAR | prod by @ManiacTracks",
+   "comments": 2725,
+   "query": "nepali rap song",
+   "channel": "UCK0Yb4sLgJSaP2w4-9_Va3Q"
+  },
+  {
+   "id": "2jmBEm3nMa4",
+   "cat": "dapt_ne",
+   "title": "Eklopan - Phsycomusic G Nepal ( USED HEADPHONES FOR BEST EXPERIENCE USE)",
+   "comments": 2382,
+   "query": "nepali rap song",
+   "channel": "UCPAzQvXEPE4I5boykh4tAYg"
+  },
+  {
+   "id": "9UoCQWnwX5Y",
+   "cat": "dapt_ne",
+   "title": "5:55 - MOVING ON",
+   "comments": 2157,
+   "query": "nepali rap song",
+   "channel": "UCjGBpHPmVf8MHo_LkKM8wtg"
+  },
+  {
+   "id": "kWbcKgC2IGg",
+   "cat": "dapt_ne",
+   "title": "New Teej Song - नौरती फुली | Naurati Fuli | Eleena Chauhan | Rachana | Melina | Deepika | Smarika ",
+   "comments": 3118,
+   "query": "nepali teej song",
+   "channel": "UCtUavFwb0_65z-1uKtyK8EA"
+  },
+  {
+   "id": "BSjja0_8GRU",
+   "cat": "dapt_ne",
+   "title": "HAMI TEEN BHAI (HD) - Superhit Nepali Full Movie || Rajesh Hamal, Shree Krishna Stha., Nikhil Upreti",
+   "comments": 4058,
+   "query": "nepali full movie",
+   "channel": "UCMJB4t_DykIriYit14RA2lQ"
+  },
+  {
+   "id": "kbfs_RHYx7c",
+   "cat": "dapt_ne",
+   "title": "Where Tibet and Nepal Meet: Tsum Valley Trekking, Nepal Himalaya",
+   "comments": 3711,
+   "query": "nepal travel",
+   "channel": "UCv-z2Q0Ucx8lxq8mvYRK28g"
+  },
+  {
+   "id": "zyfK9iMhal4",
+   "cat": "dapt_ne",
+   "title": "NEPAL: The Most Unbelievable Country on Earth",
+   "comments": 1062,
+   "query": "nepal travel",
+   "channel": "UCWQXH-3DL6OrV6JqrP_r9ZA"
+  },
+  {
+   "id": "o4f3lIj48jU",
+   "cat": "dapt_ne",
+   "title": "I am From Nepal 🇳🇵 & You ?😗",
+   "comments": 18348,
+   "query": "nepali gaming",
+   "channel": "UCbNmHbtHBiinCIqcOhyalfg"
+  },
+  {
+   "id": "ns0ajlznJL8",
+   "cat": "dapt_ne",
+   "title": "NEPAL PLAYERS | #shorts #freefire #gametechz",
+   "comments": 9197,
+   "query": "nepali gaming",
+   "channel": "UCdz6ZXXOWwxaawWK_c17aIQ"
+  },
+  {
+   "id": "DC7mQP19cVg",
+   "cat": "dapt_ne",
+   "title": "INDIA DUO 🇮🇳 VS NEPAL DUO 🇳🇵",
+   "comments": 1901,
+   "query": "nepali gaming",
+   "channel": "UCU0Kv4-V7TuMaGA6F3HkPYQ"
+  },
+  {
+   "id": "ytchLfZY8uE",
+   "cat": "dapt_ne",
+   "title": "Expectations vs Reality 😂 #girlgamer",
+   "comments": 1896,
+   "query": "nepali gaming",
+   "channel": "UCFSzwJllk1zpIXs2xhMZ84Q"
+  },
+  {
+   "id": "mpZfOOwHaIQ",
+   "cat": "dapt_ne",
+   "title": "I Transformed a Village into Nepali Gau in Minecraft Hardcore In Nepali | Part-1 | Ep:- 07",
+   "comments": 1512,
+   "query": "nepali gaming",
+   "channel": "UCSRhfm67MRBXQHtCgacp2rA"
+  },
+  {
+   "id": "fVpfTyuLDrw",
+   "cat": "dapt_ne",
+   "title": "मनमा राम्रा विचार कसरी ल्याउने? | Krishna Motivation & Bhagwat Geeta Wisdom",
+   "comments": 2464,
+   "query": "nepali motivational speech",
+   "channel": "UCSnYsO2iwDYdUhehrwijWRQ"
+  },
+  {
+   "id": "36aAXdzwTe8",
+   "cat": "dapt_ne",
+   "title": "अनु - A Real Story of Anu Pariyar - Full Part",
+   "comments": 1811,
+   "query": "nepali motivational speech",
+   "channel": "UCqPbJJw1gQZqGFFb9hwBmBA"
+  },
+  {
+   "id": "0_sZlZn8aLY",
+   "cat": "dapt_ne",
+   "title": "Timro Pratiksa - Shallum Lama [To Mini][Official Video]",
+   "comments": 10727,
+   "query": "nepali love song",
+   "channel": "UCCwdkuIvG6w8vNsbKpxOuEA"
+  },
+  {
+   "id": "zjboJnxgenk",
+   "cat": "dapt_ne",
+   "title": "*REVENGE* BREAK UP AND CHEATING PRANK ON PRATIVA !! NO MERCY!! DON RUIDIRA!!",
+   "comments": 2163,
+   "query": "nepali prank video",
+   "channel": "UCcjDyvV7h30WjVyEDRKzjQg"
+  },
+  {
+   "id": "ZFfviu2MqVE",
+   "cat": "dapt_ne",
+   "title": "New Nepali Prank बुडा बुडिको झगडा Got Prank कति नामिठो खाना बनाको Prank By Kapil Magar 2081",
+   "comments": 1756,
+   "query": "nepali prank video",
+   "channel": "UCJiGl8Mak0qA3M4nMrFUjuw"
+  },
+  {
+   "id": "cMBR2FnWoBk",
+   "cat": "dapt_ne",
+   "title": "nepali prank | hair massage prank | hair oil, massage prank | funny/comedy prank | alish rai new epi",
+   "comments": 1436,
+   "query": "nepali prank video",
+   "channel": "UC3eTHGL1KiDJcNgOKQjLE_w"
+  },
+  {
+   "id": "WhNPBzvYeSc",
+   "cat": "dapt_ne",
+   "title": "आमालाई प्र्याङ्क गर्दा झन्डै कुटाइ खाइयो! 😂😱 | Kavre Surprise | Ayush station ",
+   "comments": 1319,
+   "query": "nepali prank video",
+   "channel": "UCHN4_xy809trehkEHd84qCg"
+  },
+  {
+   "id": "CvCEjhiq0hw",
+   "cat": "dapt_ne",
+   "title": "Dramatic Indian tv serial 😝",
+   "comments": 981,
+   "query": "nepali comedy video",
+   "channel": "UC1VFnCX_G7CCMmzCI9r3jNQ"
+  },
+  {
+   "id": "zlbsvYJewuA",
+   "cat": "dapt_ne",
+   "title": "Movies vs Reality 😂 | What You See vs What Actually Happens | GANESH GD",
+   "comments": 781,
+   "query": "nepali comedy video",
+   "channel": "UCcwhqgP7x7KQdV2AEoQg7ZQ"
+  },
+  {
+   "id": "kncicE7qVDM",
+   "cat": "dapt_ne",
+   "title": "Nepali Movie Dewar Babu Spoof || Comedy Version || Teamtriple444 @Ganesh_GD  ",
+   "comments": 301,
+   "query": "nepali comedy video",
+   "channel": "UCI9v_dZp7jwZjUoe43V3QMA"
+  },
+  {
+   "id": "ci-PyOgbC0g",
+   "cat": "dapt_ne",
+   "title": "Laija Chari || Rachana Rimal Ft.Rubi Aali || Rubin Khadka New Nepali Song 2026",
+   "comments": 9745,
+   "query": "nepali song new",
+   "channel": "UCuNAxguTXwoknRMR-jCAy7Q"
+  },
+  {
+   "id": "spsGFAdr194",
+   "cat": "dapt_ne",
+   "title": "Swami Pardesh- Suraj Tratak | Uday Singh Rawat | SIRAZEE | Manju Nautiyal | Latest Pahadi Song",
+   "comments": 9444,
+   "query": "nepali song new",
+   "channel": "UCfqUwn7-wcdrRTdVoPjbl-Q"
+  },
+  {
+   "id": "mut6u1U2_TM",
+   "cat": "dapt_ne",
+   "title": "के सोचेथे जिन्दगीमा 💔 | Ke Soche The Jindagima | New Nepali Sad Song Cover 2026 | Viral  Tiktok Song",
+   "comments": 350,
+   "query": "nepali song new",
+   "channel": "UCj43LFPStEsejz1bNB0o0sA"
+  },
+  {
+   "id": "D7E-2ol6ORE",
+   "cat": "dapt_ne",
+   "title": "New Nepali Songs 2026 | Romantic Nepali Songs | Nepali Dancing Songs Collection 2082 |",
+   "comments": 350,
+   "query": "nepali song new",
+   "channel": "UCWhcodMLxZZozwLjQljY4IQ"
+  },
+  {
+   "id": "RZ8fdcZtiYA",
+   "cat": "dapt_ne",
+   "title": "Nepal 🇳🇵 Mat Aana @Chiknesh_bhai_vlogs #dailyminivlog #minivlog",
+   "comments": 2282,
+   "query": "nepali daily vlog",
+   "channel": "UC8DnrLwRx6vlJQVmsgeuMtw"
+  },
+  {
+   "id": "qLm-bWNrhMY",
+   "cat": "dapt_ne",
+   "title": "This is Himalayan Most Peaceful Nepali Village Lifestyle | Organic Food Cooking in Countryside |",
+   "comments": 1306,
+   "query": "nepali daily vlog",
+   "channel": "UC8Pn5j_c4EZgUULG_wwEWmA"
+  },
+  {
+   "id": "Yztx1EvbP8Q",
+   "cat": "dapt_ne",
+   "title": "A girl from Nepal took me to her village home | Nepal tribal old village | Nepal vlog",
+   "comments": 635,
+   "query": "nepali daily vlog",
+   "channel": "UC-zOK2UJr7DxTiYVFjewFYw"
+  },
+  {
+   "id": "LU8gdjHJwFM",
+   "cat": "dapt_ne",
+   "title": "Life in an Old Riverside House | Pure Organic Village Living || Eastern Med-Hill Rural Nepal ||",
+   "comments": 519,
+   "query": "nepali daily vlog",
+   "channel": "UCx6Ev7G5Puxks8YuniTPyLA"
+  },
+  {
+   "id": "eFv1PcY7-2Y",
+   "cat": "dapt_ne",
+   "title": "Nepal Need Prayers 💔😭 Everything Was Normal Until This Sudden Flood #alizehjamali #vlog #viral ",
+   "comments": 403,
+   "query": "nepali daily vlog",
+   "channel": "UCvwfEDUxYfpSckdXOI2Zdyw"
+  },
+  {
+   "id": "1Ie3QqCCOcg",
+   "cat": "dapt_ne",
+   "title": "Green Fiddlehead Picking & Cooking Eating Village style || Nepali #Niguro Recipe | Village life vlog",
+   "comments": 400,
+   "query": "nepali daily vlog",
+   "channel": "UCXaKaFMhXShgDtkFJrsJA1w"
+  },
+  {
+   "id": "Tu2Akm0mWTM",
+   "cat": "dapt_ne",
+   "title": "Love & War | Official Trailer | Sanjay Leela Bhansali | Ranbir Kapoor | Alia Bhatt | Vicky Kaushal",
+   "comments": 31929,
+   "query": "nepali movie trailer new",
+   "channel": "UChdy42P59VP5jfPsdKAkxuA"
+  },
+  {
+   "id": "c3Ri1Dz4UTI",
+   "cat": "dapt_ne",
+   "title": "Poetry and my struggles in Australia | Asmit Ckr Regmi | Full Episode | Ep 42 @AsmitRegmi13 ",
+   "comments": 951,
+   "query": "nepali interview podcast",
+   "channel": "UC1so4j_e5-Mz8ExZPEpCf_g"
+  },
+  {
+   "id": "R0wsadWD_sw",
+   "cat": "dapt_ne",
+   "title": "@czzlingroynee lai aafno past relation sanga regret?? 🤔Guffai Guff with Kusum Nepal Shrestha |",
+   "comments": 513,
+   "query": "nepali interview podcast",
+   "channel": "UCYQysbXnLndpdhffuVvPzjA"
+  },
+  {
+   "id": "7EuXkgCJ8Dk",
+   "cat": "dapt_ne",
+   "title": "COOL BOY सँग प्रेम,विवाह,परिवार र बेहुलीबारे कुराकानी॥ Biswa Limbu Podcast S2 Episode 144",
+   "comments": 401,
+   "query": "nepali interview podcast",
+   "channel": "UC9GaGF8abO0NanYXnXUvccA"
+  },
+  {
+   "id": "Vlp4PmRZOiU",
+   "cat": "dapt_ne",
+   "title": "तँजस्तो खातेले मेरो छोरी ताक्ने? त्यही अपमान कसरी अर्बपति बन्ने वरदान बन्यो? | Dilli Ratna Tuladhar",
+   "comments": 326,
+   "query": "nepali interview podcast",
+   "channel": "UC3YLgxX3ZwTj1goD2J3PvAw"
+  },
+  {
+   "id": "IkYVew5oqV0",
+   "cat": "dapt_ne",
+   "title": "AUTAI RAGAT एउटै रगत !! NEW GORKHALI MOVIE 2026 || NIRMALA SHARMA",
+   "comments": 777,
+   "query": "nepali short movie",
+   "channel": "UCfPxIPoi-w14G5ZvARhXlDA"
+  },
+  {
+   "id": "f6Qn8DD6-GM",
+   "cat": "dapt_ne",
+   "title": "धनि छोरीको गरीब माईती | Garib Maiti | New Nepali Teej Sentimental Short Movie 2076 - 2022",
+   "comments": 405,
+   "query": "nepali short movie",
+   "channel": "UC8toIZ89qMcixkY8E2i1TqA"
+  },
+  {
+   "id": "Cn2yL2AwWdA",
+   "cat": "dapt_ne",
+   "title": "Bagaichama Najau Timi (Cover) | Subodh KC ft. Bishal Chhetri | Sansic Records",
+   "comments": 516,
+   "query": "nepali cover song",
+   "channel": "UCyAyGWVv6cNjCBeqPjdJF0w"
+  },
+  {
+   "id": "B-M940p8QEE",
+   "cat": "dapt_ne",
+   "title": "रानी घाटैमा - Nepali Blues - Rani Ghataima Kina Kada Ropyeu ni Nirmaya Aaune Bataima",
+   "comments": 500,
+   "query": "nepali cover song",
+   "channel": "UCC3qeyyITz8jRcG0bHAaP8w"
+  },
+  {
+   "id": "XbZWwVoUyb8",
+   "cat": "dapt_ne",
+   "title": "फूल टिप्ने मन भए 🌸 | Phula tipnne man bhaye Junu Rijal | Nepali trending song | cover version ",
+   "comments": 495,
+   "query": "nepali cover song",
+   "channel": "UCwNhGyl--oukM1sNObYCmoA"
+  },
+  {
+   "id": "31SdLs_O4bM",
+   "cat": "dapt_ne",
+   "title": "Khotang Jilla Diktel Bajaara by Tulasi Parajuli and Lochan Bhattarai (Cover)",
+   "comments": 365,
+   "query": "nepali cover song",
+   "channel": "UCLQDy5EHuts4YlnDPQBP8CQ"
+  },
+  {
+   "id": "GqjnBEFCUqo",
+   "cat": "dapt_ne",
+   "title": "Nepal’s Most Loved Rider🔥 | MRB | First Time Indian Reaction",
+   "comments": 783,
+   "query": "nepali reaction",
+   "channel": "UCrCsdUcQegO_yI018uJ9XRg"
+  },
+  {
+   "id": "M0IzfDm_ZF0",
+   "cat": "dapt_ne",
+   "title": "IShowSpeed Vs Nepal | (funny compilations) | Speed reacts to Nepal | IShowSpeed Coming to Nepal! |",
+   "comments": 677,
+   "query": "nepali reaction",
+   "channel": "UCwDexJPPRUegoNArGXgo7Mw"
+  },
+  {
+   "id": "dIaY_rSq4xE",
+   "cat": "dapt_ne",
+   "title": "Traditional cooking technology || Nepali village life",
+   "comments": 650,
+   "query": "nepali village life",
+   "channel": "UCOHuM4FpWsgEjXcPEL8dIDQ"
+  },
+  {
+   "id": "ZafmfW0zAzY",
+   "cat": "dapt_ne",
+   "title": "Inside Dolpa’s Coldest Region | A Family’s Real Experience Living in Nature, Caves & Tents🌧️🌧️🌧️",
+   "comments": 603,
+   "query": "nepali village life",
+   "channel": "UCXfvF1-YTRVaRjFMeFCYUaw"
+  }
+ ]
+}

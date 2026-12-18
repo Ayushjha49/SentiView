@@ -1,0 +1,47 @@
+{
+  "input_comments": {
+    "v3_pool_unlabelled": 12943,
+    "dapt_pool": 91102
+  },
+  "videos_dapt": 108,
+  "dropped": {
+    "repeat": 15260,
+    "app_skips_devanagari": 6309,
+    "app_skips_no_usable_text": 1999,
+    "equals_training_row": 771,
+    "app_skips_other_script": 583,
+    "app_skips_empty_from_api": 316,
+    "gold_duplicate_or_near": 76,
+    "app_skips_spam": 18
+  },
+  "eligible": 78713,
+  "eligible_by_source": {
+    "v3_pool_unlabelled": 9668,
+    "dapt_pool": 69045
+  },
+  "eligible_by_lang_guess": {
+    "en": 34295,
+    "hi_rom": 20000,
+    "ne_en_mix": 2677,
+    "ne_rom": 5371,
+    "other": 54,
+    "unknown": 16316
+  },
+  "rules": {
+    "max_lines": 100000,
+    "en_share_cap": 0.4
+  },
+  "corpus_lines": 74030,
+  "corpus_by_group": {
+    "target": 28048,
+    "en": 29612,
+    "other": 16370
+  },
+  "corpus_share": {
+    "target": 0.379,
+    "en": 0.4,
+    "other": 0.221
+  },
+  "corpus_words": 896946,
+  "mean_words_per_line": 12.1
+}
