@@ -62,7 +62,7 @@ Same Google account and Drive folder as v2: `MyDrive/SentiView/stage4_semeval`. 
    DAPT_BS = 32
    ```
 4. **Runtime → Change runtime type → T4 GPU, then Runtime → Run all.** Expect about 1¼ hours: about 5 minutes of installs, then DAPT (cell 6, about 20–40 minutes, never more than 55), then the fine-tune (cell 7, about 20 minutes plus export).
-   - Cell 6 prints `emoji tokens: 150 added (0 already known)`, then `held-out masked-LM loss before: …`, training progress, and `… after: …`. The "after" value should be clearly lower.
+   - Cell 6 prints `emoji tokens: 150 added (0 already known)`, then a GPU check: `GPU check: micro-batch 32 x 128 tokens: {… 'estimated_peak_gib': …}` and `batch: 32 x 1 accumulation = 32 effective`. If 32 doesn't fit in 12 GB, it tries 16 (then `16 x 2 accumulation`), which is slower but trains the same way. Then come `held-out masked-LM loss before: …`, training progress, `… after: …` (the "after" value should be clearly lower) and `GPU memory: peak … GiB`.
    - Cell 7 prints `emoji tokens: 0 added (150 already known)`: the tokens came from DAPT, with their trained embeddings. A load report listing only `classifier.weight` and `classifier.bias` as MISSING is expected. At the end you should see `CPU check passed` and `ONNX check passed`.
 5. **What lands on Drive:**
    - `stage4_semeval/dapt_v3/`: `final/` (DAPT encoder + tokenizer, about 1 GB), `dapt_metrics.json`, `dapt.log`, `done.flag`
@@ -98,6 +98,6 @@ venv/bin/python -m eval.evaluate --model none --split test --external <name>=dat
 - **"VERSION CHECK FAILED … cannot see the GPU":** first check the runtime type (T4 GPU). If it still fails, the Colab GPU driver is too old for torch 2.15 (CUDA 13); send me the driver version that cell 1 prints.
 - **"NO GPU" in cell 1:** do step 2 again (Runtime → Change runtime type → T4 GPU).
 - **"missing …" in cell 5:** a file named in cell 4 (or `finetune.py`, `dapt.py`) isn't in the `DRIVE_DIR` folder, or its name doesn't match.
-- **Out of GPU memory:** in the fine-tune (cell 7), add `'--bs', '16'` to the command list. In DAPT (cell 6), set `DAPT_BS = 16` in cell 4.
+- **Out of GPU memory:** in the fine-tune (cell 7), add `'--bs', '16'` to the command list. DAPT (cell 6) picks its own micro-batch with gradient accumulation; if it still fails, send me the `GPU check` lines.
 - **"DAPT failed":** the last lines of its output are shown and the full log is `dapt_v3/dapt.log` on Drive. Send me the message.
 - **"You cannot currently connect to a GPU":** the free daily GPU quota is used up. Try again later (usually the next day). Finished models on Drive are kept.

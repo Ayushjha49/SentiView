@@ -15,6 +15,14 @@ Training
     the same ids); masked-LM then trains their embeddings along with the rest
   - 15 % of tokens masked (BERT recipe: 80 % [MASK], 10 % random, 10 % kept), max 128 tokens,
     dynamic padding, lr 5e-5 with 6 % warm-up and linear decay, fp16 on GPU
+  - memory (a T4 has 15 GB): the loss is computed only on the masked positions, so the
+    197k-word output layer runs on about 15 % of the tokens instead of all of them (training
+    and eval); eval keeps the loss only (no logits), batch 16. Before training, a GPU check
+    runs one forward/backward pass on a worst-case batch (every row --max-len tokens, 20 %
+    masked) and adds the optimizer's memory (12 bytes per weight); it picks the largest
+    micro-batch (32, 16, 8, 4) whose estimated peak stays under --mem-gib (default 12 GB) and
+    uses gradient accumulation so the effective batch stays --bs (32).
+    PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True reduces fragmentation
   - --max-minutes: a time budget. Training stops cleanly when it is reached (the learning-rate
     schedule is not stretched) and the model is saved as if the epoch had ended; dapt_metrics.json
     records how much of the epoch ran
@@ -23,7 +31,7 @@ Training
 Outputs in --out
   final/             encoder (MuRIL BertModel incl. its pooler) + tokenizer with the emoji tokens;
                      this is what goes to Drive and what finetune.py --init loads
-  dapt_metrics.json  lines, steps, minutes, held-out masked-LM loss before/after, settings
+  dapt_metrics.json  lines, steps, minutes, held-out masked-LM loss before/after, GPU memory, settings
   done.flag          written last; a rerun skips DAPT when it exists
 """
 
@@ -40,6 +48,7 @@ from pathlib import Path
 
 # Must be set before transformers is imported (see finetune.py): hub kernels break the CPU export.
 os.environ['USE_HUB_KERNELS'] = 'NO'
+os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')  # before torch touches CUDA
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import torch  # noqa: E402
 import transformers  # noqa: E402
@@ -61,6 +70,84 @@ from transformers import (  # noqa: E402
 )
 
 EVAL_LINES = 2000
+EVAL_BS = 16
+GIB = 1024**3
+
+
+def masked_lm_loss(model, inputs, fp16=False):
+    """Mean cross-entropy over the masked positions only. Same value as BertForMaskedLM's own loss,
+    but the vocabulary projection runs on the masked tokens instead of every token."""
+    labels = inputs['labels']
+    with torch.autocast('cuda', dtype=torch.float16, enabled=fp16):
+        hidden = model.base_model(
+            input_ids=inputs['input_ids'],
+            attention_mask=inputs.get('attention_mask'),
+            token_type_ids=inputs.get('token_type_ids'),
+        ).last_hidden_state
+        sel = labels.ne(-100)
+        if not sel.any():  # no masked token in this batch: zero loss that still has a graph
+            return hidden.sum() * 0.0
+        scores = model.cls(hidden[sel])  # (masked tokens, vocab)
+    return torch.nn.functional.cross_entropy(scores.float(), labels[sel])
+
+
+class MaskedOnlyTrainer(Trainer):
+    """Trainer whose loss (train and eval) is masked_lm_loss; eval returns the loss only."""
+
+    loss_is_scaled_for_ga = False  # a plain mean: the Trainer divides by the accumulation steps
+
+    def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
+        loss = masked_lm_loss(model, inputs, fp16=self.args.fp16)
+        return (loss, {'loss': loss}) if return_outputs else loss
+
+
+def gpu_check(model, tok, bs, max_len, mem_gib, mask_share=0.20):
+    """Pick the largest micro-batch whose worst-case peak (one forward/backward pass on a full
+    batch of max_len tokens + optimizer state) fits mem_gib. Returns (micro_bs, info)."""
+    params = sum(p.numel() for p in model.parameters())
+    optim = 12 * params  # Adam: two fp32 moments + foreach temporaries
+    special = set(tok.all_special_ids)
+    vocab = torch.tensor([i for i in range(len(tok)) if i not in special][:50000], device='cuda')
+    tried = []
+    for micro in (bs, bs // 2, bs // 4, bs // 8):
+        if micro < 1 or bs % micro or micro in [t['micro_bs'] for t in tried]:
+            continue
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats()
+        try:
+            g = torch.Generator(device='cuda').manual_seed(0)
+            ids = vocab[torch.randint(len(vocab), (micro, max_len), device='cuda', generator=g)]
+            labels = torch.where(torch.rand(ids.shape, device='cuda', generator=g) < mask_share, ids, -100)
+            batch = {'input_ids': ids, 'attention_mask': torch.ones_like(ids), 'labels': labels}
+            masked_lm_loss(model, batch, fp16=True).backward()
+            peak = torch.cuda.max_memory_allocated()
+        except torch.cuda.OutOfMemoryError:
+            peak = float('inf')
+        model.zero_grad(set_to_none=True)
+        total = peak + optim
+        tried.append(
+            {
+                'micro_bs': micro,
+                'pass_peak_gib': round(peak / GIB, 2) if peak != float('inf') else 'OOM',
+                'estimated_peak_gib': round(total / GIB, 2) if total != float('inf') else 'OOM',
+            }
+        )
+        print(f'GPU check: micro-batch {micro} x {max_len} tokens: {tried[-1]}', flush=True)
+        if total <= mem_gib * GIB:
+            break
+    else:
+        sys.exit(f'GPU check failed: no micro-batch fits {mem_gib} GiB ({tried})')
+    torch.cuda.empty_cache()
+    torch.cuda.reset_peak_memory_stats()
+    info = {
+        'gpu': torch.cuda.get_device_name(0),
+        'gpu_total_gib': round(torch.cuda.get_device_properties(0).total_memory / GIB, 2),
+        'budget_gib': mem_gib,
+        'params': params,
+        'optimizer_gib': round(optim / GIB, 2),
+        'tried': tried,
+    }
+    return micro, info
 
 
 class TimeBudget(TrainerCallback):
@@ -90,7 +177,9 @@ def main():
     ap.add_argument('--model', default='muril')
     ap.add_argument('--emoji-tokens', help='same file as finetune.py --emoji-tokens')
     ap.add_argument('--epochs', type=float, default=1)
-    ap.add_argument('--bs', type=int, default=32)
+    ap.add_argument('--bs', type=int, default=32, help='effective batch (micro-batch x accumulation)')
+    ap.add_argument('--micro-bs', type=int, default=0, help='0 = the largest that passes the GPU check')
+    ap.add_argument('--mem-gib', type=float, default=12, help='GPU memory budget for the GPU check')
     ap.add_argument('--lr', type=float, default=5e-5)
     ap.add_argument('--max-len', type=int, default=128)
     ap.add_argument('--mlm-prob', type=float, default=0.15)
@@ -151,6 +240,19 @@ def main():
     assert out_emb.weight.data_ptr() == model.get_input_embeddings().weight.data_ptr(), 'MLM decoder not tied'
     assert out_emb.weight.shape[0] >= len(tok)
 
+    mem_info = None
+    if gpu:
+        model.to('cuda')
+        micro, mem_info = (
+            gpu_check(model, tok, args.bs, args.max_len, args.mem_gib)
+            if not args.micro_bs
+            else (args.micro_bs, None)
+        )
+    else:
+        micro = args.micro_bs or args.bs
+    assert args.bs % micro == 0, f'--bs {args.bs} is not a multiple of the micro-batch {micro}'
+    accum = args.bs // micro
+    print(f'batch: {micro} x {accum} accumulation = {args.bs} effective', flush=True)
     steps_per_epoch = math.ceil(len(tr) / args.bs)
     planned = args.max_steps if args.max_steps > 0 else math.ceil(steps_per_epoch * args.epochs)
     targs = TrainingArguments(
@@ -158,8 +260,10 @@ def main():
         num_train_epochs=args.epochs,
         max_steps=args.max_steps,
         learning_rate=args.lr,
-        per_device_train_batch_size=args.bs,
-        per_device_eval_batch_size=64,
+        per_device_train_batch_size=micro,
+        gradient_accumulation_steps=accum,
+        per_device_eval_batch_size=EVAL_BS,
+        prediction_loss_only=True,
         warmup_steps=max(1, int(0.06 * planned)),
         weight_decay=0.01,
         eval_strategy='no',
@@ -174,13 +278,15 @@ def main():
         dataloader_num_workers=2 if gpu else 0,
     )
     budget = TimeBudget(args.max_minutes * 60, args.save_minutes * 60)
-    trainer = Trainer(
+    trainer = MaskedOnlyTrainer(
         model=model,
         args=targs,
         train_dataset=ds_tr,
         eval_dataset=ds_ev,
         processing_class=tok,
-        data_collator=DataCollatorForLanguageModeling(tok, mlm_probability=args.mlm_prob),
+        data_collator=DataCollatorForLanguageModeling(
+            tok, mlm_probability=args.mlm_prob, pad_to_multiple_of=8
+        ),
         callbacks=[budget],
     )
 
@@ -192,7 +298,7 @@ def main():
     before = heldout_loss()
     print(f'held-out masked-LM loss before: {before} (perplexity {math.exp(before):.1f})', flush=True)
     print(
-        f'{planned:,} steps planned (bs {args.bs}); time budget {args.max_minutes:g} min; '
+        f'{planned:,} steps planned (effective batch {args.bs}); time budget {args.max_minutes:g} min; '
         + (f'resuming from {ckpts[-1].name}' if ckpts else 'starting from step 0'),
         flush=True,
     )
@@ -201,6 +307,9 @@ def main():
     train_s = time.time() - t0
     after = heldout_loss()
     print(f'held-out masked-LM loss after: {after} (perplexity {math.exp(after):.1f})', flush=True)
+    if mem_info:
+        mem_info['training_peak_gib'] = round(torch.cuda.max_memory_allocated() / GIB, 2)
+        print(f"GPU memory: peak {mem_info['training_peak_gib']} GiB during training and eval", flush=True)
 
     # Save the encoder as a BertModel with MuRIL's pooler (BertForMaskedLM has no pooler, and the
     # classifier finetune.py builds uses it), plus the tokenizer with the emoji tokens.
@@ -233,6 +342,9 @@ def main():
         'heldout_perplexity_after': round(math.exp(after), 2),
         'lr': args.lr,
         'batch_size': args.bs,
+        'micro_batch_size': micro,
+        'gradient_accumulation_steps': accum,
+        'gpu_memory': mem_info,
         'max_length': args.max_len,
         'mlm_probability': args.mlm_prob,
         'seed': args.seed,
