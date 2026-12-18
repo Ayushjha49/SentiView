@@ -2,7 +2,7 @@
 build_trainset.py: the Stage 4 fine-tuning set from the Stage 2b relabels.
 
     venv/bin/python scripts/train/build_trainset.py [--labels new|old]
-        [--synthetic include|exclude] [--semeval] [--v3pool] [--frac 1.0] [--seed 42]
+        [--synthetic include|exclude] [--semeval] [--v3pool [--v3-repeat 2]] [--frac 1.0] [--seed 42]
 
 Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
   - in-session labels (Romanized Nepali / NE-EN mix / Hinglish), self_labels.jsonl
@@ -17,6 +17,9 @@ Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
     v0.5, emojis kept (scripts/data/pool_v3.py; data/relabel/v3_labels.jsonl), then revised
     to guide v0.6 (v3_labels_v06.jsonl), then the owner's spot-check corrections
     (v3_spotcheck_owner.jsonl, verdict "wrong") except where the owner kept the annotator's label
+  - --v3-repeat N (with --v3pool): the v3 rows of the TRAIN split are written N times
+    (oversampling the real YouTube comments). The split is drawn first, on unique rows,
+    so val is unchanged and never has copies.
 Labels "mixed" and "skip" are dropped (three classes; a mixed class is decided
 in Stage 4.5). --labels old keeps the same rows but uses the original CSV label,
 for the old-vs-new comparison.
@@ -44,7 +47,7 @@ gold comments were removed from the scope and this script re-checks that no
 row's normalised text equals a gold comment's.
 
 Outputs
-  data/train/stage4_<labels>_<synthetic>_f<frac>.csv  (gitignored: has text)
+  data/train/stage4_<labels>_<synthetic>[_semeval][_v3[xN]]_f<frac>.csv  (gitignored: has text)
       text, label, lang, split, source, ref, origin
   reports/trainset_<same name>.json                    (committed: counts only)
 """
@@ -237,8 +240,16 @@ def main():
     )
     ap.add_argument('--semeval', action='store_true', help='add the SemEval-2020 Hinglish tweets')
     ap.add_argument('--v3pool', action='store_true', help='add the 2,000 labelled v3 YouTube comments')
+    ap.add_argument(
+        '--v3-repeat',
+        type=int,
+        default=1,
+        help='write the v3 train rows N times (oversampling; val unchanged)',
+    )
     ap.add_argument('--seed', type=int, default=42)
     args = ap.parse_args()
+    if args.v3_repeat < 1 or (args.v3_repeat > 1 and not args.v3pool):
+        ap.error('--v3-repeat needs --v3pool and N >= 1')
 
     scope = {(r['source'], r['ref']): r for r in scope_rows('self') + scope_rows('api')}
     rows = collect()
@@ -318,11 +329,13 @@ def main():
 
     name = (
         f"stage4_{args.labels}_{args.synthetic}{'_semeval' if args.semeval else ''}"
-        f"{'_v3' if args.v3pool else ''}_f{args.frac:g}"
+        f"{'_v3' if args.v3pool else ''}{f'x{args.v3_repeat}' if args.v3_repeat > 1 else ''}_f{args.frac:g}"
     )
+    copies = lambda k: args.v3_repeat if rows[k]['origin'] == 'v3pool' else 1  # noqa: E731
+    train_written = [k for k in sorted(train) for _ in range(copies(k))]
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out = OUT_DIR / f'{name}.csv'
-    keys = sorted(train) + sorted(val)
+    keys = train_written + sorted(val)
     with out.open('w', newline='') as f:
         w = csv.writer(f)
         w.writerow(['text', 'label', 'lang', 'split', 'source', 'ref', 'origin'])
@@ -357,22 +370,28 @@ def main():
         'name': name,
         'args': vars(args),
         'rows': len(keys),
-        'train': len(train),
+        'train': len(train_written),
+        'train_unique': len(train),
         'val': len(val),
+        'v3_repeat': args.v3_repeat,
         'origin': dict(Counter(rows[k]['origin'] for k in keys)),
+        'origin_train_written': dict(Counter(rows[k]['origin'] for k in train_written)),
+        'origin_val': dict(Counter(rows[k]['origin'] for k in val)),
         'synthetic_flagged_rows_in_set_before_filter': n_synth,
         'dropped': dict(dropped),
         'cleaning': 'backend/src/onnx_model.normalise (same as serving)',
         'semeval': semeval_info,
         'v3pool': v3_info,
-        'label_by_lang_train': dist(train),
+        'label_by_lang_train': dist(train_written),
         'label_by_lang_val': dist(val),
         'min_class_share_train': round(
-            min(Counter(rows[k]['label'] for k in train)[c] for c in CLASSES) / len(train), 3
+            min(Counter(rows[k]['label'] for k in train_written)[c] for c in CLASSES) / len(train_written), 3
         ),
     }
     (ROOT / 'reports' / f'trainset_{name}.json').write_text(json.dumps(summary, indent=2) + '\n')
-    print(f'{out.relative_to(ROOT)}: {len(train):,} train + {len(val):,} val')
+    print(
+        f'{out.relative_to(ROOT)}: {len(train_written):,} train rows ({len(train):,} unique) + {len(val):,} val'
+    )
     print(f"origin {summary['origin']}; dropped {dict(dropped)}")
     if semeval_info:
         print(f"semeval: input {semeval_info['input']}; dropped {semeval_info['dropped']}")

@@ -28,6 +28,7 @@ backend/saved_dl_models/v*/
 data/raw/
 data/processed/
 data/relabel/
+data/dapt/
 # Gold set: comment text and individual annotators' labels stay local;
 # only the final IDs + labels file is committed (YouTube ToS-friendly).
 data/gold/*
