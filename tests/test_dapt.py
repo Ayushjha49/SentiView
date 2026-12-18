@@ -64,3 +64,39 @@ def test_corpus_has_no_gold_comment():
     lines = dapt_corpus.CORPUS.read_text(encoding='utf-8').split('\n')
     assert not [t for t in lines if dapt_corpus.norm(t) and dapt_corpus.norm(t) in gold]
     assert len(lines) == len(set(lines))
+
+
+# torch maths in the same process as onnxruntime (loaded by other tests) can segfault on macOS
+# (two OpenMP runtimes), so the masked-LM loss checks run in a fresh interpreter.
+MASKED_LOSS_CHECK = r"""
+import sys, torch
+sys.path.insert(0, sys.argv[1])
+from dapt import masked_lm_loss
+from transformers import BertConfig, BertForMaskedLM
+
+torch.manual_seed(0)
+cfg = BertConfig(vocab_size=97, hidden_size=32, num_hidden_layers=2, num_attention_heads=2, intermediate_size=64)
+model = BertForMaskedLM(cfg).eval()
+ids = torch.randint(5, 97, (4, 12))
+labels = torch.where(torch.rand(ids.shape) < 0.3, ids, -100)
+labels[0, 0] = ids[0, 0]  # at least one masked position
+batch = {'input_ids': ids, 'attention_mask': torch.ones_like(ids), 'labels': labels}
+with torch.no_grad():
+    full, ours = model(**batch).loss, masked_lm_loss(model, batch)
+assert torch.allclose(full, ours, atol=1e-6), (full, ours)
+none = dict(batch, labels=torch.full_like(ids, -100))
+loss = masked_lm_loss(model, none)
+assert loss.item() == 0.0 and loss.requires_grad
+print('ok')
+"""
+
+
+def test_masked_only_loss_equals_full_mlm_loss_and_handles_no_masks():
+    import subprocess
+
+    r = subprocess.run(
+        [sys.executable, '-c', MASKED_LOSS_CHECK, str(ROOT / 'scripts' / 'train')],
+        capture_output=True,
+        text=True,
+    )
+    assert r.returncode == 0 and r.stdout.strip().endswith('ok'), r.stderr[-2000:]

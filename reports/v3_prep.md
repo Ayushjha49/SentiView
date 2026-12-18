@@ -99,3 +99,23 @@ None were found. Nothing changed.
   - Output: the encoder with MuRIL's original pooler (masked-LM does not train it) plus the tokenizer. Fine-tuning starts from it via `finetune.py --init`.
   - Checkpoints stay on local disk; only the final files go to Drive.
 - **Local checks (CPU, a few steps only):** DAPT ran and the held-out loss fell. The time budget stops training. Fine-tuning from the DAPT checkpoint found all 150 emoji tokens already known, and only the classifier layer was new. The CPU and ONNX export checks passed, and the exported tokenizer keeps emojis as single tokens. The notebook's DAPT cell was run with local paths, both fresh and resuming from Drive.
+- **Fix after the first Colab run (out of GPU memory):** the first held-out eval crashed on the T4. It used batch 64 and scored every token against the 197k-word vocabulary (about 6 GiB in one step).
+  - Now the loss is computed only on the masked positions, in training and in eval. Tests check that it equals BERT's own masked-LM loss.
+  - Eval keeps only the loss, at batch 16.
+  - fp16 stays. `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` is set.
+  - A GPU check before training runs one pass on a worst-case batch (every row 128 tokens, 20 % masked), adds the optimizer memory, and picks the largest micro-batch that fits 12 GiB (32, else 16 or 8). Gradient accumulation keeps the effective batch at 32.
+  - **Estimate for the T4 at micro-batch 32, worst case.** Activations were measured on CPU in fp32 on MuRIL; that is an upper bound, since fp16 is smaller.
+
+    | Item | GiB |
+    |---|---|
+    | Weights (fp32) | 0.9 |
+    | fp16 weight copies | 0.45 |
+    | Gradients | 0.9 |
+    | Adam state + temporaries | 2.7 |
+    | Encoder activations | 2.7 |
+    | Masked-token output layer, forward + backward | 2.4 |
+    | Backward temporaries | 0.5 |
+    | **Total** | **about 10.5** (plus about 0.4 CUDA context) |
+
+  - That is under 12 GiB. Typical batches are much shorter (17.6 tokens per line on average), so the real peak should be well below. The old code needed about 9 GiB for the output layer alone.
+  - The run records the measured peak in `dapt_metrics.json` (`gpu_memory`).
