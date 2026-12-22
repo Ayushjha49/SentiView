@@ -93,16 +93,16 @@
   },
   "emoji_lexicon_vs_labels": {
     "emoji_only_labelled": 300,
-    "lexicon_labels": 255,
-    "agree": 218,
+    "lexicon_labels": 268,
+    "agree": 226,
     "disagree": {
       "neutral->positive": 33,
-      "positive->neutral": 2,
+      "positive->neutral": 7,
       "neutral->negative": 2
     },
     "left_to_model_labelled_as": {
-      "neutral": 24,
-      "positive": 21
+      "neutral": 17,
+      "positive": 15
     }
   },
   "second_pass": {
@@ -132,12 +132,12 @@
   },
   "final_labels": {
     "changes": {
-      "owner_spotcheck_corrected": 15,
-      "revised_to_guide_v0.7": 58
+      "owner_spotcheck_corrected": 12,
+      "revised_to_guide_v0.7": 62
     },
     "sentiment": {
-      "positive": 944,
-      "neutral": 596,
+      "positive": 950,
+      "neutral": 590,
       "negative": 241,
       "mixed": 19
     }
@@ -148,6 +148,6 @@
   },
   "owner_spotcheck2": {
     "checked": 30,
-    "wrong": 9
+    "wrong": 6
   }
 }

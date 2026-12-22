@@ -145,13 +145,14 @@ def cmd_candidates(_):
     rows = all_rows()
     out, auto = [], []
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
-    done_keys = done()
+    latest = {(r['source'], str(r['ref'])): r['new'] for r in read_jsonl(GUIDE_V07)} if GUIDE_V07.exists() else {}
     for (src, ref), r in sorted(rows.items()):
         if r['label'] not in LABELS:
             continue
         lex = emoji_only_label(r['text'])
         if lex is not None:
-            if lex != r['label'] and (src, ref) not in done_keys:
+            # re-applied when the lexicon changes: compare with the label after earlier revisions
+            if lex != latest.get((src, ref), r['label']):
                 auto.append(
                     {
                         'source': src,
@@ -241,7 +242,8 @@ def cmd_save(args):
 
 def cmd_report(_):
     recs = read_jsonl(GUIDE_V07)
-    changed = [r for r in recs if r['new'] != r['old']]
+    last = list({(r['source'], str(r['ref'])): r for r in recs}.values())  # later records win
+    changed = [r for r in last if r['new'] != r['old']]
     read = [r for r in recs if r['batch'] != 'auto']
     cands = candidates()
     out = {
@@ -249,7 +251,7 @@ def cmd_report(_):
         'guide': 'docs/LABELING_GUIDE.md v0.7',
         'scope': 'old training rows (v0.6 revisions applied), v3 rows (final labels), v5 rows (first pass); '
         'owner spot-checked items left out; gold untouched',
-        'emoji_rule_automatic_changes': sum(1 for r in recs if r['batch'] == 'auto'),
+        'emoji_rule_automatic_changes': sum(1 for r in changed if r['batch'] == 'auto'),
         'candidates_to_read': len(cands),
         'read': len(read),
         'changed': len(changed),

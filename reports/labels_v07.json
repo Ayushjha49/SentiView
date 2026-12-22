@@ -2,10 +2,10 @@
   "date": "2026-12-23",
   "guide": "docs/LABELING_GUIDE.md v0.7",
   "scope": "old training rows (v0.6 revisions applied), v3 rows (final labels), v5 rows (first pass); owner spot-checked items left out; gold untouched",
-  "emoji_rule_automatic_changes": 36,
+  "emoji_rule_automatic_changes": 41,
   "candidates_to_read": 1360,
   "read": 1360,
-  "changed": 403,
+  "changed": 408,
   "candidates_by_first_rule": {
     "milestone": 838,
     "mockery": 452,
@@ -15,15 +15,15 @@
   "changed_by_rule": {
     "mockery": 200,
     "milestone": 154,
-    "emoji": 36,
+    "emoji": 41,
     "plea": 10,
     "insult": 3
   },
   "changed_by_rule_and_direction": {
     "emoji": {
       "positive->neutral": 32,
-      "negative->neutral": 2,
-      "neutral->positive": 2
+      "neutral->positive": 7,
+      "negative->neutral": 2
     },
     "insult": {
       "neutral->negative": 1,
@@ -43,7 +43,7 @@
   },
   "changed_by_rule_and_origin": {
     "emoji": {
-      "v5pool": 36
+      "v5pool": 41
     },
     "insult": {
       "v5pool": 2,

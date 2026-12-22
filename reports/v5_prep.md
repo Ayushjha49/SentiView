@@ -96,14 +96,19 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
     - 1 was a language-only change (ne_rom→ne_en_mix). 2 of the sentiment changes also changed the language.
     - 6 of the 9 had been flagged unsure (U).
     - By group: 3 of 10 emoji-only items wrong, 6 of 20 Nepali/mixed items wrong.
-  - 3 emoji-only answers differ from the v0.7 emoji rule and the app lexicon: laughter or smiles with 🎉 → positive, and laughter or smiles with ❤ → neutral. Your answers are used in training. The lexicon is unchanged.
-  - Your answers are applied in the trainset: 15 owner corrections in total over both rounds.
+  - **Your fixes (2026-12-23, later).** Backup of the answers before the fixes: `data/relabel/v5_spotcheck2_owner.backup_20261223.jsonl`.
+    - Two "laughter with ❤" emoji items went back to positive: your earlier answers were slips.
+    - One language answer went back to ne_rom, because the comment has no English phrase of 2+ words.
+    - 🎉 and 🥳 now count as love/praise in the guide and the app lexicon (celebration means approval). So the "laughter with 🎉" item is positive.
+    - **Now 6 of 30 are wrong.** All 6 are sentiment changes, 2 of them with a language change too. 5 of the 6 had been flagged unsure.
+  - Your answers are applied in the trainset: 12 owner corrections in total over both rounds.
 
 ## 2b. Guide v0.7 revision (all training rows)
 `scripts/relabel/guide_v07.py` (candidates / next / save / report) → `data/relabel/labels_v07.jsonl`, counts in `reports/labels_v07.json`. Gold was not touched; your spot-checked items were left out.
 
-- **Emoji-only rule:** the app lexicon (`emoji_only_label`) relabels automatically. **36 changed**, all v5 rows: 32 positive→neutral (laughter or smiles only), 2 negative→neutral, 2 neutral→positive.
-- **Keyword candidates:** 1,360 were read one by one; 367 changed.
+- **Emoji-only rule:** the app lexicon (`emoji_only_label`) relabels automatically. **41 changed**, all v5 rows: 32 positive→neutral (laughter or smiles only), 2 negative→neutral, 7 neutral→positive.
+  - 5 of the 7 neutral→positive came after spot-check 2, when 🎉 and 🥳 were added.
+- **Keyword candidates:** 1,360 were read one by one; 367 changed. In total, 408 labels changed.
 
   | rule | read | changed | direction |
   |---|---|---|---|
@@ -118,7 +123,7 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
   - Old in-session rows: 60.
   - Old hard-English rows: 3.
   - v3 rows: 26.
-  - v5 rows: 58 (36 of them from the emoji rule).
+  - v5 rows: 63 (41 of them from the emoji rule).
 - **Kept as before:**
   - Criticism or complaints (prices, quality, "shame") stay negative.
   - Insults and abusive words aimed at someone stay negative.
@@ -131,7 +136,7 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
 - **Label order:** first pass, then the v0.7 revision, then your spot-check answers.
 - **Size:** 52,290 train rows and 5,811 val rows. For comparison, v4 had 50,408 and 5,604.
   - It has more SemEval rows than the `_r06_` file. Fewer Hinglish negatives means the Hinglish negative cap drops fewer rows.
-- **New rows:** 1,781 v5 rows (the 1,800 minus 19 mixed): 1,588 in train and 193 in val, after spot-check 2.
+- **New rows:** 1,781 v5 rows (the 1,800 minus 19 mixed): 1,601 in train and 180 in val, after spot-check 2 and your fixes.
   - Each appears once in train; nothing is repeated (`v3_repeat` = 1).
   - The v3 rows are also once each, as in v4.
 - **Validation split:** it is re-drawn with the same seed, so v5's validation rows are not v4's. Compare v5 and v4 on gold only.
@@ -143,6 +148,6 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
   | ne_rom (9,049 rows) | 40 % | 29 % | 31 % |
 
 - **New rows by group:** the new rows are more positive (53 %) than the rest.
-  - In the emoji group, 58 % are positive (68 % before v0.7).
+  - In the emoji group, 59 % are positive (68 % before v0.7).
   - In the Nepali group, 52 % are positive and 16 % negative.
   - v3 showed that extra positive rows can tip the model, so check neutral→positive errors on gold when v5 is scored.

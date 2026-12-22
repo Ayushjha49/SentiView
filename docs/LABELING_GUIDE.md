@@ -22,7 +22,7 @@ Decision rules:
 4. **Sarcasm:** label the intended meaning and set flag X ("Wow, great job ruining the song" → Negative + X).
 5. **Emoji:** count them as words, but they never create an attitude the text lacks (rule 7). 😡 on a complaint = Negative.
    **Emoji-only comments (v0.7, owner decision; replaces the v0.6 list):**
-   - **Positive** only if the comment has a clear love/praise emoji (hearts, 😍 🥰 😘 🔥 👏 👍 🙏) and **no** sad, shocked or angry emoji ("💜💜", "😂❤", "🎉❤").
+   - **Positive** only if the comment has a clear love/praise emoji (hearts, 😍 🥰 😘 🔥 👏 👍 🙏, and the celebration emojis 🎉 🥳: celebration = approval) and **no** sad, shocked or angry emoji ("💜💜", "😂❤", "🎉❤", "😂🎉😊").
    - **Neutral:** laughter and plain smiles alone or together (😂 🤣 😅 😊 🙂: "😂😂😂😂😊😊"). Also Neutral: jumbles of mixed feelings, such as laughter or love together with 😢 😭 😮 😱 or with anger ("😂😅😮😢😊", "❤😢").
    - **Negative:** anger or dislike with no other feeling (😡 🤬 👎 🤮).
    - **Otherwise** (other emojis only, such as 🎉 🇳🇵 👌, or sadness alone): label it if the meaning is clear, else Neutral.
@@ -71,6 +71,7 @@ Decision rules:
 ## Change log
 - **v0.7 (2026-12-23):** four changes from the owner's spot-check of 30 of the 1,800 v5 labels, which found 10 wrong.
   - **Rule 5, emoji-only comments:** Positive needs a love/praise emoji and no sad, shocked or angry one. Laughter and smiles are Neutral. Jumbles are Neutral. Anger alone is Negative. The app lexicon was changed to match.
+    - Added after spot-check 2 (owner decision): 🎉 and 🥳 count as love/praise, since celebration means approval. So laughter or smiles with 🎉 are Positive.
   - **Rule 7, mockery:** Negative only with an explicit insult or abusive words. 😂 jokes, teasing and sarcasm without an insult are Neutral.
   - **Rule 7, pleas:** a plea on behalf of a specific person is Positive.
   - **Rule 8, milestone calls:** like, subscribe and milestone calls, and support for a channel or a song, are Neutral. Fan roll-calls and support for a named person stay Positive.

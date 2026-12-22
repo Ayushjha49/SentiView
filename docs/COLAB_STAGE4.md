@@ -111,8 +111,8 @@ v3 leaned too far towards Positive (`reports/muril_v3_vs_v2.md`, `reports/v3_pos
 v5 trains exactly like v4. It reuses v3's DAPT encoder, the 150 emoji tokens and 3 epochs, and every new row appears once. Only the data file changes:
 - 1,781 new labels: 1,500 hard Romanized Nepali comments and 300 emoji-only comments, minus 19 mixed, including your spot-check answers.
 - 55 old rows relabelled to guide v0.6.
-- 403 labels across all sources revised to guide v0.7.
-- Both spot-checks are applied (15 corrections).
+- 408 labels across all sources revised to guide v0.7.
+- Both spot-checks are applied (12 corrections).
 
 `reports/v5_prep.md` has the details. Use the same Drive folder, `MyDrive/SentiView/stage4_semeval`. v5 writes only to `models/muril_v5/`.
 

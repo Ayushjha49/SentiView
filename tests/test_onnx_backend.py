@@ -106,6 +106,10 @@ def test_empty_input(tiny_dir):
         ('😂❤', 'positive'),  # love/praise and no sad, shocked or angry emoji
         ('💜🐯🐯', 'positive'),  # an unknown emoji does not cancel it
         ('🎉❤🎉', 'positive'),
+        ('🎉🎉', 'positive'),  # celebration = approval (v0.7)
+        ('🥳', 'positive'),
+        ('😂😂🎉😂🎉😊😊', 'positive'),  # laughter and smiles with a celebration emoji
+        ('😢🎉', 'neutral'),  # celebration with sadness is a jumble
         ('😂😂😂', 'neutral'),  # laughter alone (rule 7)
         ('🤣', 'neutral'),
         ('😊', 'neutral'),  # a plain smile
@@ -129,11 +133,11 @@ def test_emoji_only_lexicon_labels(text, label):
 @pytest.mark.parametrize(
     'text',
     [
-        '🎉',  # unknown emojis only
+        '🤔',  # unknown emojis only
         '🇳🇵🇳🇵',
         '😢😭',  # sadness alone
         '💔',
-        '😂🎉',  # laughter with an unknown emoji
+        '😂🤔',  # laughter with an unknown emoji
         'love it ❤',  # letters
         '💜 7',  # digits
         '!!!',  # no emoji
@@ -147,7 +151,7 @@ def test_emoji_only_lexicon_leaves_the_rest_to_the_model(text):
 
 def test_proba_uses_the_lexicon_only_for_emoji_only_rows(tiny_dir):
     m = OnnxSentimentModel(tiny_dir, threads=1)
-    texts = ['bad', '💜💜', 'good', '😂', '😡', '🎉', 'meh ❤']
+    texts = ['bad', '💜💜', 'good', '😂', '😡', '🤔', 'meh ❤']
     p = m.proba(texts)
     labels = [P.SentimentPredictor.LABELS[i] for i in p.argmax(axis=1)]
     assert labels[:5] == ['negative', 'positive', 'positive', 'neutral', 'negative']

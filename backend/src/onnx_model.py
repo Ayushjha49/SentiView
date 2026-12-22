@@ -83,7 +83,7 @@ _EMOJI_RUN = re.compile(f'({EMOJI_PATTERN})(?:\\s*\\1){{3,}}')
 # Emoji-only lexicon (docs/LABELING_GUIDE.md rule 5, v0.7). Keys are stored without skin tones,
 # variation selectors or joiners, as clean() leaves them. Emojis outside these groups are "unknown".
 EMOJI_GROUPS = {
-    'love': '❤ ♥ ❣ 💕 💖 💗 💓 💞 💘 💝 💜 💙 💚 💛 🧡 🤍 🤎 🩷 🩵 🫶 😍 🥰 😘 🔥 👏 👍 🙏',
+    'love': '❤ ♥ ❣ 💕 💖 💗 💓 💞 💘 💝 💜 💙 💚 💛 🧡 🤍 🤎 🩷 🩵 🫶 😍 🥰 😘 🔥 👏 👍 🙏 🎉 🥳',
     'laugh': '😂 🤣 😅 😆 😁 😀 😃 😄 😹 😊 🙂 ☺ 🤭',
     'sad_shock': '😢 😭 🥺 🥹 🥲 😔 😞 😟 ☹ 🙁 😥 😓 😪 😿 💔 😮 😯 😱 😲 😳 😦 😧 😨 😰 🫢',
     'anger': '😡 🤬 😠 👿 👎 🤮 🤢',
