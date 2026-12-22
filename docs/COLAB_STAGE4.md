@@ -74,6 +74,39 @@ Same Google account and Drive folder as v2: `MyDrive/SentiView/stage4_semeval`. 
 
 **Without DAPT** (for a comparison): set `DAPT = False` and `RUN_TAG = '_v3nodapt'`. Everything else stays the same.
 
+## MuRIL v4 (v3's DAPT + emoji tokens, new YouTube labels once)
+v3 leaned too far towards Positive (`reports/muril_v3_vs_v2.md`, `reports/v3_positive_bias.md`). v4 changes one thing: the 2,000 new YouTube labels appear **once** in the train split, not twice. It reuses v3's DAPT encoder, which already has the emoji tokens, so DAPT does not run again. Use the same Drive folder, `MyDrive/SentiView/stage4_semeval`. v4 writes only to `models/muril_v4/`.
+
+1. **Check Drive first.** `stage4_semeval/dapt_v3/` must still hold `final/` and `done.flag` from the v3 run. If it is gone, set `DAPT_FROM = None` in step 3: DAPT then runs again into `dapt_v4/` (about 7 minutes plus loading), with the same corpus and seed.
+2. **Upload these 2 files to `MyDrive/SentiView/stage4_semeval`**, replacing older copies with the same name:
+   - `data/train/stage4_new_include_semeval_v3_f1.csv` (about 6.8 MB): 50,408 train rows with the 1,776 new YouTube train rows once each, and the same 5,604 val rows as v3. It is already built, and rebuilding it with `venv/bin/python scripts/train/build_trainset.py --semeval --v3pool` gives the identical file.
+   - `notebooks/stage4_finetune.ipynb`: it now has `DAPT_FROM`.
+
+   Already on Drive from v3 and unchanged, so do not upload them again: `finetune.py` and `emoji_tokens.json`. `dapt.py` and `dapt_corpus.txt` are not needed when `DAPT_FROM = '_v3'`.
+3. **Open the notebook from that folder** and set cell 4 to exactly this:
+   ```
+   DRIVE_DIR = '/content/drive/MyDrive/SentiView/stage4_semeval'
+   LOCAL_CKPT = '/content/ckpt'
+   DATA_FILE = 'stage4_new_include_semeval_v3_f1.csv'
+   MODELS = ['muril']
+   EPOCHS = 3
+   SEED = 42
+   PILOT = False
+   RUN_TAG = '_v4'
+   EMOJI_TOKENS = 'emoji_tokens.json'
+   DAPT = True
+   DAPT_FROM = '_v3'
+   DAPT_CORPUS = 'dapt_corpus.txt'
+   DAPT_MINUTES = 55
+   DAPT_BS = 32
+   ```
+4. **Runtime → Change runtime type → T4 GPU, then Runtime → Run all.** Expect about 30 minutes: installs, then cell 6 copies v3's DAPT encoder back from Drive, then the fine-tune and export run.
+   - Cell 6 prints `DAPT: already done, using …/dapt_v3/final`.
+   - Cell 7 prints `emoji tokens: 0 added (150 already known)`. The load report should list only `classifier.weight` and `classifier.bias` as MISSING. It ends with `CPU check passed` and `ONNX check passed`.
+5. **What lands on Drive:** `stage4_semeval/models/muril_v4/`, holding `model.onnx`, `model.int8.onnx`, `tokenizer.json`, `onnx_meta.json`, `metrics.json`, `train.log` and `done.flag`. `dapt_v3/` is only read.
+6. **If it disconnects:** reconnect and Run all again. A finished `muril_v4` (with `done.flag`) is skipped.
+7. **Bring back:** download `model.onnx`, `tokenizer.json`, `onnx_meta.json`, `metrics.json` and `train.log` from `models/muril_v4/` into `models/stage4/muril_v4/` on the Mac. Then run `scripts/train/quantize.py`, `scripts/train/quant_check.py --write-meta`, and `eval/muril_v2_gold.py --old muril_v2 --new muril_v4 --new-val data/train/stage4_new_include_semeval_v3_f1.csv --rule v3`.
+
 ## Bringing the models back for scoring
 For each model, open `SentiView/stage4/models/<name>/` in Drive. Download these four files into `models/stage4/<name>/` in the project folder (create the folders if needed):
 - `model.int8.onnx`

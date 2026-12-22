@@ -1,0 +1,794 @@
+{
+  "date": "2026-12-22",
+  "procedure_and_rule": "2026-12-22 before any tuned gold number was read:\n  1. Global bias b on the positive logit, grid -2.00 .. +0.50 in steps of 0.05, chosen to\n     maximise the primary metric (mean macro-F1 over ne_rom, ne_en_mix, hi_rom, en) on the val\n     rows; ties go to the smallest |b|. Adding b to the logit = adding b to log p(positive).\n  2. Optional extra bias for Roman Nepali: the server cannot see gold's human language tags, so\n     the group is the server's word-list guess (backend/src/lang_markers.guess_language ==\n     'ne_rom'), on val and on gold alike. b_ne (same grid) is added on top of b for those rows\n     only, chosen on val the same way. It is kept only if it raises the val primary metric by\n     at least 0.005 over the global bias alone; otherwise the global bias is the candidate.\n  3. The candidate is scored on gold-dev and gold-test against v2 as served, with the switch rule\n     written before the v3 numbers (eval/muril_v2_gold.py, \"v3 vs v2 (--rule v3)\"):\n     (a) gold-test P(tuned v3 better on primary) >= 0.9 and gold-dev diff > 0;\n     (b) no language with a paired CI entirely below 0 on dev or test;\n     (c) quantization/speed/RAM: unchanged from v3 (the bias costs nothing), already passed.\n     Hinglish (hi_rom) direction is reported as well.",
+  "tuning": {
+    "data": "stage4_new_include_semeval_v3x2_f1.csv, split=val, source != semeval (4716 rows; train 4521, v3pool 191, pool 4)",
+    "grid": [
+      -2.0,
+      0.5,
+      0.05
+    ],
+    "global_bias": -1.4,
+    "val_primary_b0": 0.8078,
+    "val_primary_global": 0.8102,
+    "ne_rom_extra_bias_best": 0.0,
+    "val_primary_with_ne_rom_bias": 0.8102,
+    "ne_rom_bias_kept": false,
+    "ne_rom_bias_used": 0.0,
+    "val_rows_guessed_ne_rom": 1011,
+    "val_primary_curve": {
+      "-2.00": 0.807,
+      "-1.95": 0.8068,
+      "-1.90": 0.8073,
+      "-1.85": 0.8071,
+      "-1.80": 0.8058,
+      "-1.75": 0.8058,
+      "-1.70": 0.8081,
+      "-1.65": 0.8079,
+      "-1.60": 0.8086,
+      "-1.55": 0.8091,
+      "-1.50": 0.8094,
+      "-1.45": 0.81,
+      "-1.40": 0.8102,
+      "-1.35": 0.808,
+      "-1.30": 0.8083,
+      "-1.25": 0.8084,
+      "-1.20": 0.8081,
+      "-1.15": 0.8085,
+      "-1.10": 0.8092,
+      "-1.05": 0.8084,
+      "-1.00": 0.8086,
+      "-0.95": 0.8082,
+      "-0.90": 0.8084,
+      "-0.85": 0.8088,
+      "-0.80": 0.8077,
+      "-0.75": 0.8086,
+      "-0.70": 0.807,
+      "-0.65": 0.8062,
+      "-0.60": 0.8078,
+      "-0.55": 0.8078,
+      "-0.50": 0.8074,
+      "-0.45": 0.8067,
+      "-0.40": 0.8074,
+      "-0.35": 0.8086,
+      "-0.30": 0.8074,
+      "-0.25": 0.8082,
+      "-0.20": 0.8081,
+      "-0.15": 0.8077,
+      "-0.10": 0.8074,
+      "-0.05": 0.8074,
+      "+0.00": 0.8078,
+      "+0.05": 0.8075,
+      "+0.10": 0.8081,
+      "+0.15": 0.8083,
+      "+0.20": 0.8081,
+      "+0.25": 0.8073,
+      "+0.30": 0.8067,
+      "+0.35": 0.8062,
+      "+0.40": 0.8035,
+      "+0.45": 0.8031,
+      "+0.50": 0.8034
+    },
+    "val_per_lang_b0": {
+      "ne_rom": 0.791,
+      "ne_en_mix": 0.8723,
+      "hi_rom": 0.7304,
+      "en": 0.8374
+    },
+    "val_per_lang_tuned": {
+      "ne_rom": 0.7936,
+      "ne_en_mix": 0.8732,
+      "hi_rom": 0.7407,
+      "en": 0.8335
+    },
+    "val_confusion_b0": {
+      "neutral->positive": 201,
+      "positive->neutral": 165,
+      "negative->positive": 76,
+      "all_errors": 783,
+      "pred_positive": 2056,
+      "gold_positive": 2009
+    },
+    "val_confusion_tuned": {
+      "neutral->positive": 130,
+      "positive->neutral": 246,
+      "negative->positive": 48,
+      "all_errors": 799,
+      "pred_positive": 1857,
+      "gold_positive": 2009
+    }
+  },
+  "gold_dev": {
+    "n_latin_scored": 129,
+    "configs": {
+      "s4_muril_v2_serve": {
+        "primary": 0.7404648911114428,
+        "primary_ci": [
+          0.6284732103038668,
+          0.8314998544087131
+        ],
+        "per_lang": {
+          "ne_rom": 0.7999999999999999,
+          "ne_en_mix": 0.6571428571428571,
+          "hi_rom": 0.7702020202020202,
+          "en": 0.734514687100894
+        },
+        "per_lang_ci": {
+          "ne_rom": [
+            0.5942221358888026,
+            0.9538584603801996
+          ],
+          "ne_en_mix": [
+            0.40740740740740744,
+            1.0
+          ],
+          "hi_rom": [
+            0.5820054945054944,
+            0.9184149184149183
+          ],
+          "en": [
+            0.5720037091087461,
+            0.8594295634920632
+          ]
+        },
+        "confusion_target_langs": {
+          "neutral->positive": 2,
+          "positive->neutral": 7,
+          "negative->positive": 1,
+          "all_errors": 24,
+          "pred_positive": 59,
+          "gold_positive": 64
+        },
+        "confusion_per_lang": {
+          "ne_rom": {
+            "neutral->positive": 1,
+            "positive->neutral": 1,
+            "negative->positive": 0,
+            "all_errors": 4,
+            "pred_positive": 10,
+            "gold_positive": 10
+          },
+          "ne_en_mix": {
+            "neutral->positive": 0,
+            "positive->neutral": 0,
+            "negative->positive": 0,
+            "all_errors": 3,
+            "pred_positive": 14,
+            "gold_positive": 14
+          },
+          "hi_rom": {
+            "neutral->positive": 0,
+            "positive->neutral": 2,
+            "negative->positive": 0,
+            "all_errors": 6,
+            "pred_positive": 5,
+            "gold_positive": 7
+          },
+          "en": {
+            "neutral->positive": 1,
+            "positive->neutral": 4,
+            "negative->positive": 1,
+            "all_errors": 11,
+            "pred_positive": 30,
+            "gold_positive": 33
+          }
+        }
+      },
+      "s4_muril_v3_serve": {
+        "primary": 0.7132159028710754,
+        "primary_ci": [
+          0.5998538954087366,
+          0.8083673840830634
+        ],
+        "per_lang": {
+          "ne_rom": 0.7444444444444445,
+          "ne_en_mix": 0.5662835249042146,
+          "hi_rom": 0.8444444444444444,
+          "en": 0.6976911976911978
+        },
+        "per_lang_ci": {
+          "ne_rom": [
+            0.4999625374625375,
+            0.9142045454545455
+          ],
+          "ne_en_mix": [
+            0.3136948529411765,
+            0.8788023088023088
+          ],
+          "hi_rom": [
+            0.6857010582010581,
+            0.962848707820417
+          ],
+          "en": [
+            0.5229982124011975,
+            0.8352005163839378
+          ]
+        },
+        "confusion_target_langs": {
+          "neutral->positive": 8,
+          "positive->neutral": 3,
+          "negative->positive": 2,
+          "all_errors": 25,
+          "pred_positive": 70,
+          "gold_positive": 64
+        },
+        "confusion_per_lang": {
+          "ne_rom": {
+            "neutral->positive": 3,
+            "positive->neutral": 0,
+            "negative->positive": 1,
+            "all_errors": 5,
+            "pred_positive": 14,
+            "gold_positive": 10
+          },
+          "ne_en_mix": {
+            "neutral->positive": 1,
+            "positive->neutral": 0,
+            "negative->positive": 0,
+            "all_errors": 4,
+            "pred_positive": 15,
+            "gold_positive": 14
+          },
+          "hi_rom": {
+            "neutral->positive": 1,
+            "positive->neutral": 0,
+            "negative->positive": 0,
+            "all_errors": 4,
+            "pred_positive": 8,
+            "gold_positive": 7
+          },
+          "en": {
+            "neutral->positive": 3,
+            "positive->neutral": 3,
+            "negative->positive": 1,
+            "all_errors": 12,
+            "pred_positive": 33,
+            "gold_positive": 33
+          }
+        }
+      },
+      "s4_muril_v3_bias": {
+        "primary": 0.7395071855131644,
+        "primary_ci": [
+          0.6358663804319542,
+          0.8318257385182257
+        ],
+        "per_lang": {
+          "ne_rom": 0.8484848484848485,
+          "ne_en_mix": 0.5662835249042146,
+          "hi_rom": 0.8857142857142857,
+          "en": 0.6575460829493087
+        },
+        "per_lang_ci": {
+          "ne_rom": [
+            0.6373863826232247,
+            1.0
+          ],
+          "ne_en_mix": [
+            0.3136948529411765,
+            0.8788023088023088
+          ],
+          "hi_rom": [
+            0.7564102564102564,
+            1.0
+          ],
+          "en": [
+            0.4815300671550672,
+            0.8013564630415858
+          ]
+        },
+        "confusion_target_langs": {
+          "neutral->positive": 6,
+          "positive->neutral": 6,
+          "negative->positive": 0,
+          "all_errors": 25,
+          "pred_positive": 63,
+          "gold_positive": 64
+        },
+        "confusion_per_lang": {
+          "ne_rom": {
+            "neutral->positive": 2,
+            "positive->neutral": 0,
+            "negative->positive": 0,
+            "all_errors": 3,
+            "pred_positive": 12,
+            "gold_positive": 10
+          },
+          "ne_en_mix": {
+            "neutral->positive": 1,
+            "positive->neutral": 0,
+            "negative->positive": 0,
+            "all_errors": 4,
+            "pred_positive": 15,
+            "gold_positive": 14
+          },
+          "hi_rom": {
+            "neutral->positive": 0,
+            "positive->neutral": 0,
+            "negative->positive": 0,
+            "all_errors": 3,
+            "pred_positive": 7,
+            "gold_positive": 7
+          },
+          "en": {
+            "neutral->positive": 3,
+            "positive->neutral": 6,
+            "negative->positive": 0,
+            "all_errors": 15,
+            "pred_positive": 29,
+            "gold_positive": 33
+          }
+        }
+      }
+    },
+    "paired": {
+      "v3_bias_minus_v2": {
+        "primary": {
+          "a": 0.7404648911114428,
+          "b": 0.7395071855131644,
+          "diff": -0.0009577055982783467,
+          "ci": [
+            -0.08163249216992856,
+            0.08408293325769474
+          ],
+          "p_b_better": 0.52,
+          "n_boot": 2000
+        },
+        "ne_rom": {
+          "a": 0.7999999999999999,
+          "b": 0.8484848484848485,
+          "diff": 0.048484848484848575,
+          "ci": [
+            -0.1379925158746669,
+            0.24462643678160917
+          ],
+          "p_b_better": 0.674,
+          "n_boot": 2000
+        },
+        "ne_en_mix": {
+          "a": 0.6571428571428571,
+          "b": 0.5662835249042146,
+          "diff": -0.09085933223864251,
+          "ci": [
+            -0.2868686868686869,
+            0.0
+          ],
+          "p_b_better": 0.0,
+          "n_boot": 2000
+        },
+        "hi_rom": {
+          "a": 0.7702020202020202,
+          "b": 0.8857142857142857,
+          "diff": 0.11551226551226546,
+          "ci": [
+            -0.038350153076675254,
+            0.3188295560648502
+          ],
+          "p_b_better": 0.9095,
+          "n_boot": 2000
+        },
+        "en": {
+          "a": 0.734514687100894,
+          "b": 0.6575460829493087,
+          "diff": -0.07696860415158524,
+          "ci": [
+            -0.2090975723579457,
+            0.04351569567449622
+          ],
+          "p_b_better": 0.1045,
+          "n_boot": 2000
+        }
+      },
+      "v3_serve_minus_v2": {
+        "primary": {
+          "a": 0.7404648911114428,
+          "b": 0.7132159028710754,
+          "diff": -0.027248988240367367,
+          "ci": [
+            -0.12559744186313712,
+            0.06860966782997142
+          ],
+          "p_b_better": 0.2985,
+          "n_boot": 2000
+        },
+        "ne_rom": {
+          "a": 0.7999999999999999,
+          "b": 0.7444444444444445,
+          "diff": -0.05555555555555547,
+          "ci": [
+            -0.31286988024688245,
+            0.20365758034236292
+          ],
+          "p_b_better": 0.3195,
+          "n_boot": 2000
+        },
+        "ne_en_mix": {
+          "a": 0.6571428571428571,
+          "b": 0.5662835249042146,
+          "diff": -0.09085933223864251,
+          "ci": [
+            -0.2868686868686869,
+            0.0
+          ],
+          "p_b_better": 0.0,
+          "n_boot": 2000
+        },
+        "hi_rom": {
+          "a": 0.7702020202020202,
+          "b": 0.8444444444444444,
+          "diff": 0.07424242424242422,
+          "ci": [
+            -0.11273887332710864,
+            0.2812825010386929
+          ],
+          "p_b_better": 0.787,
+          "n_boot": 2000
+        },
+        "en": {
+          "a": 0.734514687100894,
+          "b": 0.6976911976911978,
+          "diff": -0.03682348940969615,
+          "ci": [
+            -0.17558374827396572,
+            0.09258798373085363
+          ],
+          "p_b_better": 0.302,
+          "n_boot": 2000
+        }
+      }
+    },
+    "labels_changed_by_bias": 9
+  },
+  "gold_test": {
+    "n_latin_scored": 437,
+    "configs": {
+      "s4_muril_v2_serve": {
+        "primary": 0.7453446961228809,
+        "primary_ci": [
+          0.6898119051723841,
+          0.7863162888561923
+        ],
+        "per_lang": {
+          "ne_rom": 0.7374416433239963,
+          "ne_en_mix": 0.7927536231884057,
+          "hi_rom": 0.6828662293778572,
+          "en": 0.7683172886012644
+        },
+        "per_lang_ci": {
+          "ne_rom": [
+            0.627780534877309,
+            0.8353225447642603
+          ],
+          "ne_en_mix": [
+            0.6743315367957956,
+            0.8795918367346939
+          ],
+          "hi_rom": [
+            0.5700826390431671,
+            0.7735971450616295
+          ],
+          "en": [
+            0.692278384047894,
+            0.8292995830007629
+          ]
+        },
+        "confusion_target_langs": {
+          "neutral->positive": 14,
+          "positive->neutral": 39,
+          "negative->positive": 3,
+          "all_errors": 91,
+          "pred_positive": 191,
+          "gold_positive": 218
+        },
+        "confusion_per_lang": {
+          "ne_rom": {
+            "neutral->positive": 3,
+            "positive->neutral": 7,
+            "negative->positive": 0,
+            "all_errors": 18,
+            "pred_positive": 29,
+            "gold_positive": 34
+          },
+          "ne_en_mix": {
+            "neutral->positive": 6,
+            "positive->neutral": 4,
+            "negative->positive": 0,
+            "all_errors": 11,
+            "pred_positive": 51,
+            "gold_positive": 49
+          },
+          "hi_rom": {
+            "neutral->positive": 4,
+            "positive->neutral": 9,
+            "negative->positive": 1,
+            "all_errors": 27,
+            "pred_positive": 19,
+            "gold_positive": 24
+          },
+          "en": {
+            "neutral->positive": 1,
+            "positive->neutral": 19,
+            "negative->positive": 2,
+            "all_errors": 35,
+            "pred_positive": 92,
+            "gold_positive": 111
+          }
+        }
+      },
+      "s4_muril_v3_serve": {
+        "primary": 0.7282570880157571,
+        "primary_ci": [
+          0.6742917072124059,
+          0.7774647213357816
+        ],
+        "per_lang": {
+          "ne_rom": 0.6263888888888888,
+          "ne_en_mix": 0.8019714838936807,
+          "hi_rom": 0.7234919081787966,
+          "en": 0.7611760711016623
+        },
+        "per_lang_ci": {
+          "ne_rom": [
+            0.503677920344587,
+            0.7406587639386629
+          ],
+          "ne_en_mix": [
+            0.6736371237458195,
+            0.9022640306122449
+          ],
+          "hi_rom": [
+            0.6217722434397185,
+            0.8148179938076605
+          ],
+          "en": [
+            0.6834164333099977,
+            0.8250962181349081
+          ]
+        },
+        "confusion_target_langs": {
+          "neutral->positive": 27,
+          "positive->neutral": 22,
+          "negative->positive": 10,
+          "all_errors": 89,
+          "pred_positive": 228,
+          "gold_positive": 218
+        },
+        "confusion_per_lang": {
+          "ne_rom": {
+            "neutral->positive": 10,
+            "positive->neutral": 3,
+            "negative->positive": 5,
+            "all_errors": 23,
+            "pred_positive": 46,
+            "gold_positive": 34
+          },
+          "ne_en_mix": {
+            "neutral->positive": 7,
+            "positive->neutral": 1,
+            "negative->positive": 0,
+            "all_errors": 9,
+            "pred_positive": 55,
+            "gold_positive": 49
+          },
+          "hi_rom": {
+            "neutral->positive": 8,
+            "positive->neutral": 6,
+            "negative->positive": 0,
+            "all_errors": 24,
+            "pred_positive": 25,
+            "gold_positive": 24
+          },
+          "en": {
+            "neutral->positive": 2,
+            "positive->neutral": 12,
+            "negative->positive": 5,
+            "all_errors": 33,
+            "pred_positive": 102,
+            "gold_positive": 111
+          }
+        }
+      },
+      "s4_muril_v3_bias": {
+        "primary": 0.7602805254220154,
+        "primary_ci": [
+          0.7068704732140055,
+          0.8051959888353571
+        ],
+        "per_lang": {
+          "ne_rom": 0.6760178292436357,
+          "ne_en_mix": 0.8547882921284456,
+          "hi_rom": 0.7433501683501684,
+          "en": 0.7669658119658119
+        },
+        "per_lang_ci": {
+          "ne_rom": [
+            0.5540853281334748,
+            0.7812662131780711
+          ],
+          "ne_en_mix": [
+            0.7470595561744725,
+            0.944734693877551
+          ],
+          "hi_rom": [
+            0.6404198366198446,
+            0.8286434770237587
+          ],
+          "en": [
+            0.6917780570376821,
+            0.8313617171671552
+          ]
+        },
+        "confusion_target_langs": {
+          "neutral->positive": 18,
+          "positive->neutral": 27,
+          "negative->positive": 5,
+          "all_errors": 83,
+          "pred_positive": 209,
+          "gold_positive": 218
+        },
+        "confusion_per_lang": {
+          "ne_rom": {
+            "neutral->positive": 7,
+            "positive->neutral": 5,
+            "negative->positive": 2,
+            "all_errors": 21,
+            "pred_positive": 38,
+            "gold_positive": 34
+          },
+          "ne_en_mix": {
+            "neutral->positive": 5,
+            "positive->neutral": 1,
+            "negative->positive": 0,
+            "all_errors": 7,
+            "pred_positive": 53,
+            "gold_positive": 49
+          },
+          "hi_rom": {
+            "neutral->positive": 5,
+            "positive->neutral": 7,
+            "negative->positive": 0,
+            "all_errors": 22,
+            "pred_positive": 21,
+            "gold_positive": 24
+          },
+          "en": {
+            "neutral->positive": 1,
+            "positive->neutral": 14,
+            "negative->positive": 3,
+            "all_errors": 33,
+            "pred_positive": 97,
+            "gold_positive": 111
+          }
+        }
+      }
+    },
+    "paired": {
+      "v3_bias_minus_v2": {
+        "primary": {
+          "a": 0.7453446961228809,
+          "b": 0.7602805254220154,
+          "diff": 0.014935829299134507,
+          "ci": [
+            -0.02497253764718212,
+            0.05480485733698304
+          ],
+          "p_b_better": 0.7695,
+          "n_boot": 2000
+        },
+        "ne_rom": {
+          "a": 0.7374416433239963,
+          "b": 0.6760178292436357,
+          "diff": -0.06142381408036057,
+          "ci": [
+            -0.17339896441730598,
+            0.039761380180976816
+          ],
+          "p_b_better": 0.1165,
+          "n_boot": 2000
+        },
+        "ne_en_mix": {
+          "a": 0.7927536231884057,
+          "b": 0.8547882921284456,
+          "diff": 0.06203466894003995,
+          "ci": [
+            0.011480911027188989,
+            0.1332598851688203
+          ],
+          "p_b_better": 0.9865,
+          "n_boot": 2000
+        },
+        "hi_rom": {
+          "a": 0.6828662293778572,
+          "b": 0.7433501683501684,
+          "diff": 0.06048393897231119,
+          "ci": [
+            -0.02447416200567132,
+            0.1519772512857448
+          ],
+          "p_b_better": 0.918,
+          "n_boot": 2000
+        },
+        "en": {
+          "a": 0.7683172886012644,
+          "b": 0.7669658119658119,
+          "diff": -0.001351476635452431,
+          "ci": [
+            -0.04943304558214172,
+            0.04877974712416173
+          ],
+          "p_b_better": 0.474,
+          "n_boot": 2000
+        }
+      },
+      "v3_serve_minus_v2": {
+        "primary": {
+          "a": 0.7453446961228809,
+          "b": 0.7282570880157571,
+          "diff": -0.01708760810712384,
+          "ci": [
+            -0.060541779624294974,
+            0.024983135273431854
+          ],
+          "p_b_better": 0.2055,
+          "n_boot": 2000
+        },
+        "ne_rom": {
+          "a": 0.7374416433239963,
+          "b": 0.6263888888888888,
+          "diff": -0.11105275443510754,
+          "ci": [
+            -0.22319991212833146,
+            -0.004981279316117459
+          ],
+          "p_b_better": 0.0175,
+          "n_boot": 2000
+        },
+        "ne_en_mix": {
+          "a": 0.7927536231884057,
+          "b": 0.8019714838936807,
+          "diff": 0.009217860705274972,
+          "ci": [
+            -0.06413157764759643,
+            0.07158875556879664
+          ],
+          "p_b_better": 0.6245,
+          "n_boot": 2000
+        },
+        "hi_rom": {
+          "a": 0.6828662293778572,
+          "b": 0.7234919081787966,
+          "diff": 0.04062567880093937,
+          "ci": [
+            -0.05113291245233622,
+            0.14223242872028025
+          ],
+          "p_b_better": 0.788,
+          "n_boot": 2000
+        },
+        "en": {
+          "a": 0.7683172886012644,
+          "b": 0.7611760711016623,
+          "diff": -0.007141217499602059,
+          "ci": [
+            -0.0633434878242859,
+            0.04949524792487309
+          ],
+          "p_b_better": 0.391,
+          "n_boot": 2000
+        }
+      }
+    },
+    "labels_changed_by_bias": 27
+  },
+  "rule_result": {
+    "a_overall_gain": false,
+    "b_no_language_clearly_drops": true,
+    "languages_with_ci_below_0": [],
+    "c_speed_ram_quant": true,
+    "hi_rom_diff_dev_test": [
+      0.116,
+      0.06
+    ],
+    "passes": false
+  }
+}
