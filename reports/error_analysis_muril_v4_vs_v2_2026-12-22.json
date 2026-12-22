@@ -1,0 +1,613 @@
+{
+  "date": "2026-12-22",
+  "models": {
+    "v2": "models/stage4/muril_v2 (serve file)",
+    "muril_v4": "models/stage4/muril_v4 (serve file)"
+  },
+  "scope": "gold dev + test, Latin script, not mixed; confusion counts on the four target languages (other excluded), error types on all scored rows as in the v2 analysis",
+  "scored": 566,
+  "scored_target_langs": 531,
+  "errors": {
+    "v2": 136,
+    "muril_v4": 115
+  },
+  "categorised_v2_errors_no_longer_errors": [
+    "g006",
+    "g084",
+    "g151",
+    "g211",
+    "g242",
+    "g482"
+  ],
+  "uncategorised_v2_errors": [
+    "g233"
+  ],
+  "confusion_target_langs": {
+    "v2": {
+      "neutral->positive": 16,
+      "positive->neutral": 46,
+      "all_errors": 115,
+      "pred_positive": 250,
+      "gold_positive": 282,
+      "pred_neutral": 176,
+      "gold_neutral": 145,
+      "all_directions": {
+        "positive->neutral": 46,
+        "negative->neutral": 22,
+        "neutral->negative": 21,
+        "neutral->positive": 16,
+        "positive->negative": 6,
+        "negative->positive": 4
+      }
+    },
+    "muril_v4": {
+      "neutral->positive": 29,
+      "positive->neutral": 20,
+      "all_errors": 98,
+      "pred_positive": 297,
+      "gold_positive": 282,
+      "pred_neutral": 139,
+      "gold_neutral": 145,
+      "all_directions": {
+        "neutral->positive": 29,
+        "positive->neutral": 20,
+        "negative->neutral": 18,
+        "neutral->negative": 15,
+        "negative->positive": 11,
+        "positive->negative": 5
+      }
+    }
+  },
+  "confusion_per_lang": {
+    "en": {
+      "v2": {
+        "neutral->positive": 2,
+        "positive->neutral": 23,
+        "all_errors": 46,
+        "pred_positive": 122,
+        "gold_positive": 144,
+        "pred_neutral": 84,
+        "gold_neutral": 53,
+        "all_directions": {
+          "positive->neutral": 23,
+          "negative->neutral": 12,
+          "positive->negative": 4,
+          "negative->positive": 3,
+          "neutral->positive": 2,
+          "neutral->negative": 2
+        }
+      },
+      "muril_v4": {
+        "neutral->positive": 6,
+        "positive->neutral": 11,
+        "all_errors": 39,
+        "pred_positive": 142,
+        "gold_positive": 144,
+        "pred_neutral": 63,
+        "gold_neutral": 53,
+        "all_directions": {
+          "positive->neutral": 11,
+          "negative->neutral": 8,
+          "negative->positive": 7,
+          "neutral->positive": 6,
+          "positive->negative": 4,
+          "neutral->negative": 3
+        }
+      }
+    },
+    "ne_rom": {
+      "v2": {
+        "neutral->positive": 4,
+        "positive->neutral": 8,
+        "all_errors": 22,
+        "pred_positive": 39,
+        "gold_positive": 44,
+        "pred_neutral": 28,
+        "gold_neutral": 29,
+        "all_directions": {
+          "positive->neutral": 8,
+          "neutral->negative": 7,
+          "neutral->positive": 4,
+          "negative->neutral": 2,
+          "positive->negative": 1
+        }
+      },
+      "muril_v4": {
+        "neutral->positive": 9,
+        "positive->neutral": 3,
+        "all_errors": 25,
+        "pred_positive": 53,
+        "gold_positive": 44,
+        "pred_neutral": 21,
+        "gold_neutral": 29,
+        "all_directions": {
+          "neutral->positive": 9,
+          "neutral->negative": 6,
+          "negative->neutral": 4,
+          "negative->positive": 3,
+          "positive->neutral": 3
+        }
+      }
+    },
+    "ne_en_mix": {
+      "v2": {
+        "neutral->positive": 6,
+        "positive->neutral": 4,
+        "all_errors": 14,
+        "pred_positive": 65,
+        "gold_positive": 63,
+        "pred_neutral": 15,
+        "gold_neutral": 15,
+        "all_directions": {
+          "neutral->positive": 6,
+          "positive->neutral": 4,
+          "negative->neutral": 3,
+          "neutral->negative": 1
+        }
+      },
+      "muril_v4": {
+        "neutral->positive": 6,
+        "positive->neutral": 2,
+        "all_errors": 11,
+        "pred_positive": 67,
+        "gold_positive": 63,
+        "pred_neutral": 12,
+        "gold_neutral": 15,
+        "all_directions": {
+          "neutral->positive": 6,
+          "negative->neutral": 2,
+          "positive->neutral": 2,
+          "neutral->negative": 1
+        }
+      }
+    },
+    "hi_rom": {
+      "v2": {
+        "neutral->positive": 4,
+        "positive->neutral": 11,
+        "all_errors": 33,
+        "pred_positive": 24,
+        "gold_positive": 31,
+        "pred_neutral": 49,
+        "gold_neutral": 48,
+        "all_directions": {
+          "neutral->negative": 11,
+          "positive->neutral": 11,
+          "negative->neutral": 5,
+          "neutral->positive": 4,
+          "positive->negative": 1,
+          "negative->positive": 1
+        }
+      },
+      "muril_v4": {
+        "neutral->positive": 8,
+        "positive->neutral": 4,
+        "all_errors": 23,
+        "pred_positive": 35,
+        "gold_positive": 31,
+        "pred_neutral": 43,
+        "gold_neutral": 48,
+        "all_directions": {
+          "neutral->positive": 8,
+          "neutral->negative": 5,
+          "negative->neutral": 4,
+          "positive->neutral": 4,
+          "positive->negative": 1,
+          "negative->positive": 1
+        }
+      }
+    },
+    "other": {
+      "v2": {
+        "neutral->positive": 2,
+        "positive->neutral": 12,
+        "all_errors": 21,
+        "pred_positive": 11,
+        "gold_positive": 27,
+        "pred_neutral": 17,
+        "gold_neutral": 8,
+        "all_directions": {
+          "positive->neutral": 12,
+          "positive->negative": 6,
+          "neutral->positive": 2,
+          "neutral->negative": 1
+        }
+      },
+      "muril_v4": {
+        "neutral->positive": 4,
+        "positive->neutral": 12,
+        "all_errors": 17,
+        "pred_positive": 18,
+        "gold_positive": 27,
+        "pred_neutral": 16,
+        "gold_neutral": 8,
+        "all_directions": {
+          "positive->neutral": 12,
+          "neutral->positive": 4,
+          "positive->negative": 1
+        }
+      }
+    }
+  },
+  "v2_error_types_recheck": {
+    "implicit_praise": {
+      "v2_errors": 23,
+      "fixed_by_muril_v4": 11,
+      "still_wrong": 12,
+      "still_wrong_direction": {
+        "positive->neutral": 11,
+        "positive->negative": 1
+      },
+      "still_wrong_ids": [
+        "g025",
+        "g056",
+        "g081",
+        "g101",
+        "g116",
+        "g160",
+        "g183",
+        "g230",
+        "g260",
+        "g331",
+        "g370",
+        "g460"
+      ]
+    },
+    "non_target_language": {
+      "v2_errors": 21,
+      "fixed_by_muril_v4": 8,
+      "still_wrong": 13,
+      "still_wrong_direction": {
+        "positive->neutral": 12,
+        "positive->negative": 1
+      },
+      "still_wrong_ids": [
+        "g061",
+        "g068",
+        "g075",
+        "g240",
+        "g318",
+        "g503",
+        "g530",
+        "g532",
+        "g546",
+        "g549",
+        "g551",
+        "g559",
+        "g566"
+      ]
+    },
+    "implicit_negative": {
+      "v2_errors": 15,
+      "fixed_by_muril_v4": 5,
+      "still_wrong": 10,
+      "still_wrong_direction": {
+        "negative->neutral": 8,
+        "negative->positive": 2
+      },
+      "still_wrong_ids": [
+        "g092",
+        "g093",
+        "g114",
+        "g121",
+        "g202",
+        "g225",
+        "g241",
+        "g315",
+        "g329",
+        "g480"
+      ]
+    },
+    "emoji_carried": {
+      "v2_errors": 12,
+      "fixed_by_muril_v4": 10,
+      "still_wrong": 2,
+      "still_wrong_direction": {
+        "positive->neutral": 2
+      },
+      "still_wrong_ids": [
+        "g199",
+        "g375"
+      ]
+    },
+    "romanized_slang_spelling": {
+      "v2_errors": 11,
+      "fixed_by_muril_v4": 7,
+      "still_wrong": 4,
+      "still_wrong_direction": {
+        "neutral->positive": 2,
+        "positive->neutral": 1,
+        "negative->positive": 1
+      },
+      "still_wrong_ids": [
+        "g030",
+        "g049",
+        "g196",
+        "g294"
+      ]
+    },
+    "negative_word_trap": {
+      "v2_errors": 10,
+      "fixed_by_muril_v4": 2,
+      "still_wrong": 8,
+      "still_wrong_direction": {
+        "neutral->negative": 6,
+        "positive->negative": 2
+      },
+      "still_wrong_ids": [
+        "g029",
+        "g058",
+        "g086",
+        "g096",
+        "g126",
+        "g135",
+        "g217",
+        "g570"
+      ]
+    },
+    "neutral_vs_positive_rule": {
+      "v2_errors": 10,
+      "fixed_by_muril_v4": 2,
+      "still_wrong": 8,
+      "still_wrong_direction": {
+        "neutral->positive": 8
+      },
+      "still_wrong_ids": [
+        "g043",
+        "g238",
+        "g601",
+        "g633",
+        "g637",
+        "g641",
+        "g642",
+        "g660"
+      ]
+    },
+    "mixed_comparison": {
+      "v2_errors": 10,
+      "fixed_by_muril_v4": 5,
+      "still_wrong": 5,
+      "still_wrong_direction": {
+        "positive->neutral": 2,
+        "positive->negative": 2,
+        "neutral->negative": 1
+      },
+      "still_wrong_ids": [
+        "g001",
+        "g357",
+        "g452",
+        "g493",
+        "g520"
+      ]
+    },
+    "sarcasm_mockery": {
+      "v2_errors": 9,
+      "fixed_by_muril_v4": 1,
+      "still_wrong": 8,
+      "still_wrong_direction": {
+        "negative->positive": 4,
+        "negative->neutral": 4
+      },
+      "still_wrong_ids": [
+        "g046",
+        "g062",
+        "g239",
+        "g278",
+        "g349",
+        "g431",
+        "g485",
+        "g561"
+      ]
+    },
+    "laughter_joke": {
+      "v2_errors": 9,
+      "fixed_by_muril_v4": 4,
+      "still_wrong": 5,
+      "still_wrong_direction": {
+        "neutral->negative": 3,
+        "neutral->positive": 1,
+        "positive->neutral": 1
+      },
+      "still_wrong_ids": [
+        "g167",
+        "g189",
+        "g268",
+        "g285",
+        "g309"
+      ]
+    },
+    "label_debatable": {
+      "v2_errors": 5,
+      "fixed_by_muril_v4": 0,
+      "still_wrong": 5,
+      "still_wrong_direction": {
+        "neutral->positive": 3,
+        "neutral->negative": 2
+      },
+      "still_wrong_ids": [
+        "g232",
+        "g271",
+        "g283",
+        "g468",
+        "g555"
+      ]
+    },
+    "uncategorised": {
+      "v2_errors": 1,
+      "fixed_by_muril_v4": 0,
+      "still_wrong": 1,
+      "still_wrong_direction": {
+        "neutral->positive": 1
+      },
+      "still_wrong_ids": [
+        "g233"
+      ]
+    }
+  },
+  "new_errors_in_muril_v4": {
+    "n": 34,
+    "per_lang": {
+      "en": 10,
+      "ne_rom": 10,
+      "ne_en_mix": 2,
+      "hi_rom": 8,
+      "other": 4
+    },
+    "direction": {
+      "neutral->positive": 18,
+      "negative->neutral": 6,
+      "negative->positive": 4,
+      "neutral->negative": 3,
+      "positive->neutral": 3
+    },
+    "item_ids": [
+      "g021",
+      "g105",
+      "g124",
+      "g136",
+      "g152",
+      "g163",
+      "g178",
+      "g229",
+      "g274",
+      "g280",
+      "g326",
+      "g337",
+      "g342",
+      "g381",
+      "g382",
+      "g385",
+      "g398",
+      "g446",
+      "g487",
+      "g509",
+      "g511",
+      "g517",
+      "g529",
+      "g535",
+      "g540",
+      "g552",
+      "g572",
+      "g583",
+      "g586",
+      "g610",
+      "g614",
+      "g648",
+      "g649",
+      "g651"
+    ]
+  },
+  "emoji_gold_all": {
+    "tokenizer": "models/stage4/muril_v4/tokenizer.json",
+    "comments": 662,
+    "comments_with_emoji": 335,
+    "emoji_occurrences": 888,
+    "distinct_emojis": 113,
+    "share_of_emoji_occurrences_unk": 0.0484,
+    "distinct_emojis_known": 83,
+    "comments_with_word_lost_to_glued_emoji": 0,
+    "words_lost_to_glued_emoji": 0,
+    "top20": [
+      {
+        "emoji": "❤",
+        "count": 279,
+        "known": true
+      },
+      {
+        "emoji": "😂",
+        "count": 88,
+        "known": true
+      },
+      {
+        "emoji": "🎉",
+        "count": 70,
+        "known": true
+      },
+      {
+        "emoji": "🇳🇵",
+        "count": 37,
+        "known": true
+      },
+      {
+        "emoji": "🙏",
+        "count": 32,
+        "known": true
+      },
+      {
+        "emoji": "😊",
+        "count": 29,
+        "known": true
+      },
+      {
+        "emoji": "😅",
+        "count": 19,
+        "known": true
+      },
+      {
+        "emoji": "😢",
+        "count": 18,
+        "known": true
+      },
+      {
+        "emoji": "😭",
+        "count": 16,
+        "known": true
+      },
+      {
+        "emoji": "😡",
+        "count": 15,
+        "known": true
+      },
+      {
+        "emoji": "🤣",
+        "count": 14,
+        "known": true
+      },
+      {
+        "emoji": "😍",
+        "count": 13,
+        "known": true
+      },
+      {
+        "emoji": "😠",
+        "count": 13,
+        "known": true
+      },
+      {
+        "emoji": "😮",
+        "count": 12,
+        "known": true
+      },
+      {
+        "emoji": "👍",
+        "count": 11,
+        "known": true
+      },
+      {
+        "emoji": "♥",
+        "count": 9,
+        "known": true
+      },
+      {
+        "emoji": "👏",
+        "count": 8,
+        "known": true
+      },
+      {
+        "emoji": "🥰",
+        "count": 6,
+        "known": true
+      },
+      {
+        "emoji": "🫡",
+        "count": 6,
+        "known": true
+      },
+      {
+        "emoji": "🥹",
+        "count": 6,
+        "known": true
+      }
+    ]
+  }
+}

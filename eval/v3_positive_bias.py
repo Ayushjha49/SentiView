@@ -4,6 +4,11 @@ v3's positive logit (negative = stricter), tuned only on v3's own held-out valid
 are YouTube comments; then tuned v3 is scored against v2 on gold-dev and gold-test.
 
     venv/bin/python -m eval.v3_positive_bias [--boot 1000]
+    venv/bin/python -m eval.v3_positive_bias --model muril_v4 \
+        --val data/train/stage4_new_include_semeval_v3_f1.csv          # same method for v4
+
+--model/--val run the same procedure for another model folder, tuned on that model's own
+held-out val split (v3 and v4 share the same val rows).
 
 Tuning data: data/train/stage4_new_include_semeval_v3x2_f1.csv, split=val, source != semeval
 (the college YouTube set, the v3 pool and the gold-era pool; the SemEval tweets are left out),
@@ -22,11 +27,12 @@ Procedure, fixed on 2026-12-22 before any tuned gold number was read:
      written before the v3 numbers (eval/muril_v2_gold.py, "v3 vs v2 (--rule v3)"):
      (a) gold-test P(tuned v3 better on primary) >= 0.9 and gold-dev diff > 0;
      (b) no language with a paired CI entirely below 0 on dev or test;
-     (c) quantization/speed/RAM: unchanged from v3 (the bias costs nothing), already passed.
+     (c) quantization/speed/RAM: as for the model without bias (the bias costs nothing);
+         checked by quant_check.py and muril_v2_gold.py, not here.
      Hinglish (hi_rom) direction is reported as well.
 
-Output (no comment text): reports/v3_positive_bias_<date>.json
-Predictions: data/gold/preds_s4_muril_v3_bias_*.csv (gitignored)
+Output (no comment text): reports/<vN>_positive_bias_<date>.json (v3_positive_bias_... for v3)
+Predictions: data/gold/preds_s4_<model>_bias_*.csv (gitignored)
 """
 
 import argparse
@@ -35,6 +41,7 @@ import csv
 import datetime as dt
 import json
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -89,19 +96,24 @@ def confusion(y, pred):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--boot', type=int, default=1000)
+    ap.add_argument('--model', default='muril_v3', help='model folder under models/stage4')
+    ap.add_argument('--val', default=str(VAL), help="the model's trainset (its val split is used)")
     args = ap.parse_args()
+    VAL_ = Path(args.val)
+    tag = args.model.rsplit('_', 1)[1]  # muril_v4 -> v4
+    nserve, nbias = f's4_{args.model}_serve', f's4_{args.model}_bias'
     v2 = OnnxSentimentModel(
         ROOT / 'models' / 'stage4' / 'muril_v2', threads=4, model_file=serve_file('muril_v2')
     )
-    v3 = OnnxSentimentModel(
-        ROOT / 'models' / 'stage4' / 'muril_v3', threads=4, model_file=serve_file('muril_v3')
+    model = OnnxSentimentModel(
+        ROOT / 'models' / 'stage4' / args.model, threads=4, model_file=serve_file(args.model)
     )
 
-    # 1-2. tune on v3's own YouTube val rows
-    val = [r for r in csv.DictReader(open(VAL)) if r['split'] == 'val' and r['source'] != 'semeval']
+    # 1-2. tune on the model's own YouTube val rows
+    val = [r for r in csv.DictReader(open(VAL_)) if r['split'] == 'val' and r['source'] != 'semeval']
     yv, lv = np.array([r['label'] for r in val]), np.array([r['lang'] for r in val])
     nev = np.array([guess_language(r['text']) == 'ne_rom' for r in val], dtype=float)
-    lpv = np.log(v3.proba([r['text'] for r in val]) + 1e-9)
+    lpv = np.log(model.proba([r['text'] for r in val]) + 1e-9)
     s_glob = {float(b): primary(yv, labels_of(biased(lpv, nev, b)), lv) for b in GRID}
     b = best(s_glob)
     s_ne = {float(x): primary(yv, labels_of(biased(lpv, nev, b, x)), lv) for x in GRID}
@@ -111,7 +123,7 @@ def main():
         b_ne = 0.0
     pv0, pvb = labels_of(lpv), labels_of(biased(lpv, nev, b, b_ne))
     tuning = {
-        'data': f'{VAL.name}, split=val, source != semeval ({len(val)} rows; '
+        'data': f'{VAL_.name}, split=val, source != semeval ({len(val)} rows; '
         + ', '.join(f'{k} {v}' for k, v in collections.Counter(r['source'] for r in val).most_common())
         + ')',
         'grid': [float(GRID[0]), float(GRID[-1]), 0.05],
@@ -135,12 +147,12 @@ def main():
     rows = load_gold('all')
     neg = np.array([guess_language(r['text']) == 'ne_rom' for r in rows], dtype=float)
     texts = [r['text'] for r in rows]
-    lp3 = np.log(v3.proba(texts) + 1e-9)
+    lp3 = np.log(model.proba(texts) + 1e-9)
     z = biased(lp3, neg, b, b_ne)
     probs = {
         's4_muril_v2_serve': v2.proba(texts),
-        's4_muril_v3_serve': np.exp(lp3),
-        's4_muril_v3_bias': np.exp(z) / np.exp(z).sum(1, keepdims=True),
+        nserve: np.exp(lp3),
+        nbias: np.exp(z) / np.exp(z).sum(1, keepdims=True),
     }
     paths = {}
     for name, p in probs.items():
@@ -153,6 +165,7 @@ def main():
 
     out = {
         'date': dt.date.today().isoformat(),
+        'model': f'models/stage4/{args.model} ({serve_file(args.model)})',
         'procedure_and_rule': __doc__.split('Procedure, fixed on ')[1].split('\n\nOutput')[0],
         'tuning': tuning,
     }
@@ -182,7 +195,7 @@ def main():
             }
         pa = preds['s4_muril_v2_serve']
         paired = {}
-        for other in ('s4_muril_v3_bias', 's4_muril_v3_serve'):
+        for other in (nbias, nserve):
             pb = preds[other]
             d = {'primary': paired_diff(y, lang, pa, pb, 2000)}
             for g in PRIMARY_GROUPS:
@@ -191,12 +204,12 @@ def main():
                     return macro_f1(yy[ll == g], pp[ll == g])
 
                 d[g] = paired_diff(y, lang, pa, pb, 2000, metric=one)
-            paired[other.replace('s4_muril_', '') + '_minus_v2'] = d
+            paired[other.replace(f's4_{args.model}_', f'{tag}_') + '_minus_v2'] = d
         out[f'gold_{split}'] = {
             'n_latin_scored': int(len(y)),
             'configs': res,
             'paired': paired,
-            'labels_changed_by_bias': int((preds['s4_muril_v3_bias'] != preds['s4_muril_v3_serve']).sum()),
+            'labels_changed_by_bias': int((preds[nbias] != preds[nserve]).sum()),
         }
         print(f'\n## gold-{split} (n={len(y)})')
         for n, r in res.items():
@@ -206,12 +219,15 @@ def main():
                 + '  '.join(f"{g} {r['per_lang'][g]:.3f}" for g in PRIMARY_GROUPS)
                 + f"  neu->pos {c['neutral->positive']} pos->neu {c['positive->neutral']} errors {c['all_errors']}"
             )
-        for k, v in paired['v3_bias_minus_v2'].items():
+        for k, v in paired[f'{tag}_bias_minus_v2'].items():
             print(
-                f"bias v3-v2 {k:10s} {v['diff']:+.3f} [{v['ci'][0]:+.3f}, {v['ci'][1]:+.3f}] P={v['p_b_better']:.2f}"
+                f"bias {tag}-v2 {k:10s} {v['diff']:+.3f} [{v['ci'][0]:+.3f}, {v['ci'][1]:+.3f}] P={v['p_b_better']:.2f}"
             )
 
-    t, dv = out['gold_test']['paired']['v3_bias_minus_v2'], out['gold_dev']['paired']['v3_bias_minus_v2']
+    t, dv = (
+        out['gold_test']['paired'][f'{tag}_bias_minus_v2'],
+        out['gold_dev']['paired'][f'{tag}_bias_minus_v2'],
+    )
     a = t['primary']['p_b_better'] >= 0.9 and dv['primary']['diff'] > 0
     drops = [f'{s} {g}' for s, d in (('dev', dv), ('test', t)) for g in PRIMARY_GROUPS if d[g]['ci'][1] < 0]
     out['rule_result'] = {
@@ -223,7 +239,7 @@ def main():
         'passes': bool(a and not drops),
     }
     print('rule:', out['rule_result'])
-    path = ROOT / 'reports' / f'v3_positive_bias_{out["date"]}.json'
+    path = ROOT / 'reports' / f'{tag}_positive_bias_{out["date"]}.json'
     path.write_text(json.dumps(out, indent=2) + '\n')
     print(f'-> {path.relative_to(ROOT)}')
 
