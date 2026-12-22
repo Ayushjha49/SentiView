@@ -2,7 +2,8 @@
 build_trainset.py: the Stage 4 fine-tuning set from the Stage 2b relabels.
 
     venv/bin/python scripts/train/build_trainset.py [--labels new|old]
-        [--synthetic include|exclude] [--semeval] [--v3pool [--v3-repeat 2]] [--frac 1.0] [--seed 42]
+        [--synthetic include|exclude] [--semeval] [--v3pool [--v3-repeat 2]] [--v5pool] [--old-v06]
+        [--frac 1.0] [--seed 42]
 
 Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
   - in-session labels (Romanized Nepali / NE-EN mix / Hinglish), self_labels.jsonl
@@ -17,6 +18,12 @@ Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
     v0.5, emojis kept (scripts/data/pool_v3.py; data/relabel/v3_labels.jsonl), then revised
     to guide v0.6 (v3_labels_v06.jsonl), then the owner's spot-check corrections
     (v3_spotcheck_owner.jsonl, verdict "wrong") except where the owner kept the annotator's label
+  - with --v5pool: round 2 (scripts/data/pool_v5.py; data/relabel/v5_labels.jsonl), labelled
+    in-session with guide v0.6: 1,500 Roman Nepali comments where v4 was unsure or v2/v4
+    disagreed, 300 emoji-only comments; then the owner's spot-check corrections
+    (v5_spotcheck_owner.jsonl, verdict "wrong") when they exist. Written once.
+  - with --old-v06: the old rows (API, in-session, hard-English, SemEval) whose labels were
+    revised to guide v0.6 (scripts/relabel/old_v06.py; data/relabel/old_labels_v06.jsonl)
   - --v3-repeat N (with --v3pool): the v3 rows of the TRAIN split are written N times
     (oversampling the real YouTube comments). The split is drawn first, on unique rows,
     so val is unchanged and never has copies.
@@ -47,7 +54,7 @@ gold comments were removed from the scope and this script re-checks that no
 row's normalised text equals a gold comment's.
 
 Outputs
-  data/train/stage4_<labels>_<synthetic>[_semeval][_v3[xN]]_f<frac>.csv  (gitignored: has text)
+  data/train/stage4_<labels>_<synthetic>[_semeval][_r06][_v3[xN]][_v5]_f<frac>.csv  (gitignored: has text)
       text, label, lang, split, source, ref, origin
   reports/trainset_<same name>.json                    (committed: counts only)
 """
@@ -65,7 +72,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts' / 'relabel'))
 sys.path.insert(0, str(ROOT / 'backend'))
 from api_annotate import KEEP_CONFIDENCE, production_labels  # noqa: E402
-from common import RELABEL, gold_rows, read_jsonl, scope_rows, text_of, v3_final_labels  # noqa: E402
+from common import (
+    RELABEL,
+    gold_rows,
+    old_v06_changes,
+    read_jsonl,
+    scope_rows,
+    text_of,
+    v3_final_labels,
+    v5_comments,
+    v5_final_labels,
+)  # noqa: E402
 
 from src.onnx_model import normalise as model_text  # noqa: E402  (same cleaning as the server)
 
@@ -83,8 +100,19 @@ def norm(text):
     return ' '.join(re.sub(r'[^\w]+', ' ', str(text).lower()).split())
 
 
-def collect():
-    """{(source, ref): {label, lang, origin}}; later origins override earlier ones."""
+def apply_old_v06(rows):
+    """Labels revised to guide v0.6 (scripts/relabel/old_v06.py); returns the number changed."""
+    n = 0
+    for k, new in old_v06_changes().items():
+        if k in rows:
+            rows[k]['label'] = new
+            n += 1
+    return n
+
+
+def collect(old_v06=False):
+    """{(source, ref): {label, lang, origin}}; later origins override earlier ones.
+    old_v06: apply the guide v0.6 revisions of the old rows."""
     rows = {}
     for k, v in production_labels().items():
         if v['confidence'] >= KEEP_CONFIDENCE:
@@ -93,6 +121,8 @@ def collect():
         rows[(r['source'], str(r['ref']))] = {'label': r['sentiment'], 'lang': r['lang'], 'origin': 'self'}
     for r in read_jsonl(RELABEL / 'hard_en_labels.jsonl'):
         rows[(r['source'], str(r['ref']))] = {'label': r['sentiment'], 'lang': r['lang'], 'origin': 'hard_en'}
+    if old_v06:
+        apply_old_v06(rows)
     return rows
 
 
@@ -112,8 +142,9 @@ def n_words(text):
     return sum(1 for w in text.split() if re.search(r'\w', w))
 
 
-def collect_semeval():
-    """({('semeval', uid): row}, Counter of drops, input counts). Text already cleaned."""
+def collect_semeval(old_v06=False, keep_all_labels=False):
+    """({('semeval', uid): row}, Counter of drops, input counts). Text already cleaned.
+    old_v06: apply the guide v0.6 revisions; keep_all_labels: keep mixed/skip rows (for old_v06.py)."""
     tweets = {r['uid']: r['text'] for r in read_jsonl(SEMEVAL / 'tweets.jsonl')}
     owner = {
         r['item_id'][2:]: r['sentiment']
@@ -132,8 +163,10 @@ def collect_semeval():
     n_in = Counter(v['origin'] for v in rows.values())
     dropped = Counter()
     dropped['owner_spotcheck_corrected'] = sum(1 for u in owner if ('semeval', u) in rows)
+    if old_v06:
+        dropped['revised_to_guide_v0.6'] = apply_old_v06(rows)
     for k in list(rows):
-        if rows[k]['label'] not in CLASSES:
+        if rows[k]['label'] not in CLASSES and not keep_all_labels:
             dropped[f"label_{rows[k]['label']}"] += 1
             del rows[k]
             continue
@@ -177,6 +210,30 @@ def collect_v3(existing):
                 'label': r['sentiment'],
                 'lang': r['lang'],
                 'origin': 'v3pool',
+                'text': text,
+            }
+    return rows, dropped, changes
+
+
+def collect_v5(existing):
+    """({('v5pool', comment_id): row}, Counter of drops, label changes). Text already cleaned."""
+    texts = {cid: c['text'] for cid, c in v5_comments().items()}
+    labels, changes = v5_final_labels()
+    rows, dropped = {}, Counter()
+    for r in labels.values():
+        if r['sentiment'] not in CLASSES:
+            dropped[f"label_{r['sentiment']}"] += 1
+            continue
+        text = model_text(texts[r['ref']])
+        if not text:
+            dropped['empty_after_cleaning'] += 1
+        elif norm(text) and norm(text) in existing:
+            dropped['duplicate_of_existing_training_row'] += 1
+        else:
+            rows[('v5pool', r['ref'])] = {
+                'label': r['sentiment'],
+                'lang': r['lang'],
+                'origin': 'v5pool',
                 'text': text,
             }
     return rows, dropped, changes
@@ -246,13 +303,15 @@ def main():
         default=1,
         help='write the v3 train rows N times (oversampling; val unchanged)',
     )
+    ap.add_argument('--v5pool', action='store_true', help='add the round-2 (v5) labelled YouTube comments')
+    ap.add_argument('--old-v06', action='store_true', help='apply the guide v0.6 revisions of the old rows')
     ap.add_argument('--seed', type=int, default=42)
     args = ap.parse_args()
     if args.v3_repeat < 1 or (args.v3_repeat > 1 and not args.v3pool):
         ap.error('--v3-repeat needs --v3pool and N >= 1')
 
     scope = {(r['source'], r['ref']): r for r in scope_rows('self') + scope_rows('api')}
-    rows = collect()
+    rows = collect(old_v06=args.old_v06)
     dropped = Counter()
     for k in list(rows):
         if rows[k]['label'] not in CLASSES:
@@ -283,7 +342,7 @@ def main():
     mix_without_semeval = label_mix(rows)
     semeval_info = None
     if args.semeval:
-        sv, sv_dropped, sv_in = collect_semeval()
+        sv, sv_dropped, sv_in = collect_semeval(old_v06=args.old_v06)
         existing = {norm(t) for t in texts.values()}
         for k in [k for k in sv if norm(sv[k]['text']) in existing]:
             del sv[k]
@@ -314,6 +373,25 @@ def main():
             'dropped': dict(v3_dropped),
             'label_by_lang': label_mix(v3),
         }
+    v5_info = None
+    if args.v5pool:
+        v5, v5_dropped, v5_changes = collect_v5({norm(t) for t in texts.values()})
+        rows.update(v5)
+        texts.update({k: v.pop('text') for k, v in v5.items()})
+        v5_info = {
+            'kept': len(v5),
+            'label_changes': v5_changes,
+            'dropped': dict(v5_dropped),
+            'label_by_lang': label_mix(v5),
+        }
+    old_v06_info = None
+    if args.old_v06:
+        ch = old_v06_changes()
+        old_v06_info = {
+            'revisions_changed': len(ch),
+            'in_this_set': sum(k in rows for k in ch),
+            'by_new_label_in_set': dict(Counter(ch[k] for k in ch if k in rows)),
+        }
     gold_norm = {norm(g['text']) for g in gold_rows().values()}
     # emoji-only texts normalise to '' under norm(); pool_v3.py already checked those against gold
     overlap = [k for k, t in texts.items() if norm(t) and norm(t) in gold_norm]
@@ -329,7 +407,9 @@ def main():
 
     name = (
         f"stage4_{args.labels}_{args.synthetic}{'_semeval' if args.semeval else ''}"
-        f"{'_v3' if args.v3pool else ''}{f'x{args.v3_repeat}' if args.v3_repeat > 1 else ''}_f{args.frac:g}"
+        f"{'_r06' if args.old_v06 else ''}"
+        f"{'_v3' if args.v3pool else ''}{f'x{args.v3_repeat}' if args.v3_repeat > 1 else ''}"
+        f"{'_v5' if args.v5pool else ''}_f{args.frac:g}"
     )
     copies = lambda k: args.v3_repeat if rows[k]['origin'] == 'v3pool' else 1  # noqa: E731
     train_written = [k for k in sorted(train) for _ in range(copies(k))]
@@ -382,6 +462,8 @@ def main():
         'cleaning': 'backend/src/onnx_model.normalise (same as serving)',
         'semeval': semeval_info,
         'v3pool': v3_info,
+        'v5pool': v5_info,
+        'old_rows_revised_to_v0.6': old_v06_info,
         'label_by_lang_train': dist(train_written),
         'label_by_lang_val': dist(val),
         'min_class_share_train': round(

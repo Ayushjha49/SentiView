@@ -33,6 +33,11 @@ context reset) loses nothing; the next session continues with `next`.
     venv/bin/python scripts/relabel/self_label.py next --pool v3check [--n 100]
         the second, independent pass on the 200 rows marked check=1 (in a different order);
         answers go to data/relabel/v3_check_labels.jsonl; pool_v3.py report gives kappa
+    venv/bin/python scripts/relabel/self_label.py next --pool v5 [--n 100]
+    venv/bin/python scripts/relabel/self_label.py next --pool v5check [--n 100]
+        the same for the v5 round (scripts/data/pool_v5.py select: 1,500 Roman Nepali comments
+        where v4 was unsure or v2/v4 disagreed, 300 emoji-only comments), labelled with guide
+        v0.6; answers go to data/relabel/v5_labels.jsonl and v5_check_labels.jsonl (150 rows)
 
 Production order is a fixed shuffle of the in-scope rows, so any prefix is a
 random sample. --gold-dev serves the non-English gold-dev items (shuffled, no
@@ -57,6 +62,9 @@ from common import (  # noqa: E402
     LANGS,
     RELABEL,
     ROOT,
+    V5_CHECK_LABELS,
+    V5_LABELS,
+    V5_SELECT,
     append_jsonl,
     gold_rows,
     gold_split,
@@ -130,6 +138,20 @@ def v3_texts():
         c = json.loads(line)
         out[c['comment_id']] = f"[video: {titles.get(c['video_id'], '')}] {c['text']}"
     return out
+
+
+def v5_refs(check=False):
+    rows = list(csv.DictReader(V5_SELECT.open()))
+    if check:
+        rows = [r for r in rows if r['check'] == '1']
+        random.Random(53).shuffle(rows)
+    return [('v5pool', r['comment_id']) for r in rows]
+
+
+def v5_texts():
+    from common import v5_comments
+
+    return {cid: f"[video: {c['title']}] {c['text']}" for cid, c in v5_comments().items()}
 
 
 def semeval_texts():
@@ -246,7 +268,13 @@ def cmd_next(args):
     if shutil.disk_usage(ROOT).free < 2 * 1024**3:
         sys.exit('less than 2 GB free disk; stopping')
     BATCHES.mkdir(parents=True, exist_ok=True)
-    if args.pool in ('v3', 'v3check'):
+    if args.pool in ('v5', 'v5check'):
+        check = args.pool == 'v5check'
+        done = done_keys(V5_CHECK_LABELS if check else V5_LABELS)
+        refs = [k for k in v5_refs(check) if k not in done][: args.n]
+        bid = f"{'v5c' if check else 'v5'}_{len(done):05d}"
+        texts = v5_texts()
+    elif args.pool in ('v3', 'v3check'):
         check = args.pool == 'v3check'
         done = done_keys(V3_CHECK_LABELS if check else V3_LABELS)
         refs = [k for k in v3_refs(check) if k not in done][: args.n]
@@ -277,7 +305,7 @@ def cmd_next(args):
     (BATCHES / f'{bid}.json').write_text(json.dumps({'refs': refs}))
     print(f'batch {bid} ({len(refs)} items)')
     for n, (src, ref) in enumerate(refs, 1):
-        text = texts[ref] if src in ('semeval', 'v3pool') else text_of(src, ref)
+        text = texts[ref] if src in ('semeval', 'v3pool', 'v5pool') else text_of(src, ref)
         print(f'{n}\t{" ".join(text.split())}')
 
 
@@ -313,7 +341,11 @@ def cmd_save(args):
             ],
         )
     else:
-        if args.batch.startswith('v3c_'):
+        if args.batch.startswith('v5c_'):
+            path = V5_CHECK_LABELS
+        elif args.batch.startswith('v5_'):
+            path = V5_LABELS
+        elif args.batch.startswith('v3c_'):
             path = V3_CHECK_LABELS
         elif args.batch.startswith('v3_'):
             path = V3_LABELS
@@ -414,6 +446,10 @@ def cmd_status(_):
         for name, check, path in (('v3', False, V3_LABELS), ('v3check', True, V3_CHECK_LABELS)):
             refs, d = v3_refs(check), done_keys(path)
             print(f'{name}: {len(refs)} selected, labelled {sum(k in d for k in refs)}')
+    if V5_SELECT.exists():
+        for name, check, path in (('v5', False, V5_LABELS), ('v5check', True, V5_CHECK_LABELS)):
+            refs, d = v5_refs(check), done_keys(path)
+            print(f'{name}: {len(refs)} selected, labelled {sum(k in d for k in refs)}')
 
 
 def main():
@@ -422,7 +458,9 @@ def main():
     n = sub.add_parser('next')
     n.add_argument('--n', type=int, default=100)
     n.add_argument('--gold-dev', action='store_true')
-    n.add_argument('--pool', choices=['self', 'hard_en', 'semeval', 'v3', 'v3check'], default='self')
+    n.add_argument(
+        '--pool', choices=['self', 'hard_en', 'semeval', 'v3', 'v3check', 'v5', 'v5check'], default='self'
+    )
     h = sub.add_parser('sample-hard')
     h.add_argument('--n', type=int, default=2000)
     sub.add_parser('hard-report')

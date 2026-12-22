@@ -110,6 +110,57 @@ V3_SPOT_ROUNDS = [  # (items, owner answers) per spot-check round
 V3_OWNER_KEPT_ANNOTATOR = {'UgxpCifK1EPT6srO3XF4AaABAg', 'UgyoxlDGiCIM-UDj8cR4AaABAg'}
 
 
+# v5 round-2 pool (scripts/data/pool_v5.py): first-pass labels (guide v0.6), owner spot-check
+V5_SELECT = RELABEL / 'v5_select.csv'
+V5_LABELS = RELABEL / 'v5_labels.jsonl'
+V5_CHECK_LABELS = RELABEL / 'v5_check_labels.jsonl'
+V5_SPOT_ITEMS = RELABEL / 'v5_spotcheck_items.jsonl'
+V5_SPOT_OWNER = RELABEL / 'v5_spotcheck_owner.jsonl'
+V5_POOLS = [  # (pool file, video list) the v5 comments come from
+    (RELABEL / 'pool_v3.jsonl', ROOT / 'scripts' / 'data' / 'videos_v3.json'),
+    (ROOT / 'data' / 'dapt' / 'pool_dapt.jsonl', ROOT / 'scripts' / 'data' / 'videos_dapt.json'),
+    (ROOT / 'data' / 'dapt' / 'pool_dapt_r2.jsonl', ROOT / 'scripts' / 'data' / 'videos_dapt.json'),
+]
+
+
+def v5_comments():
+    """{comment_id: comment} over the v5 source pools (first occurrence wins), with 'title'."""
+    out = {}
+    for pool, videos in V5_POOLS:
+        titles = {v['id']: v.get('title', '') for v in json.loads(videos.read_text())['videos']}
+        for line in pool.open():
+            c = json.loads(line)
+            if c['comment_id'] not in out:
+                out[c['comment_id']] = {**c, 'title': titles.get(c['video_id'], ''), 'pool': pool.name}
+    return out
+
+
+def v5_final_labels():
+    """({ref: label record}, counts). Precedence: first pass < owner's spot-check verdict "wrong"."""
+    labels = {r['ref']: r for r in read_jsonl(V5_LABELS)}
+    owner = {}
+    if V5_SPOT_OWNER.exists():
+        for r in read_jsonl(V5_SPOT_OWNER):
+            ref = r['item_id'][2:]
+            if r['verdict'] == 'wrong' and ref in labels:
+                owner[ref] = {**labels[ref], 'sentiment': r['sentiment'], 'lang': r['lang']}
+            elif ref in owner and r['verdict'] != 'wrong':
+                del owner[ref]
+    final = {ref: owner.get(ref) or r for ref, r in labels.items()}
+    return final, {'owner_spotcheck_corrected': len(owner)}
+
+
+# old training rows revised to guide v0.6 (scripts/relabel/old_v06.py)
+OLD_REVISIONS = RELABEL / 'old_labels_v06.jsonl'
+
+
+def old_v06_changes():
+    """{(source, ref): new label} for the old rows whose label the v0.6 revision changed."""
+    if not OLD_REVISIONS.exists():
+        return {}
+    return {(r['source'], str(r['ref'])): r['new'] for r in read_jsonl(OLD_REVISIONS) if r['new'] != r['old']}
+
+
 def v3_final_labels():
     """({ref: label record}, counts). Precedence: first pass < guide v0.6 revision < owner's "wrong" verdict."""
     labels = {r['ref']: r for r in read_jsonl(V3_LABELS)}

@@ -248,6 +248,12 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
     - Disk cleanup: only the served files remain locally (plus MuRIL's `model.onnx`). XLM-R and the pilot are deleted; their scores are in `reports/`.
   - **Decision (owner, 2026-12-18, later): MuRIL v2** (v1 + relabelled SemEval Hinglish, same `w8_a8_e8` quantization) is the default: `ONNX_MODEL=muril_v2,muril,minilm`. Gold-test primary 0.738 vs 0.714 (not significant; Nepali-English mix −0.035); `reports/muril_v2_vs_v1.md`.
   - **Decision (owner, 2026-12-22): MuRIL v4** (v2 + DAPT on 74k unlabelled YouTube comments, 150 emoji tokens, 2,000 new YouTube labels once) is the default: `ONNX_MODEL=muril_v4,muril_v2,minilm`. Gold-test primary 0.769 vs v2 0.745 (P 0.87, just under the 0.9 bar of the pre-written rule, so not confirmed); 98 vs 115 errors on gold dev + test; Romanized Nepali −0.06 (n.s.). v3 (new rows ×2) was over-positive and rejected; a positive-logit bias did not help v3 or v4. `reports/muril_v4_vs_v2.md`.
+  - **v5 data round (2026-12-23, not trained yet):**
+    - 56 old training rows were relabelled to guide v0.6 by hand, out of 282 keyword candidates. Gold was not touched.
+    - 1,800 new labels: 1,500 Romanized Nepali comments where v2 and v4 disagree or v4 is unsure, and 300 emoji-only comments. Second-pass kappa 0.90 (same annotator).
+    - Trainset: `stage4_new_include_semeval_r06_v3_v5_f1.csv`, new rows once.
+    - 30 spot-check items are waiting for the owner.
+    - Colab steps: `docs/COLAB_STAGE4.md` (MuRIL v5). Details: `reports/v5_prep.md`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).
   - If going from 50 % to 100 % gains less than the CI, more labelling is not the bottleneck: stop relabelling and spend effort on the model or the data mix.

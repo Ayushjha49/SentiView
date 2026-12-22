@@ -1,0 +1,53 @@
+{
+  "date": "2026-12-23",
+  "guide": "docs/LABELING_GUIDE.md v0.6",
+  "scope": "old training rows (college YouTube set: API, in-session, hard-English labels; SemEval Hinglish tweets); gold untouched; v3 rows revised separately",
+  "candidates": 282,
+  "read": 282,
+  "changed": 56,
+  "candidates_by_first_rule": {
+    "patriotic": 28,
+    "prayer_wish": 88,
+    "welcome": 1,
+    "disaster": 110,
+    "tiebreak": 55
+  },
+  "changed_by_rule": {
+    "prayer_wish": 22,
+    "tiebreak": 21,
+    "patriotic": 10,
+    "disaster": 3
+  },
+  "changed_by_rule_and_direction": {
+    "disaster": {
+      "neutral->negative": 2,
+      "positive->neutral": 1
+    },
+    "patriotic": {
+      "neutral->positive": 9,
+      "negative->mixed": 1
+    },
+    "prayer_wish": {
+      "neutral->positive": 17,
+      "mixed->positive": 5
+    },
+    "tiebreak": {
+      "mixed->positive": 11,
+      "neutral->positive": 10
+    }
+  },
+  "changed_by_origin": {
+    "self": 26,
+    "api": 18,
+    "semeval_self": 10,
+    "hard_en": 2
+  },
+  "kept_by_first_rule": {
+    "patriotic": 18,
+    "prayer_wish": 67,
+    "welcome": 1,
+    "disaster": 106,
+    "tiebreak": 34
+  },
+  "note": "Keyword candidates were each read in full; a match is only a hint. Mixed and skip results leave the training set (three classes)."
+}

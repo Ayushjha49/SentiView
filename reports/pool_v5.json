@@ -1,0 +1,141 @@
+{
+  "select": {
+    "pool_comments": 106045,
+    "videos": 158,
+    "dropped": {
+      "app_skips_devanagari": 6309,
+      "repeat_within_pool": 15260,
+      "app_skips_no_usable_text": 1999,
+      "labelled_for_v3": 2000,
+      "app_skips_other_script": 583,
+      "gold_duplicate_or_near": 76,
+      "app_skips_empty_from_api": 316,
+      "equals_training_row": 771,
+      "app_skips_spam": 18
+    },
+    "eligible": {
+      "ne_rom_guess": 5371,
+      "emoji_only": 2254
+    },
+    "ne_rom": {
+      "candidates_by_reason": {
+        "unsure": 180,
+        "least_confident_fill": 394,
+        "disagree": 822,
+        "disagree+unsure": 189
+      },
+      "selected": 1500,
+      "selected_by_reason": {
+        "disagree": 766,
+        "unsure": 170,
+        "disagree+unsure": 170,
+        "least_confident_fill": 394
+      },
+      "selected_by_pool": {
+        "pool_dapt.jsonl": 1026,
+        "pool_dapt_r2.jsonl": 447,
+        "pool_v3.jsonl": 27
+      },
+      "videos": 99,
+      "max_per_video": 60
+    },
+    "emoji": {
+      "distinct_emoji_sets_eligible": 1268,
+      "selected": 300,
+      "heart_only": 11,
+      "distinct_emoji_sets_selected": 243,
+      "lexicon_would_label": {
+        "model": 258,
+        "positive": 35,
+        "neutral": 5,
+        "negative": 2
+      },
+      "max_per_video": 15
+    },
+    "second_pass_sample": 150
+  },
+  "labels": {
+    "labelled": 1800,
+    "ne_rom_group": {
+      "n": 1500,
+      "sentiment": {
+        "positive": 779,
+        "neutral": 455,
+        "negative": 248,
+        "mixed": 18
+      },
+      "lang": {
+        "ne_rom": 1222,
+        "en": 102,
+        "ne_en_mix": 27,
+        "hi_rom": 136,
+        "other": 10,
+        "ne_dev": 3
+      },
+      "flags": {
+        "U": 734
+      }
+    },
+    "emoji_group": {
+      "n": 300,
+      "sentiment": {
+        "positive": 204,
+        "neutral": 87,
+        "negative": 9
+      },
+      "lang": {
+        "other": 300
+      },
+      "flags": {
+        "U": 119
+      }
+    }
+  },
+  "emoji_lexicon_vs_labels": {
+    "emoji_only_labelled": 300,
+    "lexicon_labels": 42,
+    "agree": 42,
+    "disagree": {},
+    "left_to_model_labelled_as": {
+      "positive": 169,
+      "neutral": 82,
+      "negative": 7
+    }
+  },
+  "second_pass": {
+    "n": 150,
+    "note": "same annotator, new order, first-pass labels hidden: a self-consistency check",
+    "sentiment_kappa": 0.902,
+    "sentiment_agreement": 0.94,
+    "lang_kappa": 0.987,
+    "by_group": {
+      "emoji": {
+        "n": 27,
+        "kappa": 0.918,
+        "agreement": 0.963
+      },
+      "ne_rom": {
+        "n": 123,
+        "kappa": 0.897,
+        "agreement": 0.935
+      }
+    },
+    "confusion_first_x_second": {
+      "negative->mixed": 1,
+      "neutral->mixed": 1,
+      "neutral->positive": 5,
+      "positive->neutral": 2
+    }
+  },
+  "final_labels": {
+    "changes": {
+      "owner_spotcheck_corrected": 0
+    },
+    "sentiment": {
+      "positive": 983,
+      "neutral": 542,
+      "negative": 257,
+      "mixed": 18
+    }
+  }
+}
