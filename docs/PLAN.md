@@ -261,7 +261,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
     - v0.7 applied to all training rows: 403 changed (36 by the emoji rule, 367 of 1,360 keyword candidates read by hand); `reports/labels_v07.json`.
     - Spot-check answers set to the owner's decisions: 6 of 30 wrong.
     - Trainset: `stage4_new_include_semeval_r07_v3_v5_f1.csv` (52,290 train / 5,811 val), new rows once. Older trainsets rebuild byte-identical.
-    - Second spot-check of 30 unseen items (20 ne_rom, 10 emoji-only): `data/relabel/v5_spotcheck2_items.jsonl`, pending.
+    - Second spot-check of 30 unseen items (20 ne_rom, 10 emoji-only): 9 wrong (8 sentiment, 1 language only; 6 of them flagged unsure), applied in the trainset. 3 of them differ from the v0.7 emoji rule.
     - Colab steps: `docs/COLAB_STAGE4.md` (MuRIL v5). Details: `reports/v5_prep.md`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).

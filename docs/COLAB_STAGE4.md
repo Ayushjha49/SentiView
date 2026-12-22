@@ -112,7 +112,7 @@ v5 trains exactly like v4. It reuses v3's DAPT encoder, the 150 emoji tokens and
 - 1,781 new labels: 1,500 hard Romanized Nepali comments and 300 emoji-only comments, minus 19 mixed, including your spot-check answers.
 - 55 old rows relabelled to guide v0.6.
 - 403 labels across all sources revised to guide v0.7.
-- Wait for the second spot-check (`v5_spotcheck2`) before training. If it changes labels, rebuild the file.
+- Both spot-checks are applied (15 corrections).
 
 `reports/v5_prep.md` has the details. Use the same Drive folder, `MyDrive/SentiView/stage4_semeval`. v5 writes only to `models/muril_v5/`.
 

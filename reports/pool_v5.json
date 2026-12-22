@@ -132,12 +132,12 @@
   },
   "final_labels": {
     "changes": {
-      "owner_spotcheck_corrected": 6,
+      "owner_spotcheck_corrected": 15,
       "revised_to_guide_v0.7": 58
     },
     "sentiment": {
-      "positive": 946,
-      "neutral": 594,
+      "positive": 944,
+      "neutral": 596,
       "negative": 241,
       "mixed": 19
     }
@@ -145,5 +145,9 @@
   "owner_spotcheck": {
     "checked": 30,
     "wrong": 6
+  },
+  "owner_spotcheck2": {
+    "checked": 30,
+    "wrong": 9
   }
 }

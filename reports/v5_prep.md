@@ -86,6 +86,19 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
       - 1 plain-smile emoji-only item became neutral under the v0.7 emoji rule.
     - The other items you had marked wrong now match the first-pass label, so they count as correct.
 
+- **Spot-check 2 (2026-12-23):** 30 unseen items, showing labels after v0.7 (`data/relabel/v5_spotcheck2_items.jsonl`, answers in `v5_spotcheck2_owner.jsonl`).
+  - **9 of 30 were marked wrong.** That is above the 4-of-30 bar.
+    - 8 had a sentiment change:
+      - 4 positive→neutral, 2 of them emoji-only
+      - 2 neutral→positive, 1 of them emoji-only
+      - 1 neutral→negative
+      - 1 negative→neutral
+    - 1 was a language-only change (ne_rom→ne_en_mix). 2 of the sentiment changes also changed the language.
+    - 6 of the 9 had been flagged unsure (U).
+    - By group: 3 of 10 emoji-only items wrong, 6 of 20 Nepali/mixed items wrong.
+  - 3 emoji-only answers differ from the v0.7 emoji rule and the app lexicon: laughter or smiles with 🎉 → positive, and laughter or smiles with ❤ → neutral. Your answers are used in training. The lexicon is unchanged.
+  - Your answers are applied in the trainset: 15 owner corrections in total over both rounds.
+
 ## 2b. Guide v0.7 revision (all training rows)
 `scripts/relabel/guide_v07.py` (candidates / next / save / report) → `data/relabel/labels_v07.jsonl`, counts in `reports/labels_v07.json`. Gold was not touched; your spot-checked items were left out.
 
@@ -118,7 +131,7 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
 - **Label order:** first pass, then the v0.7 revision, then your spot-check answers.
 - **Size:** 52,290 train rows and 5,811 val rows. For comparison, v4 had 50,408 and 5,604.
   - It has more SemEval rows than the `_r06_` file. Fewer Hinglish negatives means the Hinglish negative cap drops fewer rows.
-- **New rows:** 1,781 v5 rows (the 1,800 minus 19 mixed): 1,598 in train and 183 in val.
+- **New rows:** 1,781 v5 rows (the 1,800 minus 19 mixed): 1,588 in train and 193 in val, after spot-check 2.
   - Each appears once in train; nothing is repeated (`v3_repeat` = 1).
   - The v3 rows are also once each, as in v4.
 - **Validation split:** it is re-drawn with the same seed, so v5's validation rows are not v4's. Compare v5 and v4 on gold only.
