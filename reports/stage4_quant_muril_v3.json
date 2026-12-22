@@ -1,0 +1,92 @@
+{
+  "model": "muril_v3",
+  "date": "2026-12-22",
+  "data": "stage4_new_include_f1.csv, split=val (4531 rows); gold not used",
+  "rule": {
+    "min_agreement_with_fp32": 0.97,
+    "max_val_macro_f1_drop": 0.005,
+    "budget": "<= 30 s per 2,000 comments at 2 threads, <= 2048 MB peak RSS",
+    "choice": "lowest 2-thread latency among usable; within 5% = tie -> highest agreement, then smaller file"
+  },
+  "machine": "Apple M2, 16 GB; inference batch 1 as served",
+  "files": {
+    "model.onnx": {
+      "file_mb": 906.8,
+      "val_seconds_4_threads": 221.1,
+      "agreement": 1.0,
+      "agreement_per_lang": {
+        "en": 1.0,
+        "ne_rom": 1.0,
+        "ne_en_mix": 1.0,
+        "hi_rom": 1.0
+      },
+      "prob_abs_diff_mean": 0.0,
+      "prob_abs_diff_max": 0.0,
+      "val_macro_f1": 0.9214,
+      "val_macro_f1_per_lang": {
+        "en": 0.9285,
+        "ne_rom": 0.8935,
+        "ne_en_mix": 0.9511,
+        "hi_rom": 0.8456
+      },
+      "pred_share": {
+        "negative": 0.249,
+        "neutral": 0.32,
+        "positive": 0.431
+      },
+      "bench_2_threads": {
+        "threads": 2,
+        "n": 2000,
+        "seconds": 93.05,
+        "ms_per_1k": 46526,
+        "load_seconds": 2.48,
+        "peak_rss_mb": 1855
+      },
+      "seconds_per_2000": 93.1,
+      "peak_rss_mb": 1855,
+      "usable": false,
+      "accurate_and_fits_ram": true
+    },
+    "model.w8_a8_e8.onnx": {
+      "file_mb": 241.0,
+      "val_seconds_4_threads": 108.2,
+      "agreement": 0.9958,
+      "agreement_per_lang": {
+        "en": 0.9966,
+        "ne_rom": 0.9917,
+        "ne_en_mix": 0.9962,
+        "hi_rom": 1.0
+      },
+      "prob_abs_diff_mean": 0.0029,
+      "prob_abs_diff_max": 0.1282,
+      "val_macro_f1": 0.9223,
+      "val_macro_f1_per_lang": {
+        "en": 0.9303,
+        "ne_rom": 0.8946,
+        "ne_en_mix": 0.9466,
+        "hi_rom": 0.8456
+      },
+      "pred_share": {
+        "negative": 0.248,
+        "neutral": 0.319,
+        "positive": 0.432
+      },
+      "bench_2_threads": {
+        "threads": 2,
+        "n": 2000,
+        "seconds": 45.32,
+        "ms_per_1k": 22658,
+        "load_seconds": 0.56,
+        "peak_rss_mb": 734
+      },
+      "seconds_per_2000": 45.3,
+      "peak_rss_mb": 734,
+      "usable": false,
+      "accurate_and_fits_ram": true
+    }
+  },
+  "usable": [],
+  "chosen": null,
+  "best_over_speed_budget": "model.w8_a8_e8.onnx",
+  "serve_file_written": "model.w8_a8_e8.onnx"
+}

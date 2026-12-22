@@ -3,6 +3,7 @@ error_analysis_v2.py: error analysis of MuRIL v2 (serve file) on gold-dev + gold
 emoji check of v2's tokenizer. No retraining.
 
     venv/bin/python -m eval.error_analysis_v2 [--examples PATH]
+    venv/bin/python -m eval.error_analysis_v2 --compare muril_v3    # re-check against a newer model
 
 Inputs
   data/gold/preds_s4_muril_v2_serve_{dev,test}.csv  (eval/muril_v2_gold.py)
@@ -21,7 +22,17 @@ through the server's normalise() first. "Glued" = a whitespace-separated word th
 an emoji and a letter: BertPreTokenizer does not split emojis off, so WordPiece turns the
 whole word (letters included) into one [UNK].
 
-Output (no comment text): reports/error_analysis_muril_v2_<date>.json
+--compare DIR (e.g. muril_v3, scored first by eval/muril_v2_gold.py --new DIR) adds, on the same
+scored rows: the confusion counts of both models (neutral->positive and positive->neutral, overall
+and per language, to see whether the newer model became over-positive), what the newer model does
+on each of v2's hand-assigned error types (fixed / still wrong), the newer model's new errors
+(v2 right, newer wrong; not hand-categorised), and the emoji check with the newer tokenizer.
+Errors are counted against the current gold, so a v2 error whose gold label was later changed
+(e.g. g242, guide v0.6) or whose v2 label changed with the current cleaning is listed as no longer
+an error, and a v2 error that is new under the current cleaning counts as 'uncategorised'.
+
+Output (no comment text): reports/error_analysis_muril_v2_<date>.json,
+with --compare reports/error_analysis_<DIR>_vs_v2_<date>.json
 --examples writes up to 3 shortened example comments per category to a local file
 (keep it out of git: gold text is not published).
 """
@@ -59,6 +70,7 @@ CATEGORIES = {
     '("babal", "op", "ek no", "dar lagdo", "hawa", "mankhusi")',
     'label_debatable': 'Gold label debatable (both annotators flagged unsure, meaning unclear)',
     'non_target_language': 'Not one of the four target languages (Spanish, Portuguese, Punjabi)',
+    'uncategorised': 'A v2 error that appeared after the hand categorisation (not read by hand)',
 }
 
 # Primary category per error, assigned by reading every error (2026-12-18).
@@ -172,11 +184,84 @@ def emoji_stats(texts, tok, unk_id):
     }
 
 
+def compare(d, scored, errors, gold, langs, direction):
+    """v2 vs the newer model d on the same scored gold rows (see the module docstring)."""
+    from tokenizers import Tokenizer
+
+    new = {}
+    for split in ('dev', 'test'):
+        for p in csv.DictReader(open(ROOT / 'data' / 'gold' / f'preds_s4_{d}_serve_{split}.csv')):
+            new[p['item_id']] = p['pred']
+    v2_err = {e['item_id'] for e in errors}
+    target = [r for r in scored if r['lang'] != 'other']
+
+    def confusion(rows, key):
+        c = collections.Counter(f"{r['sentiment']}->{key(r)}" for r in rows if r['sentiment'] != key(r))
+        return {k: c.get(k, 0) for k in ('neutral->positive', 'positive->neutral')} | {
+            'all_errors': sum(c.values()),
+            'pred_positive': sum(key(r) == 'positive' for r in rows),
+            'gold_positive': sum(r['sentiment'] == 'positive' for r in rows),
+            'pred_neutral': sum(key(r) == 'neutral' for r in rows),
+            'gold_neutral': sum(r['sentiment'] == 'neutral' for r in rows),
+            'all_directions': dict(c.most_common()),
+        }
+
+    def both(rows):
+        return {'v2': confusion(rows, lambda r: r['pred']), d: confusion(rows, lambda r: new[r['item_id']])}
+
+    by_cat = collections.defaultdict(list)
+    for e in errors:
+        by_cat[CATEGORY.get(e['item_id'], 'uncategorised')].append(e)
+    recheck = {}
+    for c in sorted(by_cat, key=lambda c: -len(by_cat[c])):
+        es = by_cat[c]
+        still = [e for e in es if new[e['item_id']] != e['sentiment']]
+        recheck[c] = {
+            'v2_errors': len(es),
+            f'fixed_by_{d}': len(es) - len(still),
+            'still_wrong': len(still),
+            'still_wrong_direction': direction([{**e, 'pred': new[e['item_id']]} for e in still]),
+            'still_wrong_ids': sorted(e['item_id'] for e in still),
+        }
+    added = [
+        {**r, 'pred': new[r['item_id']]}
+        for r in scored
+        if r['item_id'] not in v2_err and new[r['item_id']] != r['sentiment']
+    ]
+    tok_path = ROOT / 'models' / 'stage4' / d / 'tokenizer.json'
+    tok = Tokenizer.from_file(str(tok_path))
+    return {
+        'date': dt.date.today().isoformat(),
+        'models': {'v2': 'models/stage4/muril_v2 (serve file)', d: f'models/stage4/{d} (serve file)'},
+        'scope': 'gold dev + test, Latin script, not mixed; confusion counts on the four target languages '
+        '(other excluded), error types on all scored rows as in the v2 analysis',
+        'scored': len(scored),
+        'scored_target_langs': len(target),
+        'errors': {'v2': len(errors), d: sum(new[r['item_id']] != r['sentiment'] for r in scored)},
+        'categorised_v2_errors_no_longer_errors': sorted(set(CATEGORY) - v2_err),
+        'uncategorised_v2_errors': sorted(v2_err - set(CATEGORY)),
+        'confusion_target_langs': both(target),
+        'confusion_per_lang': {g: both([r for r in scored if r['lang'] == g]) for g in langs},
+        'v2_error_types_recheck': recheck,
+        f'new_errors_in_{d}': {
+            'n': len(added),
+            'per_lang': {g: sum(e['lang'] == g for e in added) for g in langs},
+            'direction': direction(added),
+            'item_ids': sorted(e['item_id'] for e in added),
+        },
+        'emoji_gold_all': {
+            'tokenizer': str(tok_path.relative_to(ROOT)),
+            **emoji_stats([g['text'] for g in gold.values()], tok, tok.token_to_id('[UNK]')),
+        },
+    }
+
+
 def main():
     from tokenizers import Tokenizer
 
     ap = argparse.ArgumentParser()
     ap.add_argument('--examples', help='local file for example comments (not for git)')
+    ap.add_argument('--compare', help='newer model folder under models/stage4, e.g. muril_v3')
     args = ap.parse_args()
 
     gold = {json.loads(line)['item_id']: json.loads(line) for line in GOLD.open()}
@@ -191,11 +276,14 @@ def main():
             if r['sentiment'] != p['pred']:
                 errors.append(row)
     ids = {e['item_id'] for e in errors}
-    assert ids == set(CATEGORY), (ids - set(CATEGORY), set(CATEGORY) - ids)
+    # v2 errors that appeared after the hand categorisation (e.g. from the later emoji spacing in
+    # clean()) have no hand-assigned type: they are counted as 'uncategorised'
+    uncategorised = sorted(ids - set(CATEGORY))
+    no_longer = sorted(set(CATEGORY) - ids)  # gold label changed or v2's label changed with the cleaning
 
     by_cat = collections.defaultdict(list)
     for e in errors:
-        by_cat[CATEGORY[e['item_id']]].append(e)
+        by_cat[CATEGORY.get(e['item_id'], 'uncategorised')].append(e)
     cats = sorted(by_cat, key=lambda c: -len(by_cat[c]))
     langs = list(SCORED_LANGS)
 
@@ -210,6 +298,8 @@ def main():
         '(not in the primary metric)',
         'scored': len(scored),
         'errors': len(errors),
+        'categorised_but_no_longer_errors_after_gold_changes': no_longer,
+        'uncategorised_new_v2_errors': uncategorised,
         'errors_per_lang': {
             g: {
                 'errors': sum(e['lang'] == g for e in errors),
@@ -258,6 +348,12 @@ def main():
         },
     }
 
+    if args.compare:
+        path = ROOT / 'reports' / f'error_analysis_{args.compare}_vs_v2_{out["date"]}.json'
+        res = compare(args.compare, scored, errors, gold, langs, direction)
+        path.write_text(json.dumps(res, indent=2, ensure_ascii=False) + '\n')
+        print(f'-> {path.relative_to(ROOT)}')
+        return
     path = ROOT / 'reports' / f'error_analysis_muril_v2_{out["date"]}.json'
     path.write_text(json.dumps(out, indent=2, ensure_ascii=False) + '\n')
     print(f'-> {path.relative_to(ROOT)}')

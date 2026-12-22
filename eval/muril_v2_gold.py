@@ -3,6 +3,11 @@ muril_v2_gold.py: MuRIL v2 (trained with the relabelled SemEval Hinglish tweets)
 MuRIL v1 (the app's default), each as served (serve_file in its onnx_meta.json).
 
     venv/bin/python -m eval.muril_v2_gold [--boot 1000] [--no-bench]
+    venv/bin/python -m eval.muril_v2_gold --old muril_v2 --new muril_v3 \
+        --new-val data/train/stage4_new_include_semeval_v3x2_f1.csv      # v3 vs v2
+
+The defaults compare v2 (new) with v1 (old); --old/--new/--new-val run the same comparison for
+any two model folders, the new model's agreement being measured on its own held-out val split.
 
   1. Quantization check on v2's OWN validation split (data/train/stage4_new_include_semeval_f1.csv,
      split=val, held out from v2's training): label agreement of the served file with v2 fp32,
@@ -20,8 +25,14 @@ Decision rule, fixed before the gold numbers were read: switch to v2 only if hi_
 pointing the same way) and no other language clearly drops (no paired CI entirely below 0,
 on dev or test).
 
-Output (no comment text): reports/muril_v2_vs_v1_<date>.json
-Predictions: data/gold/preds_s4_muril{,_v2}_serve_*.csv (gitignored)
+v3 vs v2 (--rule v3), fixed on 2026-12-22 before the v3 gold numbers were read: switch to v3
+only if (a) on gold-test P(v3 better on the primary metric) >= 0.9 and gold-dev points the same
+way (diff > 0), (b) no language has a paired CI entirely below 0, on dev or test, and (c) the
+served file agrees >= 97 % with v3 fp32 on v3's held-out val and is within 10 % of v2 on speed
+and peak RAM. Otherwise keep v2.
+
+Output (no comment text): reports/muril_<new>_vs_<old>_<date>.json
+Predictions: data/gold/preds_s4_<model>_serve_*.csv (gitignored)
 """
 
 import argparse
@@ -29,6 +40,7 @@ import csv
 import datetime as dt
 import json
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -40,8 +52,12 @@ from eval.stage4_gold import lang_ci
 sys.path.insert(0, str(ROOT / 'backend'))
 from src.onnx_model import LABELS, OnnxSentimentModel
 
-MODELS = {'v1': 'muril', 'v2': 'muril_v2'}
 V2_DATA = ROOT / 'data' / 'train' / 'stage4_new_include_semeval_f1.csv'
+
+
+def short(d):
+    """Model folder -> short name: muril -> v1, muril_v3 -> v3."""
+    return d.rsplit('_', 1)[1] if '_' in d else 'v1'
 
 
 def serve_file(d):
@@ -53,8 +69,8 @@ def labels(d, f, texts):
     return np.array(LABELS)[p.argmax(1)], p
 
 
-def own_val_agreement(d, f):
-    rows = [r for r in csv.DictReader(open(V2_DATA)) if r['split'] == 'val']
+def own_val_agreement(d, f, data=V2_DATA):
+    rows = [r for r in csv.DictReader(open(data)) if r['split'] == 'val']
     texts = [r['text'] for r in rows]
     lang = np.array([r['lang'] for r in rows])
     y = np.array([r['label'] for r in rows])
@@ -62,7 +78,7 @@ def own_val_agreement(d, f):
     q, _ = labels(d, f, texts)
     groups = ['en', 'ne_rom', 'ne_en_mix', 'hi_rom']
     return {
-        'data': f'{V2_DATA.name}, split=val ({len(rows)} rows, held out from v2 training)',
+        'data': f'{data.name}, split=val ({len(rows)} rows, held out from {d} training)',
         'file': f,
         'agreement': round(float((q == ref).mean()), 4),
         'agreement_per_lang': {g: round(float((q[lang == g] == ref[lang == g]).mean()), 4) for g in groups},
@@ -93,9 +109,7 @@ def bench(files, rounds=3):
     runs = {k: [] for k in files}
     for _ in range(rounds):
         for k, (d, f) in files.items():
-            runs[k].append(
-                run_bench(ROOT / 'models' / 'stage4' / d, f, sample, f'v2cmp_{k}', threads=(2,))[0]
-            )
+            runs[k].append(run_bench(ROOT / 'models' / 'stage4' / d, f, sample, f'cmp_{k}', threads=(2,))[0])
             print(k, runs[k][-1], flush=True)
     return {
         k: {
@@ -113,26 +127,37 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--boot', type=int, default=1000)
     ap.add_argument('--no-bench', action='store_true')
+    ap.add_argument('--old', default='muril', help='baseline model folder under models/stage4')
+    ap.add_argument('--new', default='muril_v2', help='candidate model folder under models/stage4')
+    ap.add_argument('--rule', default='v2', choices=['v2', 'v3'], help='decision rule from this docstring')
+    ap.add_argument('--new-val', default=str(V2_DATA), help="the candidate's trainset (its val split)")
     args = ap.parse_args()
-    serve = {k: serve_file(d) for k, d in MODELS.items()}
+    A, B = short(args.old), short(args.new)
+    models = {A: args.old, B: args.new}
+    serve = {k: serve_file(d) for k, d in models.items()}
     print('serve files:', serve, flush=True)
 
     out = {
         'date': dt.date.today().isoformat(),
-        'serve_files': {k: f'{MODELS[k]}/{f}' for k, f in serve.items()},
+        'serve_files': {k: f'{models[k]}/{f}' for k, f in serve.items()},
         'primary_definition': 'mean macro-F1 over ' + ', '.join(PRIMARY_GROUPS),
-        'decision_rule': __doc__.split('Decision rule, fixed before the gold numbers were read: ')[1]
-        .split('\n\nOutput')[0]
-        .replace('\n', ' '),
+        'decision_rule': (
+            __doc__.split('Decision rule, fixed before the gold numbers were read: ')[1].split(
+                '\n\nv3 vs v2'
+            )[0]
+            if args.rule == 'v2'
+            else __doc__.split('v3 vs v2 (--rule v3), ')[1].split('\n\nOutput')[0]
+        ).replace('\n', ' '),
     }
-    out['v2_quant_on_own_val'] = own_val_agreement(MODELS['v2'], serve['v2'])
-    print('v2 own-val agreement:', out['v2_quant_on_own_val'], flush=True)
+    out[f'{B}_quant_on_own_val'] = own_val_agreement(args.new, serve[B], Path(args.new_val))
+    print(f'{B} own-val agreement:', out[f'{B}_quant_on_own_val'], flush=True)
 
     all_rows = load_gold('all')
+    na, nb, nf = f's4_{args.old}_serve', f's4_{args.new}_serve', f's4_{args.new}_fp32'
     configs = {
-        's4_muril_serve': raw_preds('s4_muril_serve', MODELS['v1'], serve['v1'], all_rows),
-        's4_muril_v2_serve': raw_preds('s4_muril_v2_serve', MODELS['v2'], serve['v2'], all_rows),
-        's4_muril_v2_fp32': raw_preds('s4_muril_v2_fp32', MODELS['v2'], 'model.onnx', all_rows),
+        na: raw_preds(na, args.old, serve[A], all_rows),
+        nb: raw_preds(nb, args.new, serve[B], all_rows),
+        nf: raw_preds(nf, args.new, 'model.onnx', all_rows),
     }
 
     for split in ('dev', 'test'):
@@ -159,21 +184,23 @@ def main():
                 'devanagari_macro_f1': r['devanagari']['macro_f1'],
                 'pred_share': {lab: round(float((preds[name] == lab).mean()), 3) for lab in LABELS},
             }
-        A, B = preds['s4_muril_serve'], preds['s4_muril_v2_serve']
-        paired = {'primary': paired_diff(y, lang, A, B, 2000)}
+        pa, pb = preds[na], preds[nb]
+        paired = {'primary': paired_diff(y, lang, pa, pb, 2000)}
         for g in ('hi_rom', 'ne_rom', 'ne_en_mix', 'en'):
 
             def one(yy, pp, ll, g=g):
                 return macro_f1(yy[ll == g], pp[ll == g])
 
-            paired[g] = paired_diff(y, lang, A, B, 2000, metric=one)
-        F = preds['s4_muril_v2_fp32']
+            paired[g] = paired_diff(y, lang, pa, pb, 2000, metric=one)
+        F = preds[nf]
         out[f'gold_{split}'] = {
             'n_latin_scored': int(len(y)),
             'configs': res,
-            'paired_v2_minus_v1': paired,
-            'changed_labels_v2_vs_v1': {g: int((A[lang == g] != B[lang == g]).sum()) for g in PRIMARY_GROUPS},
-            'v2_served_agreement_with_v2_fp32': round(float((B == F).mean()), 4),
+            f'paired_{B}_minus_{A}': paired,
+            f'changed_labels_{B}_vs_{A}': {
+                g: int((pa[lang == g] != pb[lang == g]).sum()) for g in PRIMARY_GROUPS
+            },
+            f'{B}_served_agreement_with_{B}_fp32': round(float((pb == F).mean()), 4),
         }
         print(f'\n## gold-{split} (n={len(y)})')
         for n, r in res.items():
@@ -184,16 +211,16 @@ def main():
             )
         for k, v in paired.items():
             print(
-                f"v2-v1 {k:10s} {v['diff']:+.3f} [{v['ci'][0]:+.3f}, {v['ci'][1]:+.3f}] P={v['p_b_better']:.2f}"
+                f"{B}-{A} {k:10s} {v['diff']:+.3f} [{v['ci'][0]:+.3f}, {v['ci'][1]:+.3f}] P={v['p_b_better']:.2f}"
             )
 
     if not args.no_bench:
-        out['bench'] = bench({k: (MODELS[k], serve[k]) for k in MODELS})
+        out['bench'] = bench({k: (models[k], serve[k]) for k in models})
         out['bench_note'] = (
             '2,000 training-val comments, batch 1, fresh process, 2 threads, Apple M2, '
             'median of 3 interleaved rounds'
         )
-    path = ROOT / 'reports' / f'muril_v2_vs_v1_{out["date"]}.json'
+    path = ROOT / 'reports' / f'muril_{B}_vs_{A}_{out["date"]}.json'
     path.write_text(json.dumps(out, indent=2) + '\n')
     print(f'-> {path.relative_to(ROOT)}')
 
