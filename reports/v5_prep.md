@@ -76,12 +76,49 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
     - 2 were language-only changes (ne_rom→ne_en_mix, ne_rom→ne_dev). 2 of the sentiment changes also changed the language.
     - The emoji-only items had 2 of 10 wrong.
     - One answer (an emoji-only-plus-text Nepali item) was missing from the session. It was added at your request as Positive, ne_rom. That matches the first-pass label, so it counts as correct.
+  - **Your decisions under guide v0.7 (2026-12-23, later):** the answers were set to your final decisions. Backup: `data/relabel/v5_spotcheck_owner.backup_20261223b.jsonl`.
+    - Now **6 of 30 are wrong**:
+      - 1 plea for a person became positive and ne_en_mix.
+      - 1 teasing comment became neutral.
+      - 1 language-only change to ne_dev.
+      - 1 became negative and en.
+      - 1 milestone call became neutral.
+      - 1 plain-smile emoji-only item became neutral under the v0.7 emoji rule.
+    - The other items you had marked wrong now match the first-pass label, so they count as correct.
+
+## 2b. Guide v0.7 revision (all training rows)
+`scripts/relabel/guide_v07.py` (candidates / next / save / report) → `data/relabel/labels_v07.jsonl`, counts in `reports/labels_v07.json`. Gold was not touched; your spot-checked items were left out.
+
+- **Emoji-only rule:** the app lexicon (`emoji_only_label`) relabels automatically. **36 changed**, all v5 rows: 32 positive→neutral (laughter or smiles only), 2 negative→neutral, 2 neutral→positive.
+- **Keyword candidates:** 1,360 were read one by one; 367 changed.
+
+  | rule | read | changed | direction |
+  |---|---|---|---|
+  | mockery (😂 with text) | 452 | 200 | negative→neutral (no explicit insult) |
+  | milestone / like / subscribe / trending calls | 838 | 154 | 153 positive→neutral, 1 →mixed |
+  | plea for a named person | 40 | 10 | neutral→positive |
+  | insult words (re-check of v5 Nepali rows for mockery taken as a joke, plus laughter elsewhere) | 30 | 3 | 1 →negative, 1 →neutral, 1 →mixed |
+
+- **By source:**
+  - SemEval Hinglish: 170 changed.
+  - Old API rows: 86.
+  - Old in-session rows: 60.
+  - Old hard-English rows: 3.
+  - v3 rows: 26.
+  - v5 rows: 58 (36 of them from the emoji rule).
+- **Kept as before:**
+  - Criticism or complaints (prices, quality, "shame") stay negative.
+  - Insults and abusive words aimed at someone stay negative.
+  - Milestone comments that congratulate, wish, praise or show excitement ("insane", "legend") stay positive.
+  - Fan roll-calls and support for a named person stay positive.
 
 ## 3. v5 trainset
-`venv/bin/python scripts/train/build_trainset.py --semeval --old-v06 --v3pool --v5pool` writes `data/train/stage4_new_include_semeval_r06_v3_v5_f1.csv`.
+`venv/bin/python scripts/train/build_trainset.py --semeval --old-v06 --guide-v07 --v3pool --v5pool` writes `data/train/stage4_new_include_semeval_r07_v3_v5_f1.csv`. This replaces the `_r06_` file; do not upload the old one.
 
-- **Size:** 52,025 train rows and 5,784 val rows (after your corrections). For comparison, v4 had 50,408 and 5,604.
-- **New rows:** 1,781 v5 rows (the 1,800 minus 19 mixed, after your corrections): 1,591 in train and 190 in val.
+- **Label order:** first pass, then the v0.7 revision, then your spot-check answers.
+- **Size:** 52,290 train rows and 5,811 val rows. For comparison, v4 had 50,408 and 5,604.
+  - It has more SemEval rows than the `_r06_` file. Fewer Hinglish negatives means the Hinglish negative cap drops fewer rows.
+- **New rows:** 1,781 v5 rows (the 1,800 minus 19 mixed): 1,598 in train and 183 in val.
   - Each appears once in train; nothing is repeated (`v3_repeat` = 1).
   - The v3 rows are also once each, as in v4.
 - **Validation split:** it is re-drawn with the same seed, so v5's validation rows are not v4's. Compare v5 and v4 on gold only.
@@ -90,9 +127,9 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
   | | positive | neutral | negative |
   |---|---|---|---|
   | all | 41 % | 32 % | 27 % |
-  | ne_rom (9,052 rows) | 40 % | 29 % | 31 % |
+  | ne_rom (9,049 rows) | 40 % | 29 % | 31 % |
 
-- **New rows by group:** the new rows are more positive (55 %) than the rest.
-  - In the emoji group, 68 % are positive.
-  - In the Nepali group, 52 % are positive and 17 % negative.
+- **New rows by group:** the new rows are more positive (53 %) than the rest.
+  - In the emoji group, 58 % are positive (68 % before v0.7).
+  - In the Nepali group, 52 % are positive and 16 % negative.
   - v3 showed that extra positive rows can tip the model, so check neutral→positive errors on gold when v5 is scored.

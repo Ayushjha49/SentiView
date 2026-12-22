@@ -3,6 +3,7 @@ build_trainset.py: the Stage 4 fine-tuning set from the Stage 2b relabels.
 
     venv/bin/python scripts/train/build_trainset.py [--labels new|old]
         [--synthetic include|exclude] [--semeval] [--v3pool [--v3-repeat 2]] [--v5pool] [--old-v06]
+        [--guide-v07]
         [--frac 1.0] [--seed 42]
 
 Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
@@ -24,6 +25,10 @@ Rows (all from the relabelling scope, data/relabel/scope_v1.csv)
     (v5_spotcheck_owner.jsonl, verdict "wrong") when they exist. Written once.
   - with --old-v06: the old rows (API, in-session, hard-English, SemEval) whose labels were
     revised to guide v0.6 (scripts/relabel/old_v06.py; data/relabel/old_labels_v06.jsonl)
+  - with --guide-v07: every row source (old rows after v0.6, SemEval, v3, v5) revised to guide
+    v0.7 (scripts/relabel/guide_v07.py; data/relabel/labels_v07.jsonl): emoji-only lexicon,
+    mockery only with an insult, pleas for a person, milestone/like calls neutral. Owner
+    spot-checked items were left out of the revision, so their answers still win.
   - --v3-repeat N (with --v3pool): the v3 rows of the TRAIN split are written N times
     (oversampling the real YouTube comments). The split is drawn first, on unique rows,
     so val is unchanged and never has copies.
@@ -54,7 +59,7 @@ gold comments were removed from the scope and this script re-checks that no
 row's normalised text equals a gold comment's.
 
 Outputs
-  data/train/stage4_<labels>_<synthetic>[_semeval][_r06][_v3[xN]][_v5]_f<frac>.csv  (gitignored: has text)
+  data/train/stage4_<labels>_<synthetic>[_semeval][_r06|_r07][_v3[xN]][_v5]_f<frac>.csv  (gitignored: has text)
       text, label, lang, split, source, ref, origin
   reports/trainset_<same name>.json                    (committed: counts only)
 """
@@ -79,6 +84,7 @@ from common import (
     read_jsonl,
     scope_rows,
     text_of,
+    v07_changes,
     v3_final_labels,
     v5_comments,
     v5_final_labels,
@@ -110,9 +116,19 @@ def apply_old_v06(rows):
     return n
 
 
-def collect(old_v06=False):
+def apply_v07(rows):
+    """Labels revised to guide v0.7 (scripts/relabel/guide_v07.py); returns the number changed."""
+    n = 0
+    for k, new in v07_changes().items():
+        if k in rows:
+            rows[k]['label'] = new
+            n += 1
+    return n
+
+
+def collect(old_v06=False, guide_v07=False):
     """{(source, ref): {label, lang, origin}}; later origins override earlier ones.
-    old_v06: apply the guide v0.6 revisions of the old rows."""
+    old_v06: apply the guide v0.6 revisions of the old rows; guide_v07: then the v0.7 ones."""
     rows = {}
     for k, v in production_labels().items():
         if v['confidence'] >= KEEP_CONFIDENCE:
@@ -123,6 +139,8 @@ def collect(old_v06=False):
         rows[(r['source'], str(r['ref']))] = {'label': r['sentiment'], 'lang': r['lang'], 'origin': 'hard_en'}
     if old_v06:
         apply_old_v06(rows)
+    if guide_v07:
+        apply_v07(rows)
     return rows
 
 
@@ -142,7 +160,7 @@ def n_words(text):
     return sum(1 for w in text.split() if re.search(r'\w', w))
 
 
-def collect_semeval(old_v06=False, keep_all_labels=False):
+def collect_semeval(old_v06=False, keep_all_labels=False, guide_v07=False):
     """({('semeval', uid): row}, Counter of drops, input counts). Text already cleaned.
     old_v06: apply the guide v0.6 revisions; keep_all_labels: keep mixed/skip rows (for old_v06.py)."""
     tweets = {r['uid']: r['text'] for r in read_jsonl(SEMEVAL / 'tweets.jsonl')}
@@ -165,6 +183,8 @@ def collect_semeval(old_v06=False, keep_all_labels=False):
     dropped['owner_spotcheck_corrected'] = sum(1 for u in owner if ('semeval', u) in rows)
     if old_v06:
         dropped['revised_to_guide_v0.6'] = apply_old_v06(rows)
+    if guide_v07:
+        dropped['revised_to_guide_v0.7'] = apply_v07(rows)
     for k in list(rows):
         if rows[k]['label'] not in CLASSES and not keep_all_labels:
             dropped[f"label_{rows[k]['label']}"] += 1
@@ -191,10 +211,12 @@ def collect_semeval(old_v06=False, keep_all_labels=False):
     return rows, dropped, n_in
 
 
-def collect_v3(existing):
+def collect_v3(existing, guide_v07=False):
     """({('v3pool', comment_id): row}, Counter of drops, label changes). Text already cleaned."""
     texts = {r['comment_id']: r['text'] for r in read_jsonl(V3_POOL)}
     labels, changes = v3_final_labels()
+    if guide_v07:
+        labels, changes = revise_v07('v3pool', labels, changes)
     rows, dropped = {}, Counter()
     for r in labels.values():
         if r['sentiment'] not in CLASSES:
@@ -215,10 +237,10 @@ def collect_v3(existing):
     return rows, dropped, changes
 
 
-def collect_v5(existing):
+def collect_v5(existing, guide_v07=False):
     """({('v5pool', comment_id): row}, Counter of drops, label changes). Text already cleaned."""
     texts = {cid: c['text'] for cid, c in v5_comments().items()}
-    labels, changes = v5_final_labels()
+    labels, changes = v5_final_labels(guide_v07)  # owner answers win over the v0.7 revision
     rows, dropped = {}, Counter()
     for r in labels.values():
         if r['sentiment'] not in CLASSES:
@@ -237,6 +259,13 @@ def collect_v5(existing):
                 'text': text,
             }
     return rows, dropped, changes
+
+
+def revise_v07(source, labels, changes):
+    """Final v3 labels with the guide v0.7 revisions (v3 owner-checked items were not revised)."""
+    ch = {ref: new for (src, ref), new in v07_changes().items() if src == source}
+    labels = {ref: ({**r, 'sentiment': ch[ref]} if ref in ch else r) for ref, r in labels.items()}
+    return labels, {**changes, 'revised_to_guide_v0.7': sum(ref in labels for ref in ch)}
 
 
 def cap_hinglish_negatives(rows, rng):
@@ -305,13 +334,16 @@ def main():
     )
     ap.add_argument('--v5pool', action='store_true', help='add the round-2 (v5) labelled YouTube comments')
     ap.add_argument('--old-v06', action='store_true', help='apply the guide v0.6 revisions of the old rows')
+    ap.add_argument('--guide-v07', action='store_true', help='apply the guide v0.7 revisions (all sources)')
     ap.add_argument('--seed', type=int, default=42)
     args = ap.parse_args()
     if args.v3_repeat < 1 or (args.v3_repeat > 1 and not args.v3pool):
         ap.error('--v3-repeat needs --v3pool and N >= 1')
+    if args.guide_v07 and not args.old_v06:
+        ap.error('--guide-v07 revises the v0.6 labels: use it with --old-v06')
 
     scope = {(r['source'], r['ref']): r for r in scope_rows('self') + scope_rows('api')}
-    rows = collect(old_v06=args.old_v06)
+    rows = collect(old_v06=args.old_v06, guide_v07=args.guide_v07)
     dropped = Counter()
     for k in list(rows):
         if rows[k]['label'] not in CLASSES:
@@ -342,7 +374,7 @@ def main():
     mix_without_semeval = label_mix(rows)
     semeval_info = None
     if args.semeval:
-        sv, sv_dropped, sv_in = collect_semeval(old_v06=args.old_v06)
+        sv, sv_dropped, sv_in = collect_semeval(old_v06=args.old_v06, guide_v07=args.guide_v07)
         existing = {norm(t) for t in texts.values()}
         for k in [k for k in sv if norm(sv[k]['text']) in existing]:
             del sv[k]
@@ -364,7 +396,7 @@ def main():
         }
     v3_info = None
     if args.v3pool:
-        v3, v3_dropped, v3_changes = collect_v3({norm(t) for t in texts.values()})
+        v3, v3_dropped, v3_changes = collect_v3({norm(t) for t in texts.values()}, args.guide_v07)
         rows.update(v3)
         texts.update({k: v.pop('text') for k, v in v3.items()})
         v3_info = {
@@ -375,7 +407,7 @@ def main():
         }
     v5_info = None
     if args.v5pool:
-        v5, v5_dropped, v5_changes = collect_v5({norm(t) for t in texts.values()})
+        v5, v5_dropped, v5_changes = collect_v5({norm(t) for t in texts.values()}, args.guide_v07)
         rows.update(v5)
         texts.update({k: v.pop('text') for k, v in v5.items()})
         v5_info = {
@@ -390,6 +422,15 @@ def main():
         old_v06_info = {
             'revisions_changed': len(ch),
             'in_this_set': sum(k in rows for k in ch),
+            'by_new_label_in_set': dict(Counter(ch[k] for k in ch if k in rows)),
+        }
+    v07_info = None
+    if args.guide_v07:
+        ch = v07_changes()
+        v07_info = {
+            'revisions_changed': len(ch),
+            'in_this_set': sum(k in rows for k in ch),
+            'by_source_in_set': dict(Counter(k[0] for k in ch if k in rows)),
             'by_new_label_in_set': dict(Counter(ch[k] for k in ch if k in rows)),
         }
     gold_norm = {norm(g['text']) for g in gold_rows().values()}
@@ -407,7 +448,7 @@ def main():
 
     name = (
         f"stage4_{args.labels}_{args.synthetic}{'_semeval' if args.semeval else ''}"
-        f"{'_r06' if args.old_v06 else ''}"
+        f"{'_r07' if args.guide_v07 else '_r06' if args.old_v06 else ''}"
         f"{'_v3' if args.v3pool else ''}{f'x{args.v3_repeat}' if args.v3_repeat > 1 else ''}"
         f"{'_v5' if args.v5pool else ''}_f{args.frac:g}"
     )
@@ -464,6 +505,7 @@ def main():
         'v3pool': v3_info,
         'v5pool': v5_info,
         'old_rows_revised_to_v0.6': old_v06_info,
+        **({'rows_revised_to_v0.7': v07_info} if args.guide_v07 else {}),
         'label_by_lang_train': dist(train_written),
         'label_by_lang_val': dist(val),
         'min_class_share_train': round(

@@ -251,8 +251,17 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
   - **v5 data round (2026-12-23, not trained yet):**
     - 56 old training rows were relabelled to guide v0.6 by hand, out of 282 keyword candidates. Gold was not touched.
     - 1,800 new labels: 1,500 Romanized Nepali comments where v2 and v4 disagree or v4 is unsure, and 300 emoji-only comments. Second-pass kappa 0.90 (same annotator).
-    - Trainset: `stage4_new_include_semeval_r06_v3_v5_f1.csv`, new rows once.
-    - Owner spot-check of 30: 10 wrong (8 sentiment, 2 language only), applied in the trainset.
+    - Owner spot-check of 30: 10 wrong at first, which was too high to train on.
+    - **Guide v0.7** (owner decisions, 2026-12-23):
+      - Mockery is negative only with an explicit insult.
+      - Pleas for a named person are positive.
+      - Like, subscribe and milestone calls are neutral.
+      - Emoji-only: love or praise is positive, laughter or smiles are neutral, a mix of feelings is neutral, anger is negative. Same rule in the app lexicon.
+      - Gold unchanged.
+    - v0.7 applied to all training rows: 403 changed (36 by the emoji rule, 367 of 1,360 keyword candidates read by hand); `reports/labels_v07.json`.
+    - Spot-check answers set to the owner's decisions: 6 of 30 wrong.
+    - Trainset: `stage4_new_include_semeval_r07_v3_v5_f1.csv` (52,290 train / 5,811 val), new rows once. Older trainsets rebuild byte-identical.
+    - Second spot-check of 30 unseen items (20 ne_rom, 10 emoji-only): `data/relabel/v5_spotcheck2_items.jsonl`, pending.
     - Colab steps: `docs/COLAB_STAGE4.md` (MuRIL v5). Details: `reports/v5_prep.md`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).

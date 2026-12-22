@@ -116,6 +116,10 @@ V5_LABELS = RELABEL / 'v5_labels.jsonl'
 V5_CHECK_LABELS = RELABEL / 'v5_check_labels.jsonl'
 V5_SPOT_ITEMS = RELABEL / 'v5_spotcheck_items.jsonl'
 V5_SPOT_OWNER = RELABEL / 'v5_spotcheck_owner.jsonl'
+V5_SPOT_ROUNDS = [  # (items, owner answers) per spot-check round
+    (V5_SPOT_ITEMS, V5_SPOT_OWNER),
+    (RELABEL / 'v5_spotcheck2_items.jsonl', RELABEL / 'v5_spotcheck2_owner.jsonl'),  # after guide v0.7
+]
 V5_POOLS = [  # (pool file, video list) the v5 comments come from
     (RELABEL / 'pool_v3.jsonl', ROOT / 'scripts' / 'data' / 'videos_v3.json'),
     (ROOT / 'data' / 'dapt' / 'pool_dapt.jsonl', ROOT / 'scripts' / 'data' / 'videos_dapt.json'),
@@ -135,19 +139,28 @@ def v5_comments():
     return out
 
 
-def v5_final_labels():
-    """({ref: label record}, counts). Precedence: first pass < owner's spot-check verdict "wrong"."""
+def v5_final_labels(guide_v07=False):
+    """({ref: label record}, counts). Precedence: first pass < guide v0.7 revision (when asked;
+    scripts/relabel/guide_v07.py) < owner's spot-check verdict "wrong" (all rounds, in order)."""
     labels = {r['ref']: r for r in read_jsonl(V5_LABELS)}
+    counts = {}
+    if guide_v07:
+        ch = {ref: new for (src, ref), new in v07_changes().items() if src == 'v5pool' and ref in labels}
+        labels = {ref: ({**r, 'sentiment': ch[ref]} if ref in ch else r) for ref, r in labels.items()}
     owner = {}
-    if V5_SPOT_OWNER.exists():
-        for r in read_jsonl(V5_SPOT_OWNER):
-            ref = r['item_id'][2:]
-            if r['verdict'] == 'wrong' and ref in labels:
-                owner[ref] = {**labels[ref], 'sentiment': r['sentiment'], 'lang': r['lang']}
-            elif ref in owner and r['verdict'] != 'wrong':
-                del owner[ref]
+    for _, answers in V5_SPOT_ROUNDS:
+        if answers.exists():
+            for r in read_jsonl(answers):
+                ref = r['item_id'][2:]
+                if r['verdict'] == 'wrong' and ref in labels:
+                    owner[ref] = {**labels[ref], 'sentiment': r['sentiment'], 'lang': r['lang']}
+                elif ref in owner and r['verdict'] != 'wrong':
+                    del owner[ref]
     final = {ref: owner.get(ref) or r for ref, r in labels.items()}
-    return final, {'owner_spotcheck_corrected': len(owner)}
+    counts['owner_spotcheck_corrected'] = len(owner)
+    if guide_v07:
+        counts['revised_to_guide_v0.7'] = sum(1 for ref in ch if ref not in owner)
+    return final, counts
 
 
 # old training rows revised to guide v0.6 (scripts/relabel/old_v06.py)
@@ -159,6 +172,20 @@ def old_v06_changes():
     if not OLD_REVISIONS.exists():
         return {}
     return {(r['source'], str(r['ref'])): r['new'] for r in read_jsonl(OLD_REVISIONS) if r['new'] != r['old']}
+
+
+# all training rows revised to guide v0.7 (scripts/relabel/guide_v07.py): old, v3 and v5 rows
+GUIDE_V07 = RELABEL / 'labels_v07.jsonl'
+
+
+def v07_changes():
+    """{(source, ref): new label} for the rows whose label the v0.7 revision changed (later records win)."""
+    if not GUIDE_V07.exists():
+        return {}
+    out = {}
+    for r in read_jsonl(GUIDE_V07):
+        out[(r['source'], str(r['ref']))] = r['new'] if r['new'] != r['old'] else None
+    return {k: v for k, v in out.items() if v is not None}
 
 
 def v3_final_labels():

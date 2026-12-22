@@ -5,6 +5,7 @@ pool_v5.py: round-2 labelling for MuRIL v5, from comments already fetched and ne
     (label: scripts/relabel/self_label.py next --pool v5 / --pool v5check; save)
     venv/bin/python scripts/data/pool_v5.py report      # kappa, counts -> reports/pool_v5.json
     venv/bin/python scripts/data/pool_v5.py spotcheck   # 30 items for the owner (label_server spotcheck)
+    venv/bin/python scripts/data/pool_v5.py spotcheck --round 2   # 30 new items, labels after guide v0.7
 
 Source: the unused comments of the v3 pool (data/relabel/pool_v3.jsonl, 50 videos) and the two
 DAPT pools (data/dapt/pool_dapt*.jsonl, 108 videos). None of these videos or channels has a gold
@@ -50,8 +51,7 @@ from common import (  # noqa: E402
     V5_CHECK_LABELS,
     V5_LABELS,
     V5_SELECT,
-    V5_SPOT_ITEMS,
-    V5_SPOT_OWNER,
+    V5_SPOT_ROUNDS,
     kappa,
     read_jsonl,
     v5_comments,
@@ -287,33 +287,45 @@ def cmd_report(_):
                 f'{x}->{y}': n for (x, y), n in sorted(Counter(zip(a, b)).items()) if x != y
             },
         }
-    final, changes = v5_final_labels()
+    final, changes = v5_final_labels(guide_v07=True)
     out['final_labels'] = {
         'changes': changes,
         'sentiment': dict(Counter(r['sentiment'] for r in final.values())),
     }
-    if V5_SPOT_OWNER.exists():
-        last = {r['item_id']: r for r in read_jsonl(V5_SPOT_OWNER)}
-        out['owner_spotcheck'] = {
-            'checked': len(last),
-            'wrong': sum(r['verdict'] == 'wrong' for r in last.values()),
-        }
+    for i, (_, answers) in enumerate(V5_SPOT_ROUNDS, 1):
+        if answers.exists():
+            last = {r['item_id']: r for r in read_jsonl(answers)}
+            out['owner_spotcheck' if i == 1 else f'owner_spotcheck{i}'] = {
+                'checked': len(last),
+                'wrong': sum(r['verdict'] == 'wrong' for r in last.values()),
+            }
     REPORT.write_text(json.dumps(out, indent=2, ensure_ascii=False) + '\n')
     print(json.dumps({k: v for k, v in out.items() if k != 'select'}, indent=2, ensure_ascii=False))
 
 
-def cmd_spotcheck(_):
-    """30 labels for the owner: 20 ne_rom group, 10 emoji group, none from the second-pass sample."""
+def cmd_spotcheck(args):
+    """30 labels for the owner: 20 ne_rom group, 10 emoji group, none from the second-pass sample.
+    Round 2: none from round 1 either, and the labels shown are those after guide v0.7."""
+    items_path, answers_path = V5_SPOT_ROUNDS[args.round - 1]
+    if answers_path.exists():
+        sys.exit(f'{answers_path.relative_to(ROOT)} has answers already: not overwriting its items')
     sel = {r['comment_id']: r for r in csv.DictReader(V5_SELECT.open())}
     comments = v5_comments()
-    mine = [r for r in sorted(read_jsonl(V5_LABELS), key=lambda r: r['ref']) if r['sentiment'] != 'skip']
-    mine = [r for r in mine if sel[r['ref']]['check'] != '1']
-    rng = random.Random(SEED + 1)
+    if args.round == 1:
+        labels = read_jsonl(V5_LABELS)
+    else:
+        labels = v5_final_labels(guide_v07=True)[0].values()
+    seen = set()
+    for items, _ in V5_SPOT_ROUNDS[: args.round - 1]:
+        seen |= {r['item_id'][2:] for r in read_jsonl(items)}
+    mine = [r for r in sorted(labels, key=lambda r: r['ref']) if r['sentiment'] != 'skip']
+    mine = [r for r in mine if sel[r['ref']]['check'] != '1' and r['ref'] not in seen]
+    rng = random.Random(SEED + args.round)
     rng.shuffle(mine)
     picked = [r for r in mine if sel[r['ref']]['group'] == 'ne_rom'][:20]
     picked += [r for r in mine if sel[r['ref']]['group'] == 'emoji'][:10]
     rng.shuffle(picked)
-    with V5_SPOT_ITEMS.open('w', encoding='utf-8') as f:
+    with items_path.open('w', encoding='utf-8') as f:
         for r in picked:
             c = comments[r['ref']]
             item = {
@@ -324,9 +336,9 @@ def cmd_spotcheck(_):
             }
             f.write(json.dumps(item, ensure_ascii=False) + '\n')
     print(
-        f'{len(picked)} items -> {V5_SPOT_ITEMS.relative_to(ROOT)}\n'
-        f'venv/bin/python labeling/label_server.py --mode spotcheck --items {V5_SPOT_ITEMS.relative_to(ROOT)} '
-        f'--out {V5_SPOT_OWNER.relative_to(ROOT)}'
+        f'{len(picked)} items -> {items_path.relative_to(ROOT)}\n'
+        f'venv/bin/python labeling/label_server.py --mode spotcheck --items {items_path.relative_to(ROOT)} '
+        f'--out {answers_path.relative_to(ROOT)}'
     )
 
 
@@ -334,7 +346,9 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest='cmd', required=True)
     for c in ('select', 'report', 'spotcheck'):
-        sub.add_parser(c)
+        sp = sub.add_parser(c)
+        if c == 'spotcheck':
+            sp.add_argument('--round', type=int, choices=[1, 2], default=1)
     args = ap.parse_args()
     {'select': cmd_select, 'report': cmd_report, 'spotcheck': cmd_spotcheck}[args.cmd](args)
 

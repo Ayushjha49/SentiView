@@ -80,28 +80,45 @@ _EMOJI = re.compile(f'({EMOJI_PATTERN})')
 _EMOJI_RUN = re.compile(f'({EMOJI_PATTERN})(?:\\s*\\1){{3,}}')
 
 
-# Emoji-only lexicon (docs/LABELING_GUIDE.md rule 5: label an emoji-only comment when its
-# meaning is clear). Keys are stored without skin tones or variation selectors, as clean() leaves them.
-EMOJI_LEXICON = {
-    'positive': '❤ ♥ ❣ 💕 💖 💗 💓 💞 💘 💝 💜 💙 💚 💛 🧡 🤍 🩷 🩵 🫶 😍 🥰 😘 🔥 👏 👍 🙏',
-    'neutral': '😂 🤣',
-    'negative': '😡 🤬 👎',
+# Emoji-only lexicon (docs/LABELING_GUIDE.md rule 5, v0.7). Keys are stored without skin tones,
+# variation selectors or joiners, as clean() leaves them. Emojis outside these groups are "unknown".
+EMOJI_GROUPS = {
+    'love': '❤ ♥ ❣ 💕 💖 💗 💓 💞 💘 💝 💜 💙 💚 💛 🧡 🤍 🤎 🩷 🩵 🫶 😍 🥰 😘 🔥 👏 👍 🙏',
+    'laugh': '😂 🤣 😅 😆 😁 😀 😃 😄 😹 😊 🙂 ☺ 🤭',
+    'sad_shock': '😢 😭 🥺 🥹 🥲 😔 😞 😟 ☹ 🙁 😥 😓 😪 😿 💔 😮 😯 😱 😲 😳 😦 😧 😨 😰 🫢',
+    'anger': '😡 🤬 😠 👿 👎 🤮 🤢',
 }
 EMOJI_LEXICON_PROBA = 0.9  # probability given to the lexicon label (the rest split evenly)
-_EMOJI_LABEL = {_EMOJI_MODIFIERS.sub('', e): lab for lab, es in EMOJI_LEXICON.items() for e in es.split()}
+_EMOJI_GROUP = {_EMOJI_MODIFIERS.sub('', e): g for g, es in EMOJI_GROUPS.items() for e in es.split()}
 
 
 def emoji_only_label(text: str) -> Optional[str]:
     """Lexicon label for a comment that is only emojis (plus punctuation/space) after clean(),
-    else None: letters or digits, no emoji, an emoji not in the lexicon, or emojis from
-    two groups (mixed signals) all leave the comment to the model."""
+    else None (the model decides). Guide v0.7, rule 5:
+      anger/dislike with no other feeling            -> negative
+      anger, sadness or shock mixed with other feelings -> neutral (a jumble)
+      a love/praise emoji, no sad, shocked or angry one  -> positive
+      only laughter and plain smiles                    -> neutral
+    Anything else (unknown emojis only, sadness alone, laughter with unknown emojis,
+    letters or digits, no emoji) returns None."""
     s = clean(text)
     if not s or any(ch.isalnum() for ch in s):
         return None
-    found = {_EMOJI_LABEL.get(e) for e in _EMOJI.findall(s)}
-    if len(found) != 1 or None in found:
+    emojis = _EMOJI.findall(s)
+    if not emojis:
         return None
-    return found.pop()
+    groups = [_EMOJI_GROUP.get(e) for e in emojis]
+    known = set(groups) - {None}
+    unknown = None in groups
+    if 'anger' in known:
+        return 'negative' if known == {'anger'} else 'neutral'
+    if 'sad_shock' in known:
+        return 'neutral' if known & {'love', 'laugh'} else None
+    if 'love' in known:
+        return 'positive'
+    if known == {'laugh'} and not unknown:
+        return 'neutral'
+    return None
 
 
 def space_emoji(text: str) -> str:
