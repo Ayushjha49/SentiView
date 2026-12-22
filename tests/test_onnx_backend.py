@@ -231,7 +231,7 @@ def test_should_stop_cancels(tiny_dir, monkeypatch):
 
 # ── The real Stage 4 models, when present locally ───────────────────────────
 def _real_dirs():
-    names = ['muril', 'minilm']
+    names = ['muril_v4', 'muril_v2', 'muril', 'minilm']
     return [d for d in (config.STAGE4_MODELS_DIR / n for n in names) if (d / 'onnx_meta.json').exists()]
 
 

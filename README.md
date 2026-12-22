@@ -102,22 +102,24 @@ Open http://localhost:3000
 
 ## Models
 
-Scored on the **gold-test** split of the hand-checked gold set: 437 Latin-script YouTube comments that no model was trained or tuned on (`python -m eval.stage4_gold`; full results in `reports/stage4_models.md` and `reports/muril_v2_vs_v1.md`). Primary metric = macro-F1 averaged over Romanized Nepali, Nepali-English mix, Romanized Hindi and English, with a 95% bootstrap CI. Speed and memory: 2,000 comments, one at a time, 2 CPU threads, Apple M2.
+Scored on the **gold-test** split of the hand-checked gold set: 437 Latin-script YouTube comments that no model was trained or tuned on. Every model is scored as served, with the current text cleaning and gold labels (`python -m eval.muril_v2_gold --old muril_v2 --new muril_v4 …`, `python -m eval.evaluate`; full results in `reports/muril_v4_vs_v2.md`). Primary metric = macro-F1 averaged over Romanized Nepali, Nepali-English mix, Romanized Hindi and English, with a 95% bootstrap CI. Speed and memory: 2,000 comments, one at a time, 2 CPU threads, Apple M2.
 
 | Model | Primary macro-F1 [95% CI] | Romanized Nepali | Nepali-English mix | Romanized Hindi | English | Time per 2,000 comments | RAM |
 |-------|---------------------------|------|------|------|------|------|------|
-| **MuRIL v2 (default)** | **0.738** [0.681, 0.781] | 0.741 | 0.782 | 0.669 | 0.760 | ~47 s | ~0.75 GB |
-| MuRIL v1 (fallback, `ONNX_MODEL=muril`) | 0.714 [0.659, 0.759] | 0.673 | 0.816 | 0.641 | 0.726 | ~47 s | ~0.75 GB |
-| MiniLM (fallback, `ONNX_MODEL=minilm`) | 0.702 [0.642, 0.748] | 0.614 | 0.788 | 0.650 | 0.755 | ~11 s | ~0.7 GB |
-| Old app: ML ensemble + BiLSTM | 0.582 [0.524, 0.631] | 0.526 | 0.651 | 0.548 | 0.603 | ~3 s | ~1.3 GB |
+| **MuRIL v4 (default)** | **0.769** [0.715, 0.816] | 0.677 | 0.841 | 0.768 | 0.791 | ~50 s | ~0.75 GB |
+| MuRIL v2 (fallback, `ONNX_MODEL=muril_v2`) | 0.745 [0.690, 0.786] | 0.737 | 0.793 | 0.683 | 0.768 | ~50 s | ~0.75 GB |
+| MiniLM (fallback, `ONNX_MODEL=minilm`) | 0.706 [0.644, 0.752] | 0.657 | 0.759 | 0.651 | 0.757 | ~11 s | ~0.7 GB |
+| Old app: ML ensemble + BiLSTM | 0.585 [0.526, 0.633] | 0.526 | 0.651 | 0.559 | 0.603 | ~3 s | ~1.3 GB |
 
-- **The transformers beat the old app by a clear margin** (v1 and MiniLM: +0.12 to +0.13; the paired-bootstrap CIs exclude zero).
-- **MuRIL v2** is MuRIL v1 retrained with about 8,700 relabelled Romanized Hindi (Hinglish) tweets from SemEval-2020. Its gain over v1 (+0.024) is small and not statistically proven (paired CI [−0.020, +0.067]), and it dipped slightly on Nepali-English mix (−0.035, within noise).
-- **MuRIL v1 and MiniLM are close overall** (difference +0.012, within the CI). MuRIL was chosen over MiniLM because it is ahead on Romanized Nepali in every measurement: training validation 0.76 vs 0.72, gold-dev and gold-test.
+- **The transformers beat the old app by a clear margin** (+0.12 to +0.18). In the earlier paired tests, the CIs for MiniLM and MuRIL v1 against the old app excluded zero, and v4 is further ahead.
+- **MuRIL v4** is MuRIL v2 plus three things: one round of pre-training on about 74,000 unlabelled YouTube comments, the 150 most common emojis added to its vocabulary (MuRIL had none, so every emoji was unknown to it), and 2,000 newly labelled YouTube comments.
+  - **It makes about 15 % fewer errors on gold** (98 vs 115 on dev + test) and reads emojis: it fixes 10 of v2's 12 emoji-carried mistakes.
+  - **The overall gain over v2 (+0.024) is not statistically confirmed.** v4 is better in 87 % of paired-bootstrap resamples; our bar for "clearly better" is 90 %. Romanized Hindi (+0.085) and Nepali-English mix (+0.048) are up. **Romanized Nepali is slightly lower** (−0.061 on test, −0.068 on dev, both within noise).
+  - **v3 became over-positive and was not used.** It was the same as v4 except that the new comments counted twice in training. It called too many neutral comments positive (35 such errors vs 16 for v2), especially in Romanized Nepali. Counting the new comments once (v4) fixed most of it: 29 such errors, and 20 positive-called-neutral errors vs v2's 46.
 - **MiniLM** is about four times faster, so use it when speed matters more.
 - **Devanagari-only comments** are still skipped.
 
-The server's model is set by `ONNX_MODEL` in `backend/.env` (default `muril_v2,muril,minilm`: the first that loads is used; if none loads, the old models are used). The comment-count picker defaults to 1,000 comments, which takes about 24 s with MuRIL.
+The server's model is set by `ONNX_MODEL` in `backend/.env` (default `muril_v4,muril_v2,minilm`: the first that loads is used; if none loads, the old models are used). The comment-count picker defaults to 1,000 comments, which takes about 24 s with MuRIL.
 
 ---
 
