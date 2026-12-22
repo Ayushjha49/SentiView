@@ -252,7 +252,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
     - 56 old training rows were relabelled to guide v0.6 by hand, out of 282 keyword candidates. Gold was not touched.
     - 1,800 new labels: 1,500 Romanized Nepali comments where v2 and v4 disagree or v4 is unsure, and 300 emoji-only comments. Second-pass kappa 0.90 (same annotator).
     - Trainset: `stage4_new_include_semeval_r06_v3_v5_f1.csv`, new rows once.
-    - 30 spot-check items are waiting for the owner.
+    - Owner spot-check of 30: 10 wrong (8 sentiment, 2 language only), applied in the trainset.
     - Colab steps: `docs/COLAB_STAGE4.md` (MuRIL v5). Details: `reports/v5_prep.md`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).

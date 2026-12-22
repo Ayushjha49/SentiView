@@ -109,14 +109,14 @@ v3 leaned too far towards Positive (`reports/muril_v3_vs_v2.md`, `reports/v3_pos
 
 ## MuRIL v5 (v4's recipe + 1,800 new labels + old labels revised to guide v0.6)
 v5 trains exactly like v4. It reuses v3's DAPT encoder, the 150 emoji tokens and 3 epochs, and every new row appears once. Only the data file changes:
-- 1,782 new labels: 1,500 hard Romanized Nepali comments and 300 emoji-only comments, minus 18 mixed.
+- 1,781 new labels: 1,500 hard Romanized Nepali comments and 300 emoji-only comments, minus 19 mixed, including your 10 spot-check corrections.
 - 55 old rows relabelled to guide v0.6.
 
 `reports/v5_prep.md` has the details. Use the same Drive folder, `MyDrive/SentiView/stage4_semeval`. v5 writes only to `models/muril_v5/`.
 
 1. **Check Drive first.** `stage4_semeval/dapt_v3/` must still hold `final/` and `done.flag`. If it is gone, set `DAPT_FROM = None`: DAPT then runs again into `dapt_v5/`. Then `dapt.py` and `dapt_corpus.txt` must also be on Drive.
 2. **Upload this 1 file to `MyDrive/SentiView/stage4_semeval`:**
-   - `data/train/stage4_new_include_semeval_r06_v3_v5_f1.csv` (about 7.0 MB): 52,026 train rows and 5,784 val rows. Rebuild it with `venv/bin/python scripts/train/build_trainset.py --semeval --old-v06 --v3pool --v5pool`.
+   - `data/train/stage4_new_include_semeval_r06_v3_v5_f1.csv` (about 7.0 MB): 52,025 train rows and 5,784 val rows. Rebuild it with `venv/bin/python scripts/train/build_trainset.py --semeval --old-v06 --v3pool --v5pool`.
 
    These are already on Drive from v4 and unchanged, so do not upload them again: `stage4_finetune.ipynb` (it already has `DAPT_FROM`), `finetune.py` and `emoji_tokens.json`.
 3. **Open the notebook from that folder** and set cell 4 to exactly this:

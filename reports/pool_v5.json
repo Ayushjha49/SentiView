@@ -129,13 +129,17 @@
   },
   "final_labels": {
     "changes": {
-      "owner_spotcheck_corrected": 0
+      "owner_spotcheck_corrected": 10
     },
     "sentiment": {
-      "positive": 983,
-      "neutral": 542,
-      "negative": 257,
-      "mixed": 18
+      "positive": 986,
+      "neutral": 537,
+      "negative": 258,
+      "mixed": 19
     }
+  },
+  "owner_spotcheck": {
+    "checked": 30,
+    "wrong": 10
   }
 }

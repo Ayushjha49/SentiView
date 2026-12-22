@@ -68,12 +68,20 @@ The old training rows were labelled before `docs/LABELING_GUIDE.md` v0.6. `scrip
   - File: `data/relabel/v5_spotcheck_items.jsonl`
   - Open it with `venv/bin/python labeling/label_server.py --mode spotcheck --items data/relabel/v5_spotcheck_items.jsonl --out data/relabel/v5_spotcheck_owner.jsonl`
   - Your "wrong" verdicts replace the label when the trainset is rebuilt.
+  - **Result (2026-12-23):** 10 of 30 were marked wrong. The backup of your answers before the fix is `data/relabel/v5_spotcheck_owner.backup_20261223.jsonl`.
+    - 8 had a sentiment change:
+      - 4 became positive (from neutral 2, negative 1, mixed 1)
+      - 2 neutral→negative
+      - 2 became mixed (dropped from training)
+    - 2 were language-only changes (ne_rom→ne_en_mix, ne_rom→ne_dev). 2 of the sentiment changes also changed the language.
+    - The emoji-only items had 2 of 10 wrong.
+    - One answer (an emoji-only-plus-text Nepali item) was missing from the session. It was added at your request as Positive, ne_rom. That matches the first-pass label, so it counts as correct.
 
 ## 3. v5 trainset
 `venv/bin/python scripts/train/build_trainset.py --semeval --old-v06 --v3pool --v5pool` writes `data/train/stage4_new_include_semeval_r06_v3_v5_f1.csv`.
 
-- **Size:** 52,026 train rows and 5,784 val rows. For comparison, v4 had 50,408 and 5,604.
-- **New rows:** 1,782 v5 rows (the 1,800 minus 18 mixed): 1,608 in train and 174 in val.
+- **Size:** 52,025 train rows and 5,784 val rows (after your corrections). For comparison, v4 had 50,408 and 5,604.
+- **New rows:** 1,781 v5 rows (the 1,800 minus 19 mixed, after your corrections): 1,591 in train and 190 in val.
   - Each appears once in train; nothing is repeated (`v3_repeat` = 1).
   - The v3 rows are also once each, as in v4.
 - **Validation split:** it is re-drawn with the same seed, so v5's validation rows are not v4's. Compare v5 and v4 on gold only.
