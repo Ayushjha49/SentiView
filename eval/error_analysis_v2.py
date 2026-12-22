@@ -3,7 +3,7 @@ error_analysis_v2.py: error analysis of MuRIL v2 (serve file) on gold-dev + gold
 emoji check of v2's tokenizer. No retraining.
 
     venv/bin/python -m eval.error_analysis_v2 [--examples PATH]
-    venv/bin/python -m eval.error_analysis_v2 --compare muril_v3    # re-check against a newer model
+    venv/bin/python -m eval.error_analysis_v2 --compare muril_v4    # re-check against a newer model
 
 Inputs
   data/gold/preds_s4_muril_v2_serve_{dev,test}.csv  (eval/muril_v2_gold.py)
@@ -22,7 +22,7 @@ through the server's normalise() first. "Glued" = a whitespace-separated word th
 an emoji and a letter: BertPreTokenizer does not split emojis off, so WordPiece turns the
 whole word (letters included) into one [UNK].
 
---compare DIR (e.g. muril_v3, scored first by eval/muril_v2_gold.py --new DIR) adds, on the same
+--compare DIR (e.g. muril_v4, scored first by eval/muril_v2_gold.py --new DIR) adds, on the same
 scored rows: the confusion counts of both models (neutral->positive and positive->neutral, overall
 and per language, to see whether the newer model became over-positive), what the newer model does
 on each of v2's hand-assigned error types (fixed / still wrong), the newer model's new errors
@@ -261,7 +261,7 @@ def main():
 
     ap = argparse.ArgumentParser()
     ap.add_argument('--examples', help='local file for example comments (not for git)')
-    ap.add_argument('--compare', help='newer model folder under models/stage4, e.g. muril_v3')
+    ap.add_argument('--compare', help='newer model folder under models/stage4, e.g. muril_v4')
     args = ap.parse_args()
 
     gold = {json.loads(line)['item_id']: json.loads(line) for line in GOLD.open()}

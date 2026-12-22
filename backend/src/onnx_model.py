@@ -21,6 +21,14 @@ training rows: clean() below (URLs, @mentions, "#", a leading RT and a trailing
 This class is the single implementation used by both the server and the gold
 scorer (eval/onnx_predict.py), so gold scores match what users get.
 
+Emoji-only comments (no letter or digit left after clean()) are labelled from a
+small lexicon instead of the model (emoji_only_label below), following
+docs/LABELING_GUIDE.md rules 5 and 7: hearts, love and praise emojis and 🙏 =
+positive, laughter alone (😂 🤣) = neutral, anger/dislike (😡 🤬 👎) = negative.
+A comment mixing groups, or holding any emoji not in the lexicon, goes to the
+model. No training row or gold item is emoji-only, so the model never learnt
+these: v4 called a lone 💜 neutral and a lone ❤ positive.
+
 Batch size 1 by default: the int8 model quantizes activations per batch, so
 with batch > 1 a comment's scores depend on which comments share its batch
 (about 2 % of labels changed with batch 32 on the pilot). With batch 1 every
@@ -72,6 +80,30 @@ _EMOJI = re.compile(f'({EMOJI_PATTERN})')
 _EMOJI_RUN = re.compile(f'({EMOJI_PATTERN})(?:\\s*\\1){{3,}}')
 
 
+# Emoji-only lexicon (docs/LABELING_GUIDE.md rule 5: label an emoji-only comment when its
+# meaning is clear). Keys are stored without skin tones or variation selectors, as clean() leaves them.
+EMOJI_LEXICON = {
+    'positive': '❤ ♥ ❣ 💕 💖 💗 💓 💞 💘 💝 💜 💙 💚 💛 🧡 🤍 🩷 🩵 🫶 😍 🥰 😘 🔥 👏 👍 🙏',
+    'neutral': '😂 🤣',
+    'negative': '😡 🤬 👎',
+}
+EMOJI_LEXICON_PROBA = 0.9  # probability given to the lexicon label (the rest split evenly)
+_EMOJI_LABEL = {_EMOJI_MODIFIERS.sub('', e): lab for lab, es in EMOJI_LEXICON.items() for e in es.split()}
+
+
+def emoji_only_label(text: str) -> Optional[str]:
+    """Lexicon label for a comment that is only emojis (plus punctuation/space) after clean(),
+    else None: letters or digits, no emoji, an emoji not in the lexicon, or emojis from
+    two groups (mixed signals) all leave the comment to the model."""
+    s = clean(text)
+    if not s or any(ch.isalnum() for ch in s):
+        return None
+    found = {_EMOJI_LABEL.get(e) for e in _EMOJI.findall(s)}
+    if len(found) != 1 or None in found:
+        return None
+    return found.pop()
+
+
 def space_emoji(text: str) -> str:
     s = _EMOJI_MODIFIERS.sub('', text)
     s = _EMOJI_RUN.sub(lambda m: m.group(1) * 3, s)
@@ -108,7 +140,12 @@ class OnnxSentimentModel:
     """Loads one model folder; `proba(texts)` returns (N, 3) in LABELS order."""
 
     def __init__(
-        self, model_dir: Path, threads: int = 2, batch_size: int = 1, model_file: Optional[str] = None
+        self,
+        model_dir: Path,
+        threads: int = 2,
+        batch_size: int = 1,
+        model_file: Optional[str] = None,
+        emoji_lexicon: bool = True,
     ):
         import onnxruntime as ort
         from tokenizers import Tokenizer
@@ -138,6 +175,7 @@ class OnnxSentimentModel:
         self._col = [labels.index(lab) for lab in LABELS]
         self.max_length = int(meta.get('max_length', 128))
         self.batch_size = batch_size
+        self.emoji_lexicon = emoji_lexicon
 
         self.tok = Tokenizer.from_file(str(tok_path))
         self.tok.no_padding()
@@ -160,13 +198,22 @@ class OnnxSentimentModel:
         logger.info(f'[ONNX] loaded {self.name}/{self.file} ({self.size_mb} MB, {threads} threads)')
 
     def proba(self, texts: Sequence[str]) -> np.ndarray:
-        """Probabilities in LABELS order. Batches are sorted by length (less padding)."""
+        """Probabilities in LABELS order. Batches are sorted by length (less padding).
+        Emoji-only comments with a clear lexicon label get EMOJI_LEXICON_PROBA for it and
+        skip the model (emoji_lexicon=True, the default)."""
+        lex = [emoji_only_label(t) if self.emoji_lexicon else None for t in texts]
         texts: List[str] = [normalise(t) for t in texts]
         out = np.zeros((len(texts), len(LABELS)), dtype=np.float32)
-        if not texts:
+        rest = (1 - EMOJI_LEXICON_PROBA) / (len(LABELS) - 1)
+        for i, lab in enumerate(lex):
+            if lab:
+                out[i] = rest
+                out[i, LABELS.index(lab)] = EMOJI_LEXICON_PROBA
+        todo = [i for i, lab in enumerate(lex) if not lab]
+        if not todo:
             return out
-        order = np.argsort([len(t) for t in texts], kind='stable')
-        for i in range(0, len(texts), self.batch_size):
+        order = np.array(todo)[np.argsort([len(texts[i]) for i in todo], kind='stable')]
+        for i in range(0, len(order), self.batch_size):
             idx = order[i : i + self.batch_size]
             enc = self.tok.encode_batch([texts[j] for j in idx])
             feed = {

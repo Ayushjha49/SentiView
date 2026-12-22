@@ -3,14 +3,15 @@ v3_positive_bias.py: option A for MuRIL v3's positive lean, no retraining. A bia
 v3's positive logit (negative = stricter), tuned only on v3's own held-out validation rows that
 are YouTube comments; then tuned v3 is scored against v2 on gold-dev and gold-test.
 
-    venv/bin/python -m eval.v3_positive_bias [--boot 1000]
-    venv/bin/python -m eval.v3_positive_bias --model muril_v4 \
-        --val data/train/stage4_new_include_semeval_v3_f1.csv          # same method for v4
+    venv/bin/python -m eval.v3_positive_bias [--boot 1000]              # v4 (the default model)
+    venv/bin/python -m eval.v3_positive_bias --model muril_vN --val data/train/<its trainset>.csv
 
 --model/--val run the same procedure for another model folder, tuned on that model's own
-held-out val split (v3 and v4 share the same val rows).
+held-out val split. The default is v4; v3 (models/stage4/muril_v3, trainset
+stage4_new_include_semeval_v3x2_f1.csv) was deleted after v4 replaced it, and its results stay in
+reports/v3_positive_bias_2026-12-22.json. v3 and v4 share the same 5,604 val rows.
 
-Tuning data: data/train/stage4_new_include_semeval_v3x2_f1.csv, split=val, source != semeval
+Tuning data: data/train/stage4_new_include_semeval_v3_f1.csv, split=val, source != semeval
 (the college YouTube set, the v3 pool and the gold-era pool; the SemEval tweets are left out),
 the same choice as eval/v2_serving_tweaks.py. Gold is never used for tuning.
 
@@ -54,7 +55,7 @@ sys.path.insert(0, str(ROOT / 'backend'))
 from src.lang_markers import guess_language  # noqa: E402
 from src.onnx_model import LABELS, OnnxSentimentModel  # noqa: E402
 
-VAL = ROOT / 'data' / 'train' / 'stage4_new_include_semeval_v3x2_f1.csv'
+VAL = ROOT / 'data' / 'train' / 'stage4_new_include_semeval_v3_f1.csv'
 GRID = np.round(np.arange(-2.0, 0.5001, 0.05), 2)
 POS = LABELS.index('positive')
 MIN_GAIN_NE = 0.005
@@ -96,7 +97,7 @@ def confusion(y, pred):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--boot', type=int, default=1000)
-    ap.add_argument('--model', default='muril_v3', help='model folder under models/stage4')
+    ap.add_argument('--model', default='muril_v4', help='model folder under models/stage4')
     ap.add_argument('--val', default=str(VAL), help="the model's trainset (its val split is used)")
     args = ap.parse_args()
     VAL_ = Path(args.val)

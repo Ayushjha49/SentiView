@@ -3,8 +3,8 @@ muril_v2_gold.py: MuRIL v2 (trained with the relabelled SemEval Hinglish tweets)
 MuRIL v1 (the app's default), each as served (serve_file in its onnx_meta.json).
 
     venv/bin/python -m eval.muril_v2_gold [--boot 1000] [--no-bench]
-    venv/bin/python -m eval.muril_v2_gold --old muril_v2 --new muril_v3 \
-        --new-val data/train/stage4_new_include_semeval_v3x2_f1.csv      # v3 vs v2
+    venv/bin/python -m eval.muril_v2_gold --old muril_v2 --new muril_v4 \
+        --new-val data/train/stage4_new_include_semeval_v3_f1.csv --rule v3   # v4 vs v2
 
 The defaults compare v2 (new) with v1 (old); --old/--new/--new-val run the same comparison for
 any two model folders, the new model's agreement being measured on its own held-out val split.
@@ -56,7 +56,7 @@ V2_DATA = ROOT / 'data' / 'train' / 'stage4_new_include_semeval_f1.csv'
 
 
 def short(d):
-    """Model folder -> short name: muril -> v1, muril_v3 -> v3."""
+    """Model folder -> short name: muril -> v1, muril_v4 -> v4."""
     return d.rsplit('_', 1)[1] if '_' in d else 'v1'
 
 

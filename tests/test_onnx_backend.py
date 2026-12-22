@@ -16,7 +16,7 @@ pytest.importorskip('tokenizers')
 
 import predictor as P
 from src import config
-from src.onnx_model import OnnxSentimentModel, normalise, resolve_model_dir
+from src.onnx_model import OnnxSentimentModel, emoji_only_label, normalise, resolve_model_dir
 
 VOCAB = {'<pad>': 0, '<unk>': 1, 'good': 2, 'bad': 3, 'meh': 4}
 # Model output order deliberately differs from predictor.LABELS.
@@ -92,6 +92,61 @@ def test_padding_uses_the_tokenizers_pad_token(tiny_dir):
 
 def test_empty_input(tiny_dir):
     assert OnnxSentimentModel(tiny_dir, threads=1).proba([]).shape == (0, 3)
+
+
+# ── Emoji-only lexicon (docs/LABELING_GUIDE.md rules 5 and 7) ────────────────
+@pytest.mark.parametrize(
+    'text, label',
+    [
+        ('❤️', 'positive'),  # variation selector dropped
+        ('💜💜💜', 'positive'),
+        ('💙 💚 💛 🧡', 'positive'),
+        ('😍🥰🔥👏👍🏽', 'positive'),  # skin tone dropped
+        ('🙏🙏', 'positive'),
+        ('😂😂😂', 'neutral'),  # laughter alone is Neutral (rule 7)
+        ('🤣', 'neutral'),
+        ('😡🤬👎', 'negative'),
+        ('❤️ !!!', 'positive'),  # punctuation does not count
+        ('@someone 💜', 'positive'),  # clean() removes the mention, as for the model
+    ],
+)
+def test_emoji_only_lexicon_labels(text, label):
+    assert emoji_only_label(text) == label
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        '😂❤',  # mixed signals
+        '👍👎',
+        '😊',  # not in the lexicon
+        '💔',
+        '❤ 😊',  # one unknown emoji is enough
+        'love it ❤',  # letters
+        '💜 7',  # digits
+        '!!!',  # no emoji
+        '',
+        '❤ नमस्ते',  # letters in any script
+    ],
+)
+def test_emoji_only_lexicon_leaves_the_rest_to_the_model(text):
+    assert emoji_only_label(text) is None
+
+
+def test_proba_uses_the_lexicon_only_for_emoji_only_rows(tiny_dir):
+    m = OnnxSentimentModel(tiny_dir, threads=1)
+    texts = ['bad', '💜💜', 'good', '😂', '😡', '😊', 'meh ❤']
+    p = m.proba(texts)
+    labels = [P.SentimentPredictor.LABELS[i] for i in p.argmax(axis=1)]
+    assert labels[:5] == ['negative', 'positive', 'positive', 'neutral', 'negative']
+    np.testing.assert_allclose(p.sum(axis=1), 1.0, rtol=1e-5)
+    np.testing.assert_allclose(p[1], [0.05, 0.05, 0.9], atol=1e-6)
+    # Rows the lexicon does not take are exactly the model's output.
+    off = OnnxSentimentModel(tiny_dir, threads=1, emoji_lexicon=False)
+    for i in (0, 2, 5, 6):
+        np.testing.assert_allclose(p[i], off.proba([texts[i]])[0], atol=1e-6)
+    assert off.proba(['💜💜'])[0].argmax() != 2  # without the lexicon the tiny model never says positive
+    assert m.proba(['💜', '😂']).shape == (2, 3)  # every row from the lexicon: the model is not run
 
 
 def test_falls_back_to_fp32_file(tmp_path):
