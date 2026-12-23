@@ -29,6 +29,17 @@ test('only MuRIL v4 is the dark main bar', () => {
   )
 })
 
+test('test-set note matches the README: automated passes, disagreements and spot-check by hand', () => {
+  assert.match(
+    SCORE_NOTE,
+    /labeled in two automated passes\. A person settled every disagreement by hand and spot-checked a sample of the rest\./,
+  )
+  assert.match(
+    README,
+    /labeled in two automated passes\. I settled every disagreement by hand and spot-checked a sample of the rest\./,
+  )
+})
+
 test('bars use a 0 to 1 scale', () => {
   assert.equal(scoreWidth(0.769), '76.9%')
   assert.equal(scoreWidth(0), '0%')
