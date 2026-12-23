@@ -733,7 +733,7 @@ export default function Home() {
 
         {state === 'results' && result && (
           <main id="main">
-            <ResultsDashboard result={result} onReset={handleReset} />
+            <ResultsDashboard result={result} onReset={handleReset} apiBase={API_BASE} />
           </main>
         )}
       </div>

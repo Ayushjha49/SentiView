@@ -9,13 +9,12 @@
     "lint": "next lint --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "node --test lib/youtube.test.mjs lib/jobs.test.mjs lib/models.test.mjs"
+    "test": "node --test lib/youtube.test.mjs lib/jobs.test.mjs lib/models.test.mjs lib/results.test.mjs"
   },
   "dependencies": {
     "next": "^14.2.0",
     "react": "^18.3.0",
-    "react-dom": "^18.3.0",
-    "recharts": "^2.12.0"
+    "react-dom": "^18.3.0"
   },
   "devDependencies": {
     "autoprefixer": "^10.4.19",

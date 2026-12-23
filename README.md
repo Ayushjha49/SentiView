@@ -19,7 +19,7 @@ Works well on comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas h
 - **Backend** — FastAPI + Python
 - **Models** — MuRIL fine-tuned for sentiment (default) and multilingual MiniLM (faster), both 8-bit ONNX (onnxruntime; no PyTorch or TensorFlow at serving time)
 - **Old baseline (not served)** — ML ensemble (scikit-learn, XGBoost, TF-IDF) + BiLSTM + Attention (TensorFlow/Keras), kept for evaluation only
-- **Frontend** — Next.js 14 + Tailwind CSS + Recharts
+- **Frontend** — Next.js 14 + Tailwind CSS
 - **Data source** — YouTube Data API v3
 
 ---
