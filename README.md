@@ -33,11 +33,13 @@ It is built for comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas
 
 ## My part
 
-This started as a college team project. I later rebuilt it and now maintain it. The later work:
+The first version, with the ML ensemble and BiLSTM, was a college team project. I rebuilt it on my own: everything listed below is my solo work.
 - **A labeled test set:** 662 YouTube comments, labeled in two automated passes. I settled every disagreement by hand and spot-checked a sample of the rest. The model scores are measured on its 437 Latin-script test comments.
 - **The MuRIL and MiniLM models:** fine-tuned for sentiment, compressed to 8-bit, and served on CPU. They replaced the original machine-learning ensemble and BiLSTM.
 - **Live progress:** each analysis runs as a background job that streams its progress to the page and can be canceled.
 - **The new interface:** the current landing and results pages.
+
+The original comment dataset was put together by the team: some rows were labeled by hand, others by a model, and some Nepali comments were generated rather than collected ([docs/DATA_CARD.md](docs/DATA_CARD.md)). The current training data builds on part of it: about 40,800 of MuRIL v4's 50,408 training rows are comments from that dataset, relabeled for this project.
 
 ---
 
