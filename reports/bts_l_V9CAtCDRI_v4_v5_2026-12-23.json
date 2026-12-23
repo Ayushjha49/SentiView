@@ -1,0 +1,96 @@
+{
+ "date": "2026-12-23",
+ "note": "500 comments fetched once (order relevance, server settings), the same comments analysed with each model through SentimentPredictor.analyze_video; counts only, no comment text. from_emoji_lexicon = analysed comments labelled by emoji_only_label, not the model.",
+ "video": "l_V9CAtCDRI",
+ "fetched": 500,
+ "models": {
+  "muril_v4": {
+   "file": "model.w8_a8_e8.onnx",
+   "model_used": "transformer:muril_v4",
+   "analyzed": 481,
+   "skipped": {
+    "empty_from_api": 15,
+    "spam": 0,
+    "devanagari": 1,
+    "other_script": 0,
+    "no_usable_text": 3
+   },
+   "verdict": "positive",
+   "strength": "clear",
+   "margin_pp": 90.6,
+   "counts": {
+    "positive": 457,
+    "neutral": 21,
+    "negative": 3
+   },
+   "distribution": {
+    "negative": 0.6,
+    "neutral": 4.4,
+    "positive": 95.0
+   },
+   "from_emoji_lexicon": 341,
+   "by_language": {
+    "en": {
+     "neutral": 3,
+     "positive": 68,
+     "negative": 1
+    },
+    "hi_rom": {
+     "neutral": 10,
+     "positive": 21,
+     "negative": 2
+    },
+    "unknown": {
+     "positive": 368,
+     "neutral": 8
+    }
+   }
+  },
+  "muril_v5": {
+   "file": "model.w8_a8_e8.onnx",
+   "model_used": "transformer:muril_v5",
+   "analyzed": 481,
+   "skipped": {
+    "empty_from_api": 15,
+    "spam": 0,
+    "devanagari": 1,
+    "other_script": 0,
+    "no_usable_text": 3
+   },
+   "verdict": "positive",
+   "strength": "clear",
+   "margin_pp": 94.2,
+   "counts": {
+    "positive": 466,
+    "neutral": 13,
+    "negative": 2
+   },
+   "distribution": {
+    "negative": 0.4,
+    "neutral": 2.7,
+    "positive": 96.9
+   },
+   "from_emoji_lexicon": 341,
+   "by_language": {
+    "en": {
+     "neutral": 1,
+     "positive": 70,
+     "negative": 1
+    },
+    "hi_rom": {
+     "neutral": 10,
+     "positive": 22,
+     "negative": 1
+    },
+    "unknown": {
+     "positive": 374,
+     "neutral": 2
+    }
+   }
+  }
+ },
+ "changes_muril_v4_to_muril_v5": {
+  "neutral->positive": 9,
+  "negative->neutral": 1
+ }
+}
