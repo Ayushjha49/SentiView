@@ -1,0 +1,29 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { GOLD_TEST_SIZE, LIMITATIONS, SCORES, SCORE_NOTE, scoreWidth } from './landing.mjs'
+
+const README = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
+
+test('scores match the README gold-test table', () => {
+  const row = (start) => README.split('\n').find((l) => l.startsWith(start)) || ''
+  assert.match(row('| **MuRIL v4 (default)**'), /\*\*0\.769\*\*/)
+  assert.match(row('| MiniLM'), /\| 0\.706 /)
+  assert.match(row('| Old app: ML ensemble'), /\| 0\.585 /)
+  assert.deepEqual(
+    SCORES.map((s) => s.score),
+    [0.585, 0.706, 0.769],
+  )
+  assert.match(README, new RegExp(`${GOLD_TEST_SIZE} Latin-script YouTube comments`))
+})
+
+test('score text says macro-F1, never "% accurate"', () => {
+  assert.match(SCORE_NOTE, /macro-F1 \(0 to 1, higher is better\)/)
+  assert.doesNotMatch(SCORE_NOTE + LIMITATIONS.join(' '), /accura/i)
+})
+
+test('bars use a 0 to 1 scale', () => {
+  assert.equal(scoreWidth(0.769), '76.9%')
+  assert.equal(scoreWidth(0), '0%')
+  assert.equal(scoreWidth(1.4), '100%')
+})

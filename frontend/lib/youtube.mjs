@@ -46,3 +46,14 @@ export function checkUrl(input) {
       'This doesn’t look like a YouTube video link. Paste a link like youtube.com/watch?v=… or youtu.be/…',
   }
 }
+
+export const EMPTY_LINK_MESSAGE = 'Paste a YouTube link first.'
+
+/** Why Analyze cannot start yet (null when the link is fine). Analyze always looks
+ *  active; clicking it with an empty or wrong link shows this message instead. */
+export function submitProblem(input) {
+  const check = checkUrl(input)
+  if (check.state === 'valid') return null
+  if (check.state === 'empty') return EMPTY_LINK_MESSAGE
+  return `${EMPTY_LINK_MESSAGE} ${check.message}`
+}

@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { extractVideoId, checkUrl } from './youtube.mjs'
+import { extractVideoId, checkUrl, submitProblem } from './youtube.mjs'
 
 const cases = JSON.parse(
   readFileSync(new URL('../../tests/fixtures/url_cases.json', import.meta.url), 'utf8'),
@@ -20,4 +20,14 @@ test('checkUrl gives a plain-language state', () => {
   assert.equal(checkUrl('').state, 'empty')
   assert.equal(checkUrl('https://youtu.be/dQw4w9WgXcQ').state, 'valid')
   assert.equal(checkUrl('hello').state, 'invalid')
+})
+
+test('submitProblem: empty or wrong links get a clear message, valid ones none', () => {
+  assert.equal(submitProblem(''), 'Paste a YouTube link first.')
+  assert.equal(submitProblem('   '), 'Paste a YouTube link first.')
+  assert.match(
+    submitProblem('hello'),
+    /^Paste a YouTube link first\. This doesn’t look like a YouTube video link/,
+  )
+  assert.equal(submitProblem('https://youtu.be/dQw4w9WgXcQ'), null)
 })

@@ -7,8 +7,8 @@ export const DEFAULT_COUNT = 1000
 // Top comments: YouTube shares only about 1,200 per video. Latest: up to the
 // backend's MAX_COMMENTS (20,000).
 export const SAMPLE_LIMITS = {
-  relevance: { min: 100, max: 1200, presets: [200, 500, 1000, 1200] },
-  time: { min: 100, max: 20000, presets: [1000, 5000, 10000, 20000] },
+  relevance: { min: 100, max: 1200 },
+  time: { min: 100, max: 20000 },
 }
 
 const limitsFor = (order) => SAMPLE_LIMITS[order] || SAMPLE_LIMITS.relevance
@@ -22,7 +22,8 @@ export function clampCount(value, order) {
   return Math.min(max, Math.max(min, Math.round(n / STEP) * STEP))
 }
 
-/* Switching sample type keeps the number if the new type allows it, else its maximum. */
+/* Switching sample type keeps the number if the new type allows it, else its maximum.
+   (Top -> Latest therefore always keeps the number: every Top count is allowed.) */
 export function countForType(count, order) {
   const { min, max } = limitsFor(order)
   if (count > max) return max

@@ -4,9 +4,7 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        serif: ['Cormorant Garamond', 'Garamond', 'Georgia', 'Times New Roman', 'serif'],
         sans: ['Plus Jakarta Sans', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Cascadia Code', 'Fira Code', 'monospace'],
       },
       colors: {
         cream: '#F4F3ED',

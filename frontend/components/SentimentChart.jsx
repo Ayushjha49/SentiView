@@ -29,7 +29,7 @@ function HBar({ label, value, color, bg, delay }) {
           {label}
         </div>
         <div
-          className="font-mono"
+          className="tabular"
           style={{ fontSize: 14, fontWeight: 700, color: 'var(--ink)', letterSpacing: '-0.02em' }}
         >
           {value.toFixed(1)}%

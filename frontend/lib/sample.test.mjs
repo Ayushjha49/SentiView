@@ -13,8 +13,6 @@ import {
 test('slider limits: Latest 100 to 20,000, Top 100 to 1,200, default 1,000', () => {
   assert.deepEqual([SAMPLE_LIMITS.time.min, SAMPLE_LIMITS.time.max], [100, 20000])
   assert.deepEqual([SAMPLE_LIMITS.relevance.min, SAMPLE_LIMITS.relevance.max], [100, 1200])
-  assert.deepEqual(SAMPLE_LIMITS.time.presets, [1000, 5000, 10000, 20000])
-  assert.deepEqual(SAMPLE_LIMITS.relevance.presets, [200, 500, 1000, 1200])
   assert.equal(DEFAULT_COUNT, 1000)
 })
 
@@ -36,6 +34,10 @@ test('switching type keeps the number if allowed, otherwise the maximum', () => 
   assert.equal(countForType(5000, 'relevance'), 1200)
   assert.equal(countForType(1200, 'time'), 1200)
   assert.equal(countForType(20000, 'time'), 20000)
+  // "Switch to Latest" keeps every number Top allows.
+  for (let n = SAMPLE_LIMITS.relevance.min; n <= SAMPLE_LIMITS.relevance.max; n += 100) {
+    assert.equal(countForType(n, 'time'), n)
+  }
 })
 
 test('time estimates in plain words', () => {

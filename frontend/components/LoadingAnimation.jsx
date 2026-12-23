@@ -89,15 +89,15 @@ function StepRow({ label, detail, status, isLast }) {
           flex: 1,
           fontSize: 13.5,
           fontWeight: done ? 600 : active ? 500 : 400,
-          color: done ? '#0F172A' : active ? '#475569' : '#CBD5E1',
+          color: done ? '#0F172A' : active ? '#334155' : 'var(--ink-subtle)',
           transition: 'color 0.3s, font-weight 0.2s',
         }}
       >
         {label}
         {detail && (
           <span
-            className="font-mono"
-            style={{ display: 'block', fontSize: 11.5, color: '#6B7280', fontWeight: 400 }}
+            className="tabular"
+            style={{ display: 'block', fontSize: 12, color: 'var(--ink-subtle)', fontWeight: 400 }}
           >
             {detail}
           </span>
@@ -151,22 +151,22 @@ export default function LoadingAnimation({ progress, elapsed, onCancel, cancelli
         />
 
         {/* Heading */}
-        <h2
-          className="font-serif"
+        <h1
           style={{
-            fontSize: 26,
-            fontStyle: 'italic',
+            fontSize: 24,
+            fontWeight: 800,
+            letterSpacing: '-0.02em',
             color: '#0F172A',
             marginBottom: 6,
             lineHeight: 1.2,
           }}
         >
           Analyzing comments…
-        </h2>
+        </h1>
         <p
           style={{
             fontSize: 13.5,
-            color: '#6B7280',
+            color: 'var(--ink-subtle)',
             marginBottom: 22,
             lineHeight: 1.55,
             overflow: 'hidden',
@@ -211,7 +211,7 @@ export default function LoadingAnimation({ progress, elapsed, onCancel, cancelli
         </div>
 
         {/* Elapsed + cancel */}
-        <p className="font-mono" style={{ fontSize: 12, color: '#6B7280', marginBottom: 14 }}>
+        <p className="tabular" style={{ fontSize: 12.5, color: 'var(--ink-subtle)', marginBottom: 14 }}>
           {elapsed}s elapsed
         </p>
         {onCancel && (

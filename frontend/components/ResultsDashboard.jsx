@@ -16,24 +16,25 @@ import {
   summarySentence,
 } from '../lib/results.mjs'
 
+// color is the verdict word on bg: darker shades so it reaches 4.5:1.
 const SC = {
   positive: {
     label: 'Positive',
-    color: '#059669',
+    color: '#047857',
     bg: '#ECFDF5',
     border: '#A7F3D0',
     textDark: '#065F46',
   },
   negative: {
     label: 'Negative',
-    color: '#DC2626',
+    color: '#B91C1C',
     bg: '#FEF2F2',
     border: '#FECACA',
     textDark: '#7F1D1D',
   },
   neutral: {
     label: 'Neutral',
-    color: '#D97706',
+    color: '#B45309',
     bg: '#FFFBEB',
     border: '#FDE68A',
     textDark: '#78350F',
@@ -170,12 +171,11 @@ function VerdictHero({ result }) {
             {cfg.label}
           </div>
           <div
-            className="font-mono"
             style={{
-              fontSize: 12,
+              fontSize: 12.5,
+              fontWeight: 600,
               color: cfg.textDark,
               marginTop: 6,
-              opacity: 0.85,
             }}
           >
             {strengthText}
@@ -318,7 +318,7 @@ export default function ResultsDashboard({ result, onReset, apiBase }) {
         <button className="btn-primary" onClick={onReset} style={{ padding: '14px 32px', fontSize: 14 }}>
           ← Analyze another video
         </button>
-        <p className="font-mono" style={{ fontSize: 11.5, color: 'var(--ink-subtle)', marginTop: 14 }}>
+        <p style={{ fontSize: 12.5, color: 'var(--ink-subtle)', marginTop: 14 }}>
           Model: {modelLabel(result)}
         </p>
       </div>

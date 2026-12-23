@@ -1,8 +1,7 @@
 /* ═══════════════════════════════════════════════════
-   pages/index.js — SentiView · YouTube Sentiment AI
-   Warm cream editorial theme. Stage 7a: plain-language landing,
-   example videos, top/latest sample choice, URL check as you type,
-   accessibility and 360 px layout.
+   pages/index.js — SentiView landing, loading and results screens.
+   Cream and navy, Plus Jakarta Sans. A short form (link, example videos,
+   Top/Latest, model, how many), then "How it works"; footer on every screen.
    ═══════════════════════════════════════════════════ */
 
 import { useState, useEffect, useRef } from 'react'
@@ -10,7 +9,8 @@ import Head from 'next/head'
 import LoadingAnimation from '../components/LoadingAnimation'
 import ResultsDashboard from '../components/ResultsDashboard'
 import EXAMPLES from '../lib/examples'
-import { checkUrl } from '../lib/youtube.mjs'
+import { checkUrl, submitProblem } from '../lib/youtube.mjs'
+import { LIMITATIONS, README_URL, REPO_URL, SCORES, SCORE_NOTE, STEPS, scoreWidth } from '../lib/landing.mjs'
 import { followJob, initialProgress, reduceProgress } from '../lib/jobs.mjs'
 import { DEFAULT_MODEL, modelOptions, validModel } from '../lib/models.mjs'
 import { DEFAULT_COUNT, SAMPLE_LIMITS, STEP, clampCount, countForType, estimateText } from '../lib/sample.mjs'
@@ -21,79 +21,68 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 function Logo() {
   return (
     <>
-      <span
-        aria-hidden="true"
-        style={{
-          width: 34,
-          height: 34,
-          borderRadius: 10,
-          background: '#0F172A',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="white">
-          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z" />
+      <span className="logo-mark" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="white">
+          <path d="M8 5.5v13l11-6.5z" />
         </svg>
       </span>
       <span style={{ display: 'block', textAlign: 'left' }}>
-        <span
-          style={{
-            display: 'block',
-            fontSize: 15,
-            fontWeight: 800,
-            letterSpacing: '-0.028em',
-            color: '#0F172A',
-            lineHeight: 1.2,
-            fontFamily: "'Plus Jakarta Sans', sans-serif",
-          }}
-        >
-          SentiView
-        </span>
-        <span
-          className="font-mono"
-          style={{ display: 'block', fontSize: 10, color: 'var(--ink-subtle)', letterSpacing: '0.06em' }}
-        >
-          YouTube comment mood
-        </span>
+        <span className="logo-name">SentiView</span>
+        <span className="logo-tagline">YouTube comment mood</span>
       </span>
     </>
   )
 }
 
-function Topbar({ onReset, inResults }) {
-  const logoStyle = { display: 'flex', alignItems: 'center', gap: 10, userSelect: 'none' }
+function GitHubLink({ className = 'nav-link' }) {
+  return (
+    <a className={className} href={REPO_URL} target="_blank" rel="noopener noreferrer">
+      GitHub<span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  )
+}
+
+function Topbar({ onReset, inResults, onLanding }) {
   return (
     <header className="topbar">
       <div className="topbar-inner">
         {inResults ? (
-          <button
-            className="btn-ghost"
-            onClick={onReset}
-            style={logoStyle}
-            aria-label="SentiView — back to search"
-          >
+          <button className="btn-ghost logo" onClick={onReset} aria-label="SentiView, back to search">
             <Logo />
           </button>
         ) : (
-          <div style={logoStyle}>
+          <div className="logo">
             <Logo />
           </div>
         )}
 
-        {inResults && (
-          <button
-            className="btn-ghost"
-            onClick={onReset}
-            style={{ fontSize: 13, color: 'var(--ink-subtle)', fontWeight: 600, padding: '8px 4px' }}
-          >
-            <span aria-hidden="true">←</span> New search
-          </button>
-        )}
+        <nav aria-label="Site" className="nav">
+          {inResults && (
+            <button className="btn-ghost nav-link" onClick={onReset}>
+              <span aria-hidden="true">←</span> New search
+            </button>
+          )}
+          {onLanding && (
+            <a className="nav-link" href="#how-it-works">
+              How it works
+            </a>
+          )}
+          <GitHubLink />
+        </nav>
       </div>
     </header>
+  )
+}
+
+/* ─── Footer (every screen) ──────────────────────── */
+function SiteFooter() {
+  return (
+    <footer className="site-footer">
+      <p>Started as a college team project. Rebuilt and maintained by Ayush Jha.</p>
+      <p>
+        <GitHubLink className="footer-link" /> <span aria-hidden="true">·</span> Not affiliated with YouTube.
+      </p>
+    </footer>
   )
 }
 
@@ -104,8 +93,8 @@ function ErrorBanner({ message, onDismiss }) {
       role="alert"
       style={{
         width: '100%',
-        maxWidth: 630,
-        marginBottom: 16,
+        maxWidth: 680,
+        marginBottom: 14,
         background: '#FEF2F2',
         border: '1px solid #FECACA',
         borderRadius: 14,
@@ -144,23 +133,68 @@ function ErrorBanner({ message, onDismiss }) {
 
 /* ─── Sample options ─────────────────────────────── */
 // Two sample types (PLAN decision BE-15, option B). YouTube only returns about
-// 1,200 "most relevant" comments; Latest goes up to 20,000. Limits, quick picks
-// and the time estimate live in lib/sample.mjs. Default 1,000 comments.
+// 1,200 "most relevant" comments; Latest goes up to 20,000. Limits and the time
+// estimate live in lib/sample.mjs. Default 1,000 comments.
 const SAMPLE_TYPES = [
-  { id: 'relevance', title: 'Top comments', sub: 'The ones YouTube shows first. Up to ~1,200.' },
-  { id: 'time', title: 'Latest comments', sub: 'Newest first. Up to 20,000.' },
+  { id: 'relevance', title: 'Top', help: 'The comments YouTube shows first.' },
+  { id: 'time', title: 'Latest', help: 'The newest comments first.' },
 ]
 
 const fmt = (n) => n.toLocaleString('en-US')
 
-const PLAIN_TAGS = ['Free, no sign-up'] // other facts are in the subtitle
+/* A compact two-option control: radio inputs styled as a segmented row. The
+   selected option has a dark border, a light tint and a check mark. */
+function Choice({ legend, name, options, value, onChange, help }) {
+  const helpId = `${name}-help`
+  return (
+    <fieldset className="choice">
+      <legend className="label-caps">{legend}</legend>
+      <div className="choice-row">
+        {options.map((opt) => (
+          <label
+            key={opt.id}
+            className={`choice-opt${value === opt.id ? ' is-on' : ''}${opt.disabled ? ' is-off' : ''}`}
+            title={opt.note || undefined}
+          >
+            <input
+              type="radio"
+              name={name}
+              value={opt.id}
+              checked={value === opt.id}
+              disabled={opt.disabled}
+              onChange={() => onChange(opt.id)}
+              aria-describedby={helpId}
+              className="sr-only"
+            />
+            <svg className="choice-check" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+              <path
+                d="M3 7.4l2.6 2.6L11 4.4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {opt.title}
+          </label>
+        ))}
+      </div>
+      <p id={helpId} className="choice-help">
+        {help}
+      </p>
+    </fieldset>
+  )
+}
 
 /* ─── Search form card ───────────────────────────── */
 function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrder, maxN, setMaxN }) {
   const [url, setUrl] = useState('')
   const [touched, setTouched] = useState(false) // show "invalid" only after a pause or blur
+  const [problem, setProblem] = useState('') // shown after clicking Analyze with a bad link
   const [typed, setTyped] = useState(String(maxN)) // number box text; corrected on blur
   const inputRef = useRef(null)
+  const sliderRef = useRef(null)
 
   useEffect(() => {
     const t = setTimeout(() => inputRef.current?.focus(), 300)
@@ -169,6 +203,7 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
 
   // Don't flag a link as wrong while it is still being typed.
   useEffect(() => {
+    setProblem('')
     if (!url) {
       setTouched(false)
       return
@@ -178,13 +213,12 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
   }, [url])
 
   const check = checkUrl(url)
-  const isValid = check.state === 'valid'
-  const showMsg = check.state === 'valid' || (check.state === 'invalid' && touched)
   const limits = SAMPLE_LIMITS[order] || SAMPLE_LIMITS.relevance
   const estimate = estimateText(maxN, model)
-  const modelName = models.find((m) => m.id === model)?.label || ''
+  const modelOpt = models.find((m) => m.id === model)
+  const sampleOpt = SAMPLE_TYPES.find((t) => t.id === order) || SAMPLE_TYPES[0]
 
-  // Slider, quick picks and type changes update the number box.
+  // Slider and type changes update the number box.
   useEffect(() => setTyped(String(maxN)), [maxN])
 
   // While typing, follow the slider only for numbers that are already valid;
@@ -203,18 +237,26 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
 
   const submit = (e) => {
     e?.preventDefault()
-    if (!isValid) {
+    if (loading) return
+    const why = submitProblem(url)
+    if (why) {
+      setProblem(why)
       setTouched(true)
       inputRef.current?.focus()
       return
     }
-    if (loading) return
     onSubmit({ url: url.trim(), model, max_comments: commitTyped(), order })
   }
 
-  const pickSample = (type) => {
-    setOrder(type.id)
-    setMaxN(countForType(clampCount(typed, order), type.id))
+  const pickSample = (id) => {
+    setOrder(id)
+    setMaxN(countForType(clampCount(typed, order), id))
+  }
+
+  // Only on request: Top -> Latest, same number, focus on the slider.
+  const switchToLatest = () => {
+    pickSample('time')
+    setTimeout(() => sliderRef.current?.focus(), 0)
   }
 
   const pickExample = (ex) => {
@@ -223,15 +265,18 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
     inputRef.current?.focus()
   }
 
+  const showBad = Boolean(problem) || (check.state === 'invalid' && touched)
+  const msg = problem
+    ? { tone: 'bad', text: problem }
+    : check.state === 'valid'
+      ? { tone: 'good', text: check.message }
+      : check.state === 'invalid' && touched
+        ? { tone: 'bad', text: check.message }
+        : { tone: 'hint', text: 'Works with youtube.com, youtu.be, Shorts and live links.' }
+
   return (
-    <form
-      className="card anim-u3"
-      style={{ width: '100%', maxWidth: 630, overflow: 'hidden' }}
-      onSubmit={submit}
-      noValidate
-      aria-label="Analyze a YouTube video"
-    >
-      <div className="form-pad">
+    <div className="form-wrap anim-u2">
+      <form className="card search-card" onSubmit={submit} noValidate aria-label="Analyze a YouTube video">
         <label htmlFor="video-url" className="field-label">
           YouTube video link
         </label>
@@ -267,59 +312,31 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
               onChange={(e) => setUrl(e.target.value)}
               onBlur={() => url && setTouched(true)}
               placeholder="https://youtube.com/watch?v=..."
-              aria-invalid={check.state === 'invalid' && touched ? 'true' : 'false'}
+              aria-invalid={showBad ? 'true' : 'false'}
               aria-describedby="video-url-msg"
               style={{
                 paddingRight: url ? 40 : 14,
-                borderColor: check.state === 'invalid' && touched ? 'var(--negative)' : undefined,
+                borderColor: showBad ? 'var(--negative)' : undefined,
               }}
             />
             {url && (
               <button
                 type="button"
-                className="btn-ghost"
+                className="btn-ghost clear-btn"
                 onClick={() => {
                   setUrl('')
                   inputRef.current?.focus()
                 }}
                 aria-label="Clear link"
-                style={{
-                  position: 'absolute',
-                  right: 6,
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--ink-subtle)',
-                  fontSize: 18,
-                  lineHeight: 1,
-                  padding: '6px 8px',
-                }}
               >
                 <span aria-hidden="true">×</span>
               </button>
             )}
           </div>
 
-          <button
-            type="submit"
-            className="btn-primary analyze-btn"
-            disabled={loading || check.state === 'invalid' || !url.trim()}
-          >
+          <button type="submit" className="btn-primary analyze-btn" disabled={loading}>
             {loading ? (
-              <>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 14,
-                    height: 14,
-                    border: '2px solid rgba(255,255,255,0.3)',
-                    borderTopColor: '#fff',
-                    borderRadius: '50%',
-                    display: 'inline-block',
-                    animation: 'sv-spin 0.7s linear infinite',
-                  }}
-                />
-                Analyzing
-              </>
+              'Analyzing…'
             ) : (
               <>
                 Analyze <span aria-hidden="true">→</span>
@@ -328,23 +345,10 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
           </button>
         </div>
 
-        {/* As-you-type URL check */}
-        <p
-          id="video-url-msg"
-          className="url-msg"
-          aria-live="polite"
-          style={{ color: check.state === 'valid' ? 'var(--positive-text)' : 'var(--negative-text)' }}
-        >
-          {showMsg ? (
-            <>
-              <span aria-hidden="true">{check.state === 'valid' ? '✓ ' : '! '}</span>
-              {check.message}
-            </>
-          ) : (
-            <span style={{ color: 'var(--ink-subtle)' }}>
-              Works with youtube.com, youtu.be, Shorts and live links.
-            </span>
-          )}
+        {/* URL check: as you type, and after clicking Analyze */}
+        <p id="video-url-msg" className={`url-msg is-${msg.tone}`} aria-live="polite">
+          {msg.tone !== 'hint' && <span aria-hidden="true">{msg.tone === 'good' ? '✓ ' : '! '}</span>}
+          {msg.text}
         </p>
 
         {/* Example videos */}
@@ -366,72 +370,39 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
           ))}
         </div>
 
-        {/* Sample type */}
-        <fieldset className="opt-group">
-          <legend className="label-caps">Which comments?</legend>
-          <div className="sample-row">
-            {SAMPLE_TYPES.map((type) => (
-              <label key={type.id} className={`sample-card${order === type.id ? ' is-on' : ''}`}>
-                <input
-                  type="radio"
-                  name="sample-type"
-                  value={type.id}
-                  checked={order === type.id}
-                  onChange={() => pickSample(type)}
-                  className="sr-only"
-                />
-                <span className="sample-title">{type.title}</span>
-                <span className="sample-sub">{type.sub}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {/* Model: always visible */}
-        <fieldset className="opt-group">
-          <legend className="label-caps">Model</legend>
-          <div className="model-row">
-            {models.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={model === opt.id}
-                className={`model-btn${model === opt.id ? ' is-on' : ''}`}
-                disabled={opt.disabled}
-                title={opt.note || undefined}
-                onClick={() => setModel(opt.id)}
-              >
-                <span className="model-name">{opt.label}</span>
-                <span className="model-sub">{opt.note || opt.sub}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {/* Which comments + model, side by side on desktop */}
+        <div className="choice-grid">
+          <Choice
+            legend="Which comments?"
+            name="sample-type"
+            options={SAMPLE_TYPES}
+            value={order}
+            onChange={pickSample}
+            help={sampleOpt.help}
+          />
+          <Choice
+            legend="Model"
+            name="model"
+            options={models.map((m) => ({ ...m, title: m.label }))}
+            value={model}
+            onChange={setModel}
+            help={modelOpt?.note || modelOpt?.sub || ''}
+          />
+        </div>
 
         {/* How many: slider and number box stay in sync */}
-        <fieldset className="opt-group">
-          <legend className="label-caps">How many comments?</legend>
-          <div className="count-row">
-            <label htmlFor="count-slider" className="sr-only">
-              Number of comments to analyze
+        <div className="count-group">
+          <div className="count-head">
+            <label htmlFor="count-slider" className="label-caps">
+              How many comments?
             </label>
-            <input
-              id="count-slider"
-              type="range"
-              min={limits.min}
-              max={limits.max}
-              step={STEP}
-              value={maxN}
-              onChange={(e) => setMaxN(Number(e.target.value))}
-              aria-valuetext={`${fmt(maxN)} comments`}
-              aria-describedby="count-estimate"
-            />
             <label className="count-box">
               <span className="sr-only">
                 Number of comments, {fmt(limits.min)} to {fmt(limits.max)}
               </span>
               <input
                 type="number"
+                className="tabular"
                 inputMode="numeric"
                 min={limits.min}
                 max={limits.max}
@@ -443,43 +414,100 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
               />
             </label>
           </div>
-          <div className="chip-row" role="group" aria-label="Quick picks" style={{ marginTop: 10 }}>
-            {limits.presets.map((n) => (
-              <button
-                key={n}
-                type="button"
-                className={`chip${maxN === n ? ' is-on' : ''}`}
-                aria-pressed={maxN === n}
-                onClick={() => setMaxN(n)}
-              >
-                {fmt(n)}
-              </button>
-            ))}
+          <input
+            id="count-slider"
+            ref={sliderRef}
+            type="range"
+            min={limits.min}
+            max={limits.max}
+            step={STEP}
+            value={maxN}
+            onChange={(e) => setMaxN(Number(e.target.value))}
+            aria-valuetext={`${fmt(maxN)} comments`}
+            aria-describedby="count-estimate"
+          />
+          <div className="range-ends tabular" aria-hidden="true">
+            <span>{fmt(limits.min)}</span>
+            <span>{fmt(limits.max)}</span>
           </div>
-          <p id="count-estimate" className="opt-note count-estimate" aria-live="polite">
+          <p id="count-estimate" className="count-estimate tabular" aria-live="polite">
             {estimate.time}
-            {modelName ? ` with ${modelName}` : ''}.{estimate.hint ? ` ${estimate.hint}` : ''}
+            {modelOpt ? ` with ${modelOpt.label}` : ''}.{estimate.hint ? ` ${estimate.hint}` : ''}
           </p>
-          {order === 'relevance' && (
-            <p className="opt-note">
-              YouTube only shares about 1,200 top comments. Choose Latest for up to 20,000.
+          {order === 'relevance' ? (
+            <p className="count-note">
+              YouTube only shares about 1,200 top comments.{' '}
+              <button type="button" className="link-btn" onClick={switchToLatest}>
+                Switch to Latest for up to 20,000
+              </button>
+            </p>
+          ) : (
+            <p className="count-note">
+              Tip: sort the results by Most liked to see the most popular of these comments.
             </p>
           )}
-        </fieldset>
-      </div>
+        </div>
+      </form>
+      <p className="form-foot">Free, no sign-up</p>
+    </div>
+  )
+}
 
-      {/* Footer strip */}
-      <div className="input-footer" style={{ marginTop: 14 }}>
-        <ul className="tag-row">
-          {PLAIN_TAGS.map((tag) => (
-            <li key={tag} className="tag">
-              <span aria-hidden="true" className="tag-dot" />
-              {tag}
-            </li>
-          ))}
-        </ul>
+/* ─── How it works (below the form) ──────────────── */
+function HowItWorks() {
+  return (
+    <section id="how-it-works" className="how" aria-labelledby="how-heading">
+      <h2 id="how-heading" className="how-title">
+        How it works
+      </h2>
+      <ol className="how-steps">
+        {STEPS.map((step, i) => (
+          <li key={step.title}>
+            <span className="how-num" aria-hidden="true">
+              {i + 1}
+            </span>
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+          </li>
+        ))}
+      </ol>
+
+      <div className="how-cols">
+        <section className="card how-card" aria-labelledby="scores-heading">
+          <h3 id="scores-heading">How good is it?</h3>
+          <ul className="score-list">
+            {SCORES.map((s) => (
+              <li key={s.name}>
+                <span className="score-name">{s.name}</span>
+                <span className="score-track" aria-hidden="true">
+                  <span className="score-fill" style={{ width: scoreWidth(s.score) }} />
+                </span>
+                <span className="score-value tabular">{s.score.toFixed(3)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="score-scale tabular" aria-hidden="true">
+            <span>0</span>
+            <span>1</span>
+          </div>
+          <p className="how-note">{SCORE_NOTE}</p>
+        </section>
+
+        <section className="card how-card" aria-labelledby="limits-heading">
+          <h3 id="limits-heading">What it can’t do yet</h3>
+          <ul className="limit-list">
+            {LIMITATIONS.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <p className="how-note">
+            <a href={README_URL} target="_blank" rel="noopener noreferrer" className="text-link">
+              Read the full results<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </p>
+        </section>
       </div>
-    </form>
+    </section>
   )
 }
 
@@ -487,46 +515,18 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
 function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
   return (
     <main id="main" className="hero">
-      <h1
-        className="font-serif hero-title anim-u1"
-        style={{
-          fontSize: 'clamp(28px, 4.2vw, 50px)',
-          lineHeight: 1.14,
-          color: '#0F172A',
-          textAlign: 'center',
-          marginBottom: 14,
-          fontStyle: 'italic',
-          maxWidth: 780,
-          letterSpacing: '-0.015em',
-          fontWeight: 500,
-        }}
-      >
-        Vibe Check: A Deep Dive into{' '}
-        <em style={{ color: 'var(--positive-text)', fontStyle: 'italic' }}>YouTube Audience Sentiment</em>
-      </h1>
+      <div className="hero-top">
+        <h1 className="hero-title anim-u1">See how viewers feel about a YouTube video</h1>
+        <p className="hero-sub anim-u1">
+          Paste a link and SentiView sorts the comments into positive, negative and neutral. Works with
+          English, plus Nepali and Hindi typed in English letters.
+        </p>
 
-      <p className="hero-sub anim-u2">
-        Paste a YouTube link and see how viewers feel about the video. SentiView reads the comments and sorts
-        each one into <strong>positive</strong>, <strong>negative</strong> or <strong>neutral</strong> — in
-        English, Nepali, Hindi, and mixed comments like Hinglish or{' '}
-        <span style={{ whiteSpace: 'nowrap' }}>Nepali-English</span>.
-      </p>
+        {error && <ErrorBanner message={error} onDismiss={onDismissError} />}
 
-      <ol className="how-it-works anim-u2" aria-label="How it works">
-        <li>
-          <span aria-hidden="true">1</span> Paste a link
-        </li>
-        <li>
-          <span aria-hidden="true">2</span> We fetch the comments
-        </li>
-        <li>
-          <span aria-hidden="true">3</span> See the mood breakdown
-        </li>
-      </ol>
-
-      {error && <ErrorBanner message={error} onDismiss={onDismissError} />}
-
-      <SearchForm onSubmit={onSubmit} loading={loading} {...formProps} />
+        <SearchForm onSubmit={onSubmit} loading={loading} {...formProps} />
+      </div>
+      <HowItWorks />
     </main>
   )
 }
@@ -654,19 +654,19 @@ export default function Home() {
         <title>SentiView — YouTube Comment Sentiment</title>
         <meta
           name="description"
-          content="Paste a YouTube link and see how viewers feel: each comment is sorted into positive, negative or neutral. Works with English, Nepali, Hindi and mixed-language comments."
+          content="See how viewers feel about a YouTube video. Paste a link and SentiView sorts the comments into positive, negative and neutral, in English and in Nepali and Hindi typed in English letters."
         />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/favicon.ico" />
+        <link rel="icon" href="/icon.svg" type="image/svg+xml" />
       </Head>
 
-      <div style={{ background: '#F5EDE3', minHeight: '100vh' }}>
+      <div className="page">
         <a href="#main" className="skip-link">
           Skip to main content
         </a>
 
         {/* Fixed topbar */}
-        <Topbar onReset={handleReset} inResults={state === 'results'} />
+        <Topbar onReset={handleReset} inResults={state === 'results'} onLanding={state === 'idle'} />
 
         {/* Pages */}
         {state === 'idle' && (
@@ -704,6 +704,8 @@ export default function Home() {
             <ResultsDashboard result={result} onReset={handleReset} apiBase={API_BASE} />
           </main>
         )}
+
+        <SiteFooter />
       </div>
     </>
   )
