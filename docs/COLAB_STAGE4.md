@@ -108,6 +108,8 @@ v3 leaned too far towards Positive (`reports/muril_v3_vs_v2.md`, `reports/v3_pos
 7. **Bring back:** download `model.onnx`, `tokenizer.json`, `onnx_meta.json`, `metrics.json` and `train.log` from `models/muril_v4/` into `models/stage4/muril_v4/` on the Mac. Then run `scripts/train/quantize.py`, `scripts/train/quant_check.py --write-meta`, and `eval/muril_v2_gold.py --old muril_v2 --new muril_v4 --new-val data/train/stage4_new_include_semeval_v3_f1.csv --rule v3`.
 
 ## MuRIL v5 (v4's recipe + 1,800 new labels + all labels revised to guide v0.7)
+*Done 2026-12-23. v5 scored below v4 and was not kept. The local folder is deleted, and the results are in `reports/muril_v5_vs_v4.md`.*
+
 v5 trains exactly like v4. It reuses v3's DAPT encoder, the 150 emoji tokens and 3 epochs, and every new row appears once. Only the data file changes:
 - 1,781 new labels: 1,500 hard Romanized Nepali comments and 300 emoji-only comments, minus 19 mixed, including your spot-check answers.
 - 55 old rows relabelled to guide v0.6.

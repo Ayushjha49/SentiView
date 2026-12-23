@@ -57,8 +57,8 @@ Works well on comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas h
 
 **1. Clone and install**
 ```bash
-git clone <your-repo>
-cd youtube-sentiment
+git clone https://github.com/Ayushjha49/SentiView.git
+cd SentiView
 
 python -m venv venv
 source venv/bin/activate
@@ -115,12 +115,22 @@ Scored on the **gold-test** split of the hand-checked gold set: 437 Latin-script
 - **MuRIL v4** is MuRIL v2 plus three things: one round of pre-training on about 74,000 unlabelled YouTube comments, the 150 most common emojis added to its vocabulary (MuRIL had none, so every emoji was unknown to it), and 2,000 newly labelled YouTube comments.
   - **It makes about 15 % fewer errors on gold** (98 vs 115 on dev + test) and reads emojis: it fixes 10 of v2's 12 emoji-carried mistakes.
   - **The overall gain over v2 (+0.024) is not statistically confirmed.** v4 is better in 87 % of paired-bootstrap resamples; our bar for "clearly better" is 90 %. Romanized Hindi (+0.085) and Nepali-English mix (+0.048) are up. **Romanized Nepali is slightly lower** (−0.061 on test, −0.068 on dev, both within noise).
-  - **v3 became over-positive and was not used.** It was the same as v4 except that the new comments counted twice in training. It called too many neutral comments positive (35 such errors vs 16 for v2), especially in Romanized Nepali. Counting the new comments once (v4) fixed most of it: 29 such errors, and 20 positive-called-neutral errors vs v2's 46.
 - **MiniLM** is about four times faster, so use it when speed matters more.
 - **Emoji-only comments** (no letters or digits) are labelled from a small emoji list that follows the labelling guide, not by the model: hearts, love and praise emojis and 🙏 = positive, 😂 🤣 alone = neutral, 😡 🤬 👎 = negative. Mixed or unknown emojis still go to the model. No training or gold comment is emoji-only, so the model had never learnt them: a fan video full of lone 💜 came out neutral before this, and positive after. Gold scores are unchanged.
 - **Devanagari-only comments** are still skipped.
 
 The server's model is set by `ONNX_MODEL` in `backend/.env` (default `muril_v4,muril_v2,minilm`: the first that loads is used; if none loads, the old models are used). The comment-count picker defaults to 1,000 comments, which takes about 24 s with MuRIL.
+
+### What I tried
+
+Not every training round helped. All of these were scored on gold-test, as in the table above.
+
+- **v3: the new comments counted twice → over-positive.** It was v4's recipe with the 2,000 new YouTube labels repeated in training. It called too many neutral comments positive (35 such errors vs 16 for v2), and Romanized Nepali dropped. It scored 0.728 and was not used.
+- **v4: the same data counted once → fixed, and the current default.** It made 98 errors on gold, against v3's 114 and v2's 115 (details above).
+- **v5: more data and stricter labels → worse, especially on Romanized Hindi.** It added 1,781 labels (hard Romanized Nepali comments and emoji-only comments) and revised every training label to labelling guide v0.7. It scored 0.746 against v4's 0.769, which is no better than v2. Romanized Hindi fell by 0.094, and that drop is statistically clear. Romanized Nepali, the target of the round, rose only slightly (+0.027, within noise).
+  - **Likely cause:** the v0.7 mockery rule. A mocking comment without an explicit insult is now neutral, not negative. That rule moved 200 training labels from negative to neutral, 166 of them SemEval Hinglish tweets. v5's Romanized Hindi errors where a negative comment is called neutral went from 4 to 10.
+  - This has not been tested by retraining without that change.
+  - **v4 was kept.** Full results: `reports/muril_v5_vs_v4.md`.
 
 ---
 

@@ -263,6 +263,7 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
     - Trainset: `stage4_new_include_semeval_r07_v3_v5_f1.csv` (52,290 train / 5,811 val), new rows once. Older trainsets rebuild byte-identical.
     - Second spot-check of 30 unseen items (20 ne_rom, 10 emoji-only): 9 wrong at first. After the owner's fixes, 6 are wrong: 2 emoji slips and 1 language answer were corrected, and 🎉 🥳 were added to the love/praise emojis (guide and app lexicon). Applied in the trainset.
     - Colab steps: `docs/COLAB_STAGE4.md` (MuRIL v5). Details: `reports/v5_prep.md`.
+    - **Result (2026-12-23): v5 not kept.** Gold-test 0.746 vs v4 0.769 (P 0.11). Romanized Hindi was −0.094, with the paired CI below 0; Romanized Nepali was +0.027 (n.s.). The switch rule failed (a) and (b). Owner decision: keep v4 as the app model; model work is paused. `models/stage4/muril_v5` was deleted locally. Report: `reports/muril_v5_vs_v4.md`.
 - [ ] 4.7 **Learning curve** (after the full fine-tune): retrain the best model on `--frac 0.5` of the relabelled training part and compare with `1.0`.
   - Same seed and the same validation split; scored on gold-test with a paired bootstrap (`eval/paired.py`).
   - If going from 50 % to 100 % gains less than the CI, more labelling is not the bottleneck: stop relabelling and spend effort on the model or the data mix.
