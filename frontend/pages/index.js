@@ -13,6 +13,7 @@ import EXAMPLES from '../lib/examples'
 import { checkUrl } from '../lib/youtube.mjs'
 import { followJob, initialProgress, reduceProgress } from '../lib/jobs.mjs'
 import { DEFAULT_MODEL, modelOptions, validModel } from '../lib/models.mjs'
+import { DEFAULT_COUNT, SAMPLE_LIMITS, STEP, clampCount, countForType, estimateText } from '../lib/sample.mjs'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -143,29 +144,14 @@ function ErrorBanner({ message, onDismiss }) {
 
 /* ─── Sample options ─────────────────────────────── */
 // Two sample types (PLAN decision BE-15, option B). YouTube only returns about
-// 1,200 "most relevant" comments, so Top has smaller presets. Default 1,000
-// comments (owner decision 2026-12-18; about 20 s with the default MuRIL model).
+// 1,200 "most relevant" comments; Latest goes up to 20,000. Limits, quick picks
+// and the time estimate live in lib/sample.mjs. Default 1,000 comments.
 const SAMPLE_TYPES = [
-  {
-    id: 'relevance',
-    title: 'Top comments',
-    sub: 'The ones YouTube shows first. Up to ~1,200.',
-    presets: [200, 500, 1000, 1200],
-    default: 1000,
-  },
-  {
-    id: 'time',
-    title: 'Latest comments',
-    sub: 'Newest first. Up to 5,000.',
-    presets: [500, 1000, 2000, 5000],
-    default: 1000,
-  },
+  { id: 'relevance', title: 'Top comments', sub: 'The ones YouTube shows first. Up to ~1,200.' },
+  { id: 'time', title: 'Latest comments', sub: 'Newest first. Up to 20,000.' },
 ]
 
-const presetLabel = (type, n) =>
-  type.id === 'relevance' && n === type.presets[type.presets.length - 1]
-    ? `All (~${n.toLocaleString('en-US')})`
-    : n.toLocaleString('en-US')
+const fmt = (n) => n.toLocaleString('en-US')
 
 const PLAIN_TAGS = ['Free, no sign-up'] // other facts are in the subtitle
 
@@ -173,7 +159,7 @@ const PLAIN_TAGS = ['Free, no sign-up'] // other facts are in the subtitle
 function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrder, maxN, setMaxN }) {
   const [url, setUrl] = useState('')
   const [touched, setTouched] = useState(false) // show "invalid" only after a pause or blur
-  const [showAdv, setShowAdv] = useState(false)
+  const [typed, setTyped] = useState(String(maxN)) // number box text; corrected on blur
   const inputRef = useRef(null)
 
   useEffect(() => {
@@ -194,7 +180,26 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
   const check = checkUrl(url)
   const isValid = check.state === 'valid'
   const showMsg = check.state === 'valid' || (check.state === 'invalid' && touched)
-  const sample = SAMPLE_TYPES.find((t) => t.id === order) || SAMPLE_TYPES[0]
+  const limits = SAMPLE_LIMITS[order] || SAMPLE_LIMITS.relevance
+  const estimate = estimateText(maxN, model)
+  const modelName = models.find((m) => m.id === model)?.label || ''
+
+  // Slider, quick picks and type changes update the number box.
+  useEffect(() => setTyped(String(maxN)), [maxN])
+
+  // While typing, follow the slider only for numbers that are already valid;
+  // anything else is corrected on blur (or on submit).
+  const onType = (text) => {
+    setTyped(text)
+    const n = Number(text)
+    if (text.trim() !== '' && clampCount(n, order) === n) setMaxN(n)
+  }
+  const commitTyped = () => {
+    const n = clampCount(typed, order)
+    setMaxN(n)
+    setTyped(String(n))
+    return n
+  }
 
   const submit = (e) => {
     e?.preventDefault()
@@ -204,12 +209,12 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
       return
     }
     if (loading) return
-    onSubmit({ url: url.trim(), model, max_comments: maxN, order })
+    onSubmit({ url: url.trim(), model, max_comments: commitTyped(), order })
   }
 
   const pickSample = (type) => {
     setOrder(type.id)
-    if (!type.presets.includes(maxN)) setMaxN(type.default)
+    setMaxN(countForType(clampCount(typed, order), type.id))
   }
 
   const pickExample = (ex) => {
@@ -382,123 +387,86 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
           </div>
         </fieldset>
 
-        {/* How many */}
+        {/* Model: always visible */}
         <fieldset className="opt-group">
-          <legend className="label-caps">How many comments?</legend>
-          <div className="chip-row">
-            {sample.presets.map((n) => (
-              <label key={n} className={`chip${maxN === n ? ' is-on' : ''}`}>
-                <input
-                  type="radio"
-                  name="sample-size"
-                  value={n}
-                  checked={maxN === n}
-                  onChange={() => setMaxN(n)}
-                  className="sr-only"
-                />
-                {presetLabel(sample, n)}
-              </label>
+          <legend className="label-caps">Model</legend>
+          <div className="model-row">
+            {models.map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={model === opt.id}
+                className={`model-btn${model === opt.id ? ' is-on' : ''}`}
+                disabled={opt.disabled}
+                title={opt.note || undefined}
+                onClick={() => setModel(opt.id)}
+              >
+                <span className="model-name">{opt.label}</span>
+                <span className="model-sub">{opt.note || opt.sub}</span>
+              </button>
             ))}
           </div>
+        </fieldset>
+
+        {/* How many: slider and number box stay in sync */}
+        <fieldset className="opt-group">
+          <legend className="label-caps">How many comments?</legend>
+          <div className="count-row">
+            <label htmlFor="count-slider" className="sr-only">
+              Number of comments to analyze
+            </label>
+            <input
+              id="count-slider"
+              type="range"
+              min={limits.min}
+              max={limits.max}
+              step={STEP}
+              value={maxN}
+              onChange={(e) => setMaxN(Number(e.target.value))}
+              aria-valuetext={`${fmt(maxN)} comments`}
+              aria-describedby="count-estimate"
+            />
+            <label className="count-box">
+              <span className="sr-only">
+                Number of comments, {fmt(limits.min)} to {fmt(limits.max)}
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={limits.min}
+                max={limits.max}
+                step={STEP}
+                value={typed}
+                onChange={(e) => onType(e.target.value)}
+                onBlur={commitTyped}
+                aria-describedby="count-estimate"
+              />
+            </label>
+          </div>
+          <div className="chip-row" role="group" aria-label="Quick picks" style={{ marginTop: 10 }}>
+            {limits.presets.map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={`chip${maxN === n ? ' is-on' : ''}`}
+                aria-pressed={maxN === n}
+                onClick={() => setMaxN(n)}
+              >
+                {fmt(n)}
+              </button>
+            ))}
+          </div>
+          <p id="count-estimate" className="opt-note count-estimate" aria-live="polite">
+            {estimate.time}
+            {modelName ? ` with ${modelName}` : ''}.{estimate.hint ? ` ${estimate.hint}` : ''}
+          </p>
           {order === 'relevance' && (
             <p className="opt-note">
-              YouTube shares only about 1,200 top comments per video. For more, pick Latest comments.
+              YouTube only shares about 1,200 top comments. Choose Latest for up to 20,000.
             </p>
           )}
         </fieldset>
       </div>
-
-      {/* Advanced toggle */}
-      <div style={{ padding: '4px 20px 0' }}>
-        <button
-          type="button"
-          className="btn-ghost"
-          onClick={() => setShowAdv(!showAdv)}
-          aria-expanded={showAdv}
-          aria-controls="advanced-panel"
-          style={{ color: 'var(--ink-subtle)', fontSize: 12, fontWeight: 500, padding: '6px 0' }}
-        >
-          <svg
-            width="11"
-            height="11"
-            viewBox="0 0 11 11"
-            fill="none"
-            aria-hidden="true"
-            style={{
-              transform: showAdv ? 'rotate(180deg)' : 'none',
-              transition: 'transform 0.2s',
-            }}
-          >
-            <path
-              d="M2 4l3.5 3.5L9 4"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          Advanced options
-        </button>
-      </div>
-
-      {/* Advanced panel */}
-      {showAdv && (
-        <div
-          id="advanced-panel"
-          style={{
-            margin: '12px 20px 0',
-            padding: '16px 18px',
-            background: '#F8FAFC',
-            borderRadius: 12,
-            border: '1px solid #F1F5F9',
-          }}
-        >
-          {/* Model selector */}
-          <div>
-            <div className="label-caps" style={{ marginBottom: 9 }}>
-              Model
-            </div>
-            <div className="model-row" style={{ display: 'flex', gap: 8 }}>
-              {models.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={model === opt.id}
-                  className="model-btn"
-                  disabled={opt.disabled}
-                  title={opt.note || undefined}
-                  onClick={() => setModel(opt.id)}
-                  style={{
-                    border: `1.5px solid ${model === opt.id ? '#0F172A' : '#E2E8F0'}`,
-                    background: model === opt.id ? '#0F172A' : '#FFF',
-                    opacity: opt.disabled ? 0.55 : 1,
-                    cursor: opt.disabled ? 'not-allowed' : undefined,
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      color: model === opt.id ? '#FFF' : '#334155',
-                    }}
-                  >
-                    {opt.label}
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 10.5,
-                      marginTop: 1,
-                      color: model === opt.id ? 'rgba(255,255,255,0.5)' : '#94A3B8',
-                    }}
-                  >
-                    {opt.note || opt.sub}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Footer strip */}
       <div className="input-footer" style={{ marginTop: 14 }}>
@@ -578,7 +546,7 @@ export default function Home() {
   const [model, setModel] = useState(DEFAULT_MODEL) // lifted up — survives error remount
   const [health, setHealth] = useState(null) // GET /api/health: which models the server can run
   const [order, setOrder] = useState('relevance') // 'relevance' = top, 'time' = latest
-  const [maxN, setMaxN] = useState(1000) // lifted up — survives error remount
+  const [maxN, setMaxN] = useState(DEFAULT_COUNT) // lifted up — survives error remount
   const [elapsed, setElapsed] = useState(0)
   const [progress, setProgress] = useState(initialProgress(1000))
   const [cancelling, setCancelling] = useState(false)

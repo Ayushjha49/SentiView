@@ -266,10 +266,10 @@ STOP_MESSAGES = {
     'relevance_exhausted': (
         'YouTube returns only a limited number of "most relevant" comments '
         '({fetched:,} here) although this video has about {total:,} comments '
-        'including replies. To analyse more, use the latest comments instead.'
+        'including replies. To analyze more, use the latest comments instead.'
     ),
-    'fetch_timeout': 'Fetching stopped after the {timeout}s time limit; {fetched:,} comments were analysed.',
-    'consumer_timeout': 'Fetching stalled; only the {fetched:,} comments received so far were analysed.',
+    'fetch_timeout': 'Fetching stopped after the {timeout}s time limit; {fetched:,} comments were analyzed.',
+    'consumer_timeout': 'Fetching stalled; only the {fetched:,} comments received so far were analyzed.',
 }
 PARTIAL_REASONS = {'relevance_exhausted', 'fetch_timeout', 'consumer_timeout'}
 
@@ -323,6 +323,14 @@ def stop_message(status: Dict, metadata: Dict, fetch_timeout: int) -> Optional[s
     )
 
 
+PAGE_SIZE = 100  # commentThreads maxResults
+
+
+def page_buffer_size(max_comments: int) -> int:
+    """Pages needed to buffer a full run, plus 2 for an error and the end marker."""
+    return -(-max(int(max_comments), 1) // PAGE_SIZE) + 2
+
+
 @timing_decorator
 def fetch_comments_pipelined(
     video_id: str,
@@ -330,7 +338,7 @@ def fetch_comments_pipelined(
     max_comments: int = 500,
     order: str = 'relevance',
     fetch_timeout: int = 0,
-    queue_maxsize: int = 5,
+    queue_maxsize: Optional[int] = None,
 ) -> FetchJob:
     """
     Fetch video metadata (synchronously), then start fetching comment pages in
@@ -339,7 +347,11 @@ def fetch_comments_pipelined(
 
     fetch_timeout: stop after this many seconds (0 = no limit); the result
                    is then flagged partial ('fetch_timeout').
-    queue_maxsize: max pages buffered (backpressure).
+    queue_maxsize: max pages buffered. Default: the whole run (one page per
+                   100 comments, plus room for the end marker), so fetching
+                   never waits for the model and fetch time does not depend
+                   on model speed. A 20,000-comment run is 200 pages, about
+                   10 MB of comment dicts.
     """
     if not api_key:
         raise YouTubeAPIError('YouTube API key not set.', 503)
@@ -350,6 +362,8 @@ def fetch_comments_pipelined(
         f'{metadata["comment_count"]:,} total comments | order={order}'
     )
 
+    if queue_maxsize is None:
+        queue_maxsize = page_buffer_size(max_comments)
     job = FetchJob(metadata, queue_maxsize)
 
     def _worker():

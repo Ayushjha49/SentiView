@@ -245,6 +245,10 @@ Every AUDIT.md ID appears in exactly one stage (see the index at the end). Each 
     - Wired in on `stage-5-backend`: `ONNX_MODEL=muril,minilm`, tried in order.
     - The container measurement is deferred to deployment.
     - The comment limit is capped at 5,000 (`MAX_COMMENTS`; Latest presets 500 / 1,000 / 2,000 / 5,000). This replaces the 20,000 limit in 7.2 and BE-15.
+  - **Decision (owner, 2026-12-23): Latest comments go up to 20,000 again** (`MAX_COMMENTS=20000`, `FETCH_TIMEOUT_SECONDS=300`), chosen with a slider (Latest 100 to 20,000, Top 100 to 1,200, step 100, default 1,000) that shows a time estimate per model.
+    - The fetch buffer holds a whole run (one page per 100 comments), so fetching no longer waits for the model. Before, only 5 pages were buffered and the 120 s limit would have stopped a MuRIL run near 6,000 comments.
+    - Finished jobs keep at most 100,000 comment rows in all (`MAX_STORED_COMMENTS`; oldest first, never the newest), besides the 50-job limit.
+    - Measured on the M2 (20,000 latest comments, 17,823 analyzed, `max_reached`): MiniLM 95 s in all (fetch 72 s), peak RSS 892 MB; MuRIL v4 327 s in all (fetch 43 s), peak RSS 543 MB.
     - Disk cleanup: only the served files remain locally (plus MuRIL's `model.onnx`). XLM-R and the pilot are deleted; their scores are in `reports/`.
   - **Decision (owner, 2026-12-18, later): MuRIL v2** (v1 + relabelled SemEval Hinglish, same `w8_a8_e8` quantization) is the default: `ONNX_MODEL=muril_v2,muril,minilm`. Gold-test primary 0.738 vs 0.714 (not significant; Nepali-English mix −0.035); `reports/muril_v2_vs_v1.md`.
   - **Decision (owner, 2026-12-22): MuRIL v4** (v2 + DAPT on 74k unlabelled YouTube comments, 150 emoji tokens, 2,000 new YouTube labels once) is the default: `ONNX_MODEL=muril_v4,muril_v2,minilm`. Gold-test primary 0.769 vs v2 0.745 (P 0.87, just under the 0.9 bar of the pre-written rule, so not confirmed); 98 vs 115 errors on gold dev + test; Romanized Nepali −0.06 (n.s.). v3 (new rows ×2) was over-positive and rejected; a positive-logit bias did not help v3 or v4. `reports/muril_v4_vs_v2.md`.

@@ -5,7 +5,9 @@ No Redis, queue service or database: one server process, a small thread pool,
 and an in-memory store. Each job keeps the list of events it has emitted, so a
 Server-Sent Events client can (re)connect at any time and replay from the
 last event it saw (Last-Event-ID). Finished jobs and their per-comment results
-are kept for JOB_TTL_SECONDS, at most MAX_STORED_JOBS of them.
+are kept for JOB_TTL_SECONDS, at most MAX_STORED_JOBS of them and at most
+MAX_STORED_COMMENTS comment rows in all (oldest finished jobs go first; the
+most recently finished job is always kept).
 
 Job ids are random and unguessable: knowing an id is what lets a client read
 that job's results.
@@ -69,9 +71,16 @@ class Job:
 
 
 class JobStore:
-    def __init__(self, max_running: int = 2, ttl_s: int = 1800, max_stored: int = 50):
+    def __init__(
+        self,
+        max_running: int = 2,
+        ttl_s: int = 1800,
+        max_stored: int = 50,
+        max_stored_comments: int = 100_000,
+    ):
         self.max_running = max(1, max_running)
         self.ttl_s, self.max_stored = ttl_s, max_stored
+        self.max_stored_comments = max_stored_comments
         self._jobs: Dict[str, Job] = {}
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=self.max_running, thread_name_prefix='job')
@@ -82,6 +91,15 @@ class JobStore:
             del self._jobs[jid]
         finished = sorted((j for j in self._jobs.values() if j.finished), key=lambda j: j.finished_at)
         for j in finished[: max(0, len(self._jobs) - self.max_stored)]:
+            del self._jobs[j.id]
+        # Memory cap on stored comment rows: drop the oldest finished jobs, but
+        # never the most recently finished one (its user is about to read it).
+        finished = sorted((j for j in self._jobs.values() if j.finished), key=lambda j: j.finished_at)
+        total = sum(len(j.comments) for j in finished)
+        for j in finished[:-1]:
+            if total <= self.max_stored_comments:
+                break
+            total -= len(j.comments)
             del self._jobs[j.id]
 
     def _new(self) -> Job:
@@ -104,6 +122,8 @@ class JobStore:
             finally:
                 if not job.finished:  # work() must end with finish/fail/cancelled
                     job.fail(500, 'Internal server error')
+                with self._lock:  # apply the limits now, not at the next request
+                    self._cleanup()
 
         self._pool.submit(run)
         return job
@@ -114,6 +134,8 @@ class JobStore:
             self._cleanup()
             job = self._new()
         job.finish(result, comments)
+        with self._lock:
+            self._cleanup()
         return job
 
     def get(self, job_id: str) -> Optional[Job]:

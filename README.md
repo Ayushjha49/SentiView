@@ -172,6 +172,8 @@ comment_text,sentiment
   "model": "muril"
 }
 ```
+`max_comments` is clamped to 10 to `MAX_COMMENTS` (default 20,000). `order` is `"relevance"` (top comments; YouTube shares only about 1,200) or `"time"` (latest comments, up to 20,000). On an M2, 20,000 latest comments take about 1.5 minutes with MiniLM and about 5.5 minutes with MuRIL.
+
 `model` is `"muril"` (default; `"auto"` means the same) or `"minilm"`. The old values `ml`, `dl`, `ensemble` and `transformer` are rejected with HTTP 422. The response's `model_used` and `model_label` (e.g. `MuRIL v4`) name the model that ran.
 
 `GET /api/health` — status (`ok` or `degraded`), and which models are available and loaded (it does not load MiniLM to check)

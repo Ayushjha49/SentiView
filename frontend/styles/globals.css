@@ -332,16 +332,83 @@ body {
 }
 
 /* ── Model selector btn ───────────────────────────────────────── */
+.model-row {
+  display: flex;
+  gap: 8px;
+}
 .model-btn {
   flex: 1;
-  padding: 9px 12px;
+  display: block;
+  padding: 10px 13px;
+  border: 1.5px solid #e2e8f0;
   border-radius: 10px;
+  background: #fff;
   cursor: pointer;
   text-align: left;
   font-family: 'Plus Jakarta Sans', sans-serif;
   transition:
     border-color 0.15s,
     background 0.15s;
+}
+.model-btn:hover:not(:disabled) {
+  border-color: #94a3b8;
+}
+.model-btn.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+.model-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.model-name {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+.model-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--ink-subtle); /* >= 5.1:1 on white */
+}
+.model-btn.is-on .model-name {
+  color: #fff;
+}
+.model-btn.is-on .model-sub {
+  color: #cbd5e1; /* about 11:1 on the dark button */
+}
+
+/* ── Comment count: slider + number box ──────────────────────── */
+.count-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.count-row input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+.count-box input {
+  width: 96px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: right;
+}
+.count-box input:focus-visible {
+  border-color: var(--ink);
+}
+.count-estimate {
+  color: var(--ink-soft);
+  font-weight: 500;
 }
 
 /* ── Accessibility helpers ───────────────────────────────────── */
@@ -854,10 +921,14 @@ input[type='range'] {
   -webkit-appearance: none;
   width: 100%;
   height: 4px;
-  background: var(--line);
+  background: #cbd5e1; /* visible track on white */
   border-radius: 2px;
   cursor: pointer;
-  outline: none;
+  margin: 12px 0; /* taller touch target around the thin track */
+}
+input[type='range']:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 8px;
 }
 input[type='range']::-webkit-slider-thumb {
   -webkit-appearance: none;

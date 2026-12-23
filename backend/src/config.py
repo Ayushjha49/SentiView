@@ -24,9 +24,9 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── API ────────────────────────────────────────────────────────────────────
 YOUTUBE_API_KEY = os.getenv('YOUTUBE_API_KEY', '')
-MAX_COMMENTS = int(os.getenv('MAX_COMMENTS', '5000'))  # ~3.5 min with MuRIL at 2 threads
+MAX_COMMENTS = int(os.getenv('MAX_COMMENTS', '20000'))  # Latest comments; Top stops near 1,200 (YouTube)
 COMMENT_ORDER = os.getenv('COMMENT_ORDER', 'relevance')  # 'relevance' or 'time'
-FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '120'))  # 0 = no limit
+FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '300'))  # 0 = no limit
 
 
 # ── Stage 4 transformers served with onnxruntime (src/onnx_model.py) ────────
@@ -52,6 +52,9 @@ ONNX_THREADS = int(os.getenv('ONNX_THREADS', '2'))  # the deployment target has 
 MAX_CONCURRENT_JOBS = int(os.getenv('MAX_CONCURRENT_JOBS', '2'))  # more → 429
 JOB_TTL_SECONDS = int(os.getenv('JOB_TTL_SECONDS', '1800'))  # finished jobs kept this long
 MAX_STORED_JOBS = int(os.getenv('MAX_STORED_JOBS', '50'))  # oldest finished jobs dropped first
+# Total per-comment rows kept across finished jobs (memory cap: five 20,000-comment
+# runs, roughly 100 MB). Oldest finished jobs are dropped first, never the newest.
+MAX_STORED_COMMENTS = int(os.getenv('MAX_STORED_COMMENTS', '100000'))
 
 
 # ── Text Preprocessing ─────────────────────────────────────────────────────

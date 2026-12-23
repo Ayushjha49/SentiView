@@ -128,7 +128,9 @@ def install_log_scrubber() -> None:
 
 install_log_scrubber()
 
-JOBS = JobStore(_cfg.MAX_CONCURRENT_JOBS, _cfg.JOB_TTL_SECONDS, _cfg.MAX_STORED_JOBS)
+JOBS = JobStore(
+    _cfg.MAX_CONCURRENT_JOBS, _cfg.JOB_TTL_SECONDS, _cfg.MAX_STORED_JOBS, _cfg.MAX_STORED_COMMENTS
+)
 
 
 # ── App lifecycle ─────────────────────────────────────────────────────────
