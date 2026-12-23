@@ -1,6 +1,8 @@
-"""Ensemble preprocessing (MC-01) and video-level aggregation (MC-04)."""
+"""Predictor analysis path (skips, pipelining) and video-level aggregation (MC-04).
+The old ML + BiLSTM ensemble is tested in test_legacy_predictor.py."""
 
 import queue
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -8,65 +10,40 @@ import pytest
 import predictor as P
 
 
-class RecordingCleaner:
-    def __init__(self, tag):
-        self.tag, self.calls = tag, []
+class RecordingModel:
+    """Stands in for an OnnxSentimentModel; records the texts it was given."""
 
-    def batch_clean(self, texts):
-        self.calls.append(list(texts))
-        return [f'{self.tag}:{t}' for t in texts]
+    def __init__(self, name='muril_v4', out=(0.1, 0.1, 0.8), seen=None):
+        self.name, self.file, self.model_dir = name, 'model.onnx', Path('/nonexistent') / name
+        self.out, self.seen = out, seen if seen is not None else {}
+        self.calls = 0
+
+    def proba(self, texts):
+        self.calls += 1
+        self.seen.setdefault('input', []).extend(texts)
+        return np.tile(self.out, (len(texts), 1))
 
 
-class FakeLE:
-    classes_ = np.array(['negative', 'neutral', 'positive'])
-
-
-def _stub_predictor(monkeypatch, ml_out=None, dl_out=None):
+def _stub_predictor(monkeypatch, out=None):
+    """A SentimentPredictor whose main model is a RecordingModel (no files needed)."""
     pred = P.SentimentPredictor()
     seen = {}
-
-    class TFIDF:
-        def transform(self, cleaned):
-            seen['ml_input'] = list(cleaned)
-            return cleaned
-
-    class MLModel:
-        def predict_proba(self, X):
-            return np.tile(ml_out if ml_out is not None else [0.2, 0.2, 0.6], (len(X), 1))
-
-    class Tok:
-        def texts_to_sequences(self, cleaned):
-            seen['dl_input'] = list(cleaned)
-            return [[1, 2]] * len(cleaned)
-
-    class DLModel:
-        input_shape = (None, 8)
-
-        def predict(self, padded, batch_size=None, verbose=0):
-            return np.tile(dl_out if dl_out is not None else [0.1, 0.1, 0.8], (len(padded), 1))
-
-    pred._ml_cleaner, pred._dl_cleaner = RecordingCleaner('ML'), RecordingCleaner('DL')
-    pred._tfidf, pred._ml_model, pred._ml_le = TFIDF(), MLModel(), FakeLE()
-    pred._dl_tokenizer, pred._dl_model, pred._dl_le = Tok(), DLModel(), FakeLE()
-    pred._ml_loaded = pred._dl_loaded = True
+    pred._main = RecordingModel(out=out if out is not None else (0.1, 0.1, 0.8), seen=seen)
     return pred, seen
 
 
-def test_ensemble_gives_each_model_its_own_cleaned_text(monkeypatch):
+def test_predict_runs_the_main_model(monkeypatch):
     pred, seen = _stub_predictor(monkeypatch)
-    proba, used = pred.predict(['hello world', 'ramro xaina'], mode='ensemble')
-    assert used == 'ml+dl_ensemble'
-    assert seen['ml_input'] == ['ML:hello world', 'ML:ramro xaina']
-    assert seen['dl_input'] == ['DL:hello world', 'DL:ramro xaina']
-    assert pred._ml_cleaner.calls == [['hello world', 'ramro xaina']]
-    assert pred._dl_cleaner.calls == [['hello world', 'ramro xaina']]
+    proba, used = pred.predict(['hello world', 'ramro xaina'], mode='auto')
+    assert used == 'transformer:muril_v4'
+    assert seen['input'] == ['hello world', 'ramro xaina']  # raw text: the model normalises itself
     assert proba.shape == (2, 3)
 
 
 def test_skipped_comments_are_counted_not_classified(monkeypatch):
     pred, seen = _stub_predictor(monkeypatch)
     comments = [{'text': t} for t in ['great song', '', 'यो राम्रो छ', 'sub4sub', '🦒', 'nice video']]
-    r = pred.analyze_video(comments, {'video_id': 'x'}, mode='ml')
+    r = pred.analyze_video(comments, {'video_id': 'x'}, mode='muril')
     assert r.fetched_count == 6
     assert r.analyzed_count == 2
     assert r.skipped == {
@@ -76,13 +53,14 @@ def test_skipped_comments_are_counted_not_classified(monkeypatch):
         'other_script': 0,
         'no_usable_text': 1,
     }
-    assert seen['ml_input'] == ['ML:great song', 'ML:nice video']
+    assert seen['input'] == ['great song', 'nice video']
+    assert r.model_used == 'transformer:muril_v4'
 
 
 def test_all_skipped_raises(monkeypatch):
     pred, _ = _stub_predictor(monkeypatch)
     with pytest.raises(P.NoValidCommentsError):
-        pred.analyze_video([{'text': ''}, {'text': 'यो'}], {}, mode='ml')
+        pred.analyze_video([{'text': ''}, {'text': 'यो'}], {}, mode='muril')
 
 
 def test_pipelined_and_list_paths_agree(monkeypatch):
@@ -92,8 +70,8 @@ def test_pipelined_and_list_paths_agree(monkeypatch):
     q.put(comments[:2])
     q.put(comments[2:])
     q.put(None)
-    a = pred.analyze_video_pipelined(q, {}, mode='ensemble')
-    b = pred.analyze_video(comments, {}, mode='ensemble')
+    a = pred.analyze_video_pipelined(q, {}, mode='auto')
+    b = pred.analyze_video(comments, {}, mode='auto')
     assert (a.distribution, a.net_score, a.fetched_count) == (b.distribution, b.net_score, b.fetched_count)
 
 

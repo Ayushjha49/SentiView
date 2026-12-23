@@ -20,7 +20,8 @@ USAGE:
 
 PRODUCTION:
   uvicorn app:app --host 0.0.0.0 --port 8000
-  (each worker loads its own copy of the models, ~1 GB RSS measured in Stage 0)
+  (each worker loads its own copy of the models: ~0.75 GB RSS with MuRIL,
+  more once MiniLM has been requested too)
 """
 
 import asyncio
@@ -44,7 +45,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 from jobs import Job, JobsBusy, JobStore
-from predictor import AnalysisCancelled, NoValidCommentsError, get_predictor
+from predictor import (
+    AnalysisCancelled,
+    ModelUnavailableError,
+    NoValidCommentsError,
+    get_predictor,
+    model_label,
+)
 from schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -53,6 +60,7 @@ from schemas import (
     ErrorResponse,
     HealthResponse,
     JobCreated,
+    ModelInfo,
     SentimentDistribution,
 )
 from src import config as _cfg
@@ -128,17 +136,22 @@ JOBS = JobStore(_cfg.MAX_CONCURRENT_JOBS, _cfg.JOB_TTL_SECONDS, _cfg.MAX_STORED_
 async def lifespan(app: FastAPI):
     """Pre-load models when server starts."""
     install_log_scrubber()  # uvicorn may have added handlers after import
-    logger.info('🚀 Server starting — loading ML/DL models...')
+    logger.info('🚀 Server starting — loading the sentiment model...')
     if DEMO_MODE:
         logger.warning('DEMO_MODE=true — /api/analyze returns canned demo comments.')
     elif not YOUTUBE_API_KEY:
         logger.warning('YOUTUBE_API_KEY is not set — /api/analyze will return 503.')
     try:
         predictor = get_predictor()
-        logger.info(f'✅ Models ready: {predictor.loaded_models()}')
+        if predictor.transformer_name:
+            logger.info(f'✅ Models ready: {predictor.loaded_models()} (MiniLM loads on first request)')
+        else:
+            logger.warning(
+                '⚠️  No sentiment model loaded: /api/health reports degraded and analysis returns 503. '
+                'Put a model folder under models/stage4/ (see ONNX_MODEL in backend/.env.example).'
+            )
     except Exception as e:
-        logger.warning(f'⚠️  Models not loaded at startup: {e}')
-        logger.warning('   Train models first with training/train_ml.py and training/train_dl.py')
+        logger.warning(f'⚠️  Predictor not ready at startup: {e}')
 
     yield
     logger.info('Server shutting down.')
@@ -147,7 +160,7 @@ async def lifespan(app: FastAPI):
 # ── FastAPI app ───────────────────────────────────────────────────────────
 app = FastAPI(
     title='YouTube Sentiment Analysis API',
-    description='Analyze sentiment of YouTube video comments using ML + DL',
+    description='Analyze sentiment of YouTube video comments with MuRIL or MiniLM transformers',
     version='1.0.0',
     lifespan=lifespan,
 )
@@ -167,26 +180,34 @@ async def health_check():
     """Check API and model status. Never raises: reports 'degraded' instead (BE-11)."""
     try:
         predictor = get_predictor()
+        name = predictor.transformer_name
+        models = [ModelInfo(**m) for m in predictor.models_info()]  # never loads MiniLM
     except Exception:
         logger.exception('[health] predictor unavailable')
         return HealthResponse(status='degraded', models_loaded=[])
-    loaded = predictor.loaded_models() if hasattr(predictor, 'loaded_models') else []
-    name = getattr(predictor, 'transformer_name', None)
+    if not name:
+        error = 'No model in ONNX_MODEL loaded; analysis returns 503. See the server log.'
+    elif predictor.main_error:
+        error = f'The first choice in ONNX_MODEL did not load; serving {name}. See the server log.'
+    else:
+        error = None
     return HealthResponse(
-        status='ok' if loaded else 'degraded',
-        models_loaded=loaded,
-        ml_model_version=getattr(predictor, 'ml_version', None),
-        default_model=f'transformer:{name}' if name else ('ml+dl_ensemble' if loaded else None),
-        transformer_error=(
-            'ONNX_MODEL is set but no model in it loaded; see the server log.'
-            if _cfg.ONNX_MODEL and not name
-            else (
-                f'The first choice in ONNX_MODEL did not load; serving the fallback {name}. See the server log.'
-                if name and getattr(predictor, 'onnx_error', None)
-                else None
-            )
-        ),
+        status='ok' if name else 'degraded',
+        models_loaded=predictor.loaded_models(),
+        models=models,
+        default_model=f'transformer:{name}' if name else None,
+        transformer_error=error,
     )
+
+
+def _unavailable_message(predictor, mode: str) -> str:
+    from predictor import MINILM_UNAVAILABLE, MURIL_UNAVAILABLE, NO_MODEL
+
+    if mode == 'minilm':
+        return MINILM_UNAVAILABLE
+    if mode == 'muril' and predictor.transformer_name:
+        return MURIL_UNAVAILABLE
+    return NO_MODEL
 
 
 def _comment_rows(result) -> List[Dict]:
@@ -263,6 +284,9 @@ def run_analysis(
             on_progress(event, {**counts, 'target': max_n, 'total_on_video': meta.get('comment_count', 0)})
 
     try:
+        # Load the requested model before fetching (MiniLM on its first request), so a
+        # model that cannot run costs no YouTube quota. Raises ModelUnavailableError.
+        predictor.model_for(request.model)
         if DEMO_MODE:
             # Canned comments, clearly flagged; the user's video ID is NOT
             # attached so results can't be mistaken for a real analysis.
@@ -302,6 +326,10 @@ def run_analysis(
         raise
     except NoValidCommentsError as e:
         raise HTTPException(status_code=404, detail=str(e))
+    except ModelUnavailableError as e:
+        # The message is written for users (predictor.py) and holds no paths.
+        logger.error(f'[API] Model {request.model!r} unavailable: {e}')
+        raise HTTPException(status_code=503, detail=str(e))
     except YouTubeAPIError as e:
         # Messages are written by youtube_fetcher and never contain the URL/key.
         raise HTTPException(status_code=e.status_code, detail=str(e))
@@ -342,12 +370,12 @@ def run_analysis(
         top_negative=result.top_negative,
         processing_time_s=round(total_elapsed, 2),
         model_used=result.model_used,
+        model_label=model_label(result.model_used.split(':', 1)[-1]),
         comment_order='demo' if DEMO_MODE else order,
         is_demo=DEMO_MODE,
         partial=stop_reason in PARTIAL_REASONS,
         stop_reason=stop_reason,
         stop_message=stop_msg,
-        ml_model_version=getattr(predictor, 'ml_version', None),
     )
     return response, _comment_rows(result)
 
@@ -418,6 +446,9 @@ def create_job(request: AnalyzeRequest):
         raise HTTPException(status_code=400, detail='Invalid YouTube URL.')
     if not DEMO_MODE and not YOUTUBE_API_KEY:
         raise HTTPException(status_code=503, detail=NO_KEY_MESSAGE)
+    predictor = get_predictor()
+    if not predictor.is_available(request.model):  # checked from files; does not load MiniLM
+        raise HTTPException(status_code=503, detail=_unavailable_message(predictor, request.model))
     try:
         job = JOBS.submit(lambda job: _run_job(job, request))
     except JobsBusy:
@@ -578,12 +609,12 @@ async def demo():
         ],
         'processing_time_s': 0.0,
         'model_used': 'demo',
+        'model_label': 'Demo',
         'comment_order': 'demo',
         'is_demo': True,
         'partial': False,
         'stop_reason': 'demo',
         'stop_message': None,
-        'ml_model_version': None,
     }
 
 

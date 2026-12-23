@@ -1,8 +1,8 @@
 # YouTube Sentiment Analyzer
 
-Sentiment analysis for YouTube comments — built to handle **English, Romanized Nepali, Romanized Hindi, and code-mixed text**. The default model is MuRIL, a multilingual transformer fine-tuned on ~45k labelled comments and served on CPU with ONNX Runtime; a faster MiniLM model and the original BiLSTM + ML ensemble are kept as fallbacks.
+Sentiment analysis for YouTube comments — built to handle **English, Romanized Nepali, Romanized Hindi, and code-mixed text**. The default model is MuRIL, a multilingual transformer fine-tuned on ~45k labelled comments and served on CPU with ONNX Runtime. A faster MiniLM model can be chosen instead. The original ML ensemble + BiLSTM is no longer served; it is kept only as the baseline the transformers are measured against.
 
-![Python](https://img.shields.io/badge/Python-3.10-blue) ![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-orange) ![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green) ![Next.js](https://img.shields.io/badge/Next.js-14-black)
+![Python](https://img.shields.io/badge/Python-3.10-blue) ![ONNX Runtime](https://img.shields.io/badge/ONNX_Runtime-CPU-lightgrey) ![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green) ![Next.js](https://img.shields.io/badge/Next.js-14-black)
 
 ---
 
@@ -17,8 +17,8 @@ Works well on comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas h
 ## Stack
 
 - **Backend** — FastAPI + Python
-- **Default model** — MuRIL fine-tuned for sentiment, 8-bit ONNX (onnxruntime; no PyTorch at serving time)
-- **Fallbacks** — multilingual MiniLM (ONNX, faster); the original ML ensemble (scikit-learn, XGBoost, TF-IDF) + BiLSTM + Attention (TensorFlow/Keras)
+- **Models** — MuRIL fine-tuned for sentiment (default) and multilingual MiniLM (faster), both 8-bit ONNX (onnxruntime; no PyTorch or TensorFlow at serving time)
+- **Old baseline (not served)** — ML ensemble (scikit-learn, XGBoost, TF-IDF) + BiLSTM + Attention (TensorFlow/Keras), kept for evaluation only
 - **Frontend** — Next.js 14 + Tailwind CSS + Recharts
 - **Data source** — YouTube Data API v3
 
@@ -31,21 +31,24 @@ Works well on comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas h
 │   ├── src/
 │   │   ├── preprocess.py       # text cleaning for romanized Nepali/Hindi
 │   │   ├── youtube_fetcher.py  # YouTube API integration
-│   │   ├── ml_models.py        # 5 ML models + soft-voting ensemble
-│   │   ├── dl_model.py         # BiLSTM + Attention model
-│   │   └── config.py           # hyperparameters and paths
+│   │   ├── onnx_model.py       # serves a transformer folder with onnxruntime
+│   │   ├── ml_models.py        # old baseline: 5 ML models + soft-voting ensemble
+│   │   ├── dl_model.py         # old baseline: BiLSTM + Attention model
+│   │   └── config.py           # settings, hyperparameters and paths
 │   ├── training/
-│   │   ├── train_ml.py
-│   │   └── train_dl.py
-│   ├── saved_ml_models/        # gitignored
-│   ├── saved_dl_models/        # gitignored
+│   │   ├── train_ml.py         # old baseline only
+│   │   └── train_dl.py         # old baseline only
+│   ├── saved_ml_models/        # gitignored (old baseline)
+│   ├── saved_dl_models/        # gitignored (old baseline)
 │   ├── app.py
-│   ├── predictor.py
+│   ├── predictor.py            # MuRIL / MiniLM inference
+│   ├── legacy_predictor.py     # old ML + BiLSTM, for the baseline evaluation only
 │   └── schemas.py
 ├── frontend/
 │   ├── pages/
 │   ├── components/
 │   └── styles/
+├── models/stage4/              # gitignored: transformer folders (muril_v4, minilm, …)
 ├── data/                       # gitignored
 ├── requirements.txt          # → requirements/serve.txt + requirements/train.txt (pinned)
 └── backend/.env.example
@@ -76,15 +79,21 @@ cp frontend/.env.local.example frontend/.env.local
 
 Get a free API key at [console.cloud.google.com](https://console.cloud.google.com) → enable YouTube Data API v3 → Credentials → API Key.
 
-**3. Train models**
+**3. Model files**
+
+The model files are **not in the repo** (each MuRIL folder is about 1 GB). The server needs at least one transformer folder under `models/stage4/`:
+- `models/stage4/muril_v4/`: the default;
+- `models/stage4/minilm/`: optional, for the faster choice.
+
+Each folder holds `tokenizer.json`, `onnx_meta.json` and the model file that `onnx_meta.json` names. The folders are trained on Colab with `notebooks/stage4_finetune.ipynb` (steps in `docs/COLAB_STAGE4.md`). Then quantize them with `scripts/train/quantize.py` and `scripts/train/quant_check.py --write-meta`.
+
+Without a transformer folder, the server still starts, but `/api/health` says `degraded` and analysis returns 503. If MiniLM is missing, only that choice is disabled.
+
+`backend/training/train_ml.py` and `train_dl.py` only recreate the old ML + BiLSTM baseline, which the app no longer serves:
 ```bash
 cd backend
-
-# ML models (~5-15 min)
-python training/train_ml.py --data ../data/processed/comments_cleaned.csv
-
-# DL model (~5-10 min on GPU, use Colab if no GPU)
-python training/train_dl.py --data ../data/processed/comments_cleaned.csv
+python training/train_ml.py --data ../data/processed/comments_cleaned.csv   # ~5-15 min
+python training/train_dl.py --data ../data/processed/comments_cleaned.csv   # ~5-10 min on GPU
 ```
 
 **4. Run**
@@ -107,19 +116,25 @@ Scored on the **gold-test** split of the hand-checked gold set: 437 Latin-script
 | Model | Primary macro-F1 [95% CI] | Romanized Nepali | Nepali-English mix | Romanized Hindi | English | Time per 2,000 comments | RAM |
 |-------|---------------------------|------|------|------|------|------|------|
 | **MuRIL v4 (default)** | **0.769** [0.715, 0.816] | 0.677 | 0.841 | 0.768 | 0.791 | ~50 s | ~0.75 GB |
-| MuRIL v2 (fallback, `ONNX_MODEL=muril_v2`) | 0.745 [0.690, 0.786] | 0.737 | 0.793 | 0.683 | 0.768 | ~50 s | ~0.75 GB |
-| MiniLM (fallback, `ONNX_MODEL=minilm`) | 0.706 [0.644, 0.752] | 0.657 | 0.759 | 0.651 | 0.757 | ~11 s | ~0.7 GB |
-| Old app: ML ensemble + BiLSTM | 0.585 [0.526, 0.633] | 0.526 | 0.651 | 0.559 | 0.603 | ~3 s | ~1.3 GB |
+| MuRIL v2 (used if v4 is missing) | 0.745 [0.690, 0.786] | 0.737 | 0.793 | 0.683 | 0.768 | ~50 s | ~0.75 GB |
+| MiniLM (the "faster" choice) | 0.706 [0.644, 0.752] | 0.657 | 0.759 | 0.651 | 0.757 | ~11 s | ~0.7 GB |
+| Old app: ML ensemble + BiLSTM (baseline, not served) | 0.585 [0.526, 0.633] | 0.526 | 0.651 | 0.559 | 0.603 | ~3 s | ~1.3 GB |
 
 - **The transformers beat the old app by a clear margin** (+0.12 to +0.18). In the earlier paired tests, the CIs for MiniLM and MuRIL v1 against the old app excluded zero, and v4 is further ahead.
 - **MuRIL v4** is MuRIL v2 plus three things: one round of pre-training on about 74,000 unlabelled YouTube comments, the 150 most common emojis added to its vocabulary (MuRIL had none, so every emoji was unknown to it), and 2,000 newly labelled YouTube comments.
   - **It makes about 15 % fewer errors on gold** (98 vs 115 on dev + test) and reads emojis: it fixes 10 of v2's 12 emoji-carried mistakes.
   - **The overall gain over v2 (+0.024) is not statistically confirmed.** v4 is better in 87 % of paired-bootstrap resamples; our bar for "clearly better" is 90 %. Romanized Hindi (+0.085) and Nepali-English mix (+0.048) are up. **Romanized Nepali is slightly lower** (−0.061 on test, −0.068 on dev, both within noise).
-- **MiniLM** is about four times faster, so use it when speed matters more.
+- **MiniLM** is about four times faster, so pick it when speed matters more.
 - **Emoji-only comments** (no letters or digits) are labelled from a small emoji list that follows the labelling guide, not by the model: hearts, love and praise emojis and 🙏 = positive, 😂 🤣 alone = neutral, 😡 🤬 👎 = negative. Mixed or unknown emojis still go to the model. No training or gold comment is emoji-only, so the model had never learnt them: a fan video full of lone 💜 came out neutral before this, and positive after. Gold scores are unchanged.
 - **Devanagari-only comments** are still skipped.
 
-The server's model is set by `ONNX_MODEL` in `backend/.env` (default `muril_v4,muril_v2,minilm`: the first that loads is used; if none loads, the old models are used). The comment-count picker defaults to 1,000 comments, which takes about 24 s with MuRIL.
+The page offers two models: **MuRIL v4** (most accurate, the default) and **MiniLM** (faster).
+- **MuRIL** is set by `ONNX_MODEL` in `backend/.env` (default `muril_v4,muril_v2,minilm`: the first that loads is used). It is loaded at startup.
+- **MiniLM** is set by `MINILM_MODEL` (default `minilm`). It is loaded the first time someone picks it, and then kept in memory.
+- **If a model can't run**, the server answers 503 and never runs a different model in its place. Each result names the model that really ran.
+- **If no transformer loads**, `/api/health` says `degraded` and analysis returns 503. The old models are not a fallback any more.
+
+The comment-count picker defaults to 1,000 comments, which takes about 24 s with MuRIL.
 
 ### What I tried
 
@@ -154,11 +169,12 @@ comment_text,sentiment
 {
   "url": "https://youtube.com/watch?v=...", 
   "max_comments": 1000,
-  "model": "auto"
+  "model": "muril"
 }
 ```
+`model` is `"muril"` (default; `"auto"` means the same) or `"minilm"`. The old values `ml`, `dl`, `ensemble` and `transformer` are rejected with HTTP 422. The response's `model_used` and `model_label` (e.g. `MuRIL v4`) name the model that ran.
 
-`GET /api/health` — check if models are loaded
+`GET /api/health` — status (`ok` or `degraded`), and which models are available and loaded (it does not load MiniLM to check)
 
 `GET /api/demo` — test without an API key
 

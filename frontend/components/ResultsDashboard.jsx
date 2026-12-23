@@ -4,6 +4,7 @@
    ═══════════════════════════════════════════════════ */
 
 import SentimentChart from './SentimentChart'
+import { modelLabel } from '../lib/models.mjs'
 
 const SC = {
   positive: {
@@ -231,20 +232,8 @@ function StatItem({ label, value, sub, small }) {
   )
 }
 
-const MODEL_LABELS = {
-  'ml+dl_ensemble': 'ML + DL Ensemble',
-  dl_bilstm: 'BiLSTM Only',
-  ml_ensemble: 'ML Ensemble Only',
-  demo: 'Demo',
-}
-
-const modelName = (used = '') =>
-  used.startsWith('transformer:')
-    ? `Transformer (${used.slice('transformer:'.length)})`
-    : MODEL_LABELS[used] || used
-
 function StatsCard({ result }) {
-  const modelLabel = modelName(result.model_used)
+  const modelName = modelLabel(result)
 
   const SKIP_LABELS = {
     empty_from_api: 'empty',
@@ -292,7 +281,7 @@ function StatsCard({ result }) {
           value={result.total_comments_video.toLocaleString()}
           sub="comments"
         />
-        <StatItem label="Model" value={modelLabel} sub="prediction engine" small />
+        <StatItem label="Model" value={modelName} sub="prediction engine" small />
         <StatItem
           label="Avg Model Confidence"
           value={`${Math.round((result.mean_model_confidence || 0) * 100)}%`}
@@ -490,7 +479,7 @@ export default function ResultsDashboard({ result, onReset }) {
           ← Analyze another video
         </button>
         <p className="font-mono" style={{ fontSize: 11.5, color: '#9CA3AF', marginTop: 14 }}>
-          Model: {modelName(result.model_used)} · EN / NE / HI
+          Model: {modelLabel(result)} · EN / NE / HI
         </p>
       </div>
     </div>

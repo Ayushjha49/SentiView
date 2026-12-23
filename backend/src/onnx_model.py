@@ -13,8 +13,8 @@ The file served is, in order: the model_file argument; onnx_meta.json's
 serve_file (written by scripts/train/quant_check.py, which picks it on the
 training validation split); model.int8.onnx; model.onnx.
 
-The folder is chosen with the ONNX_MODEL setting (src/config.py): a folder name
-under models/stage4/ or a path. Text gets the same light normalisation as the
+The folders are chosen with the ONNX_MODEL (main model) and MINILM_MODEL (faster
+model) settings (src/config.py): a folder name under models/stage4/ or a path. Text gets the same light normalisation as the
 training rows: clean() below (URLs, @mentions, "#", a leading RT and a trailing
 "…" removed), then lowercase and single spaces.
 
@@ -153,6 +153,30 @@ def resolve_model_dir(setting: str, models_dir: Path) -> Optional[Path]:
     return path
 
 
+def find_serve_file(model_dir: Path, model_file: Optional[str] = None) -> Path:
+    """The file OnnxSentimentModel would load from model_dir, without loading it.
+    Raises FileNotFoundError (message names the missing file) if the folder is incomplete.
+    Cheap: used by /api/health to say whether a model can be loaded."""
+    model_dir = Path(model_dir)
+    if not model_dir.is_dir():
+        raise FileNotFoundError(f'ONNX model folder not found: {model_dir}')
+    meta_path, tok_path = model_dir / 'onnx_meta.json', model_dir / 'tokenizer.json'
+    for p in (meta_path, tok_path):
+        if not p.exists():
+            raise FileNotFoundError(f'{p.name} missing in {model_dir}')
+    meta = json.loads(meta_path.read_text())
+    if model_file:
+        names = (model_file,)  # force one file
+    elif meta.get('serve_file'):
+        names = (meta['serve_file'],)
+    else:
+        names = MODEL_FILES
+    found = next((model_dir / f for f in names if (model_dir / f).exists()), None)
+    if found is None:
+        raise FileNotFoundError(f'no {" or ".join(names)} in {model_dir}')
+    return found
+
+
 class OnnxSentimentModel:
     """Loads one model folder; `proba(texts)` returns (N, 3) in LABELS order."""
 
@@ -168,22 +192,9 @@ class OnnxSentimentModel:
         from tokenizers import Tokenizer
 
         model_dir = Path(model_dir)
-        if not model_dir.is_dir():
-            raise FileNotFoundError(f'ONNX model folder not found: {model_dir}')
-        meta_path, tok_path = model_dir / 'onnx_meta.json', model_dir / 'tokenizer.json'
-        for p in (meta_path, tok_path):
-            if not p.exists():
-                raise FileNotFoundError(f'{p.name} missing in {model_dir}')
-        meta = json.loads(meta_path.read_text())
-        if model_file:
-            names = (model_file,)  # force one file
-        elif meta.get('serve_file'):
-            names = (meta['serve_file'],)
-        else:
-            names = MODEL_FILES
-        model_file = next((model_dir / f for f in names if (model_dir / f).exists()), None)
-        if model_file is None:
-            raise FileNotFoundError(f'no {" or ".join(names)} in {model_dir}')
+        model_file = find_serve_file(model_dir, model_file)
+        meta = json.loads((model_dir / 'onnx_meta.json').read_text())
+        tok_path = model_dir / 'tokenizer.json'
 
         labels = list(meta['labels'])
         if sorted(labels) != sorted(LABELS):
@@ -209,6 +220,7 @@ class OnnxSentimentModel:
         self.sess = ort.InferenceSession(str(model_file), so, providers=['CPUExecutionProvider'])
         self._inputs = {i.name for i in self.sess.get_inputs()}
 
+        self.model_dir = model_dir
         self.name = model_dir.name
         self.file = model_file.name
         self.size_mb = round(model_file.stat().st_size / 2**20, 1)

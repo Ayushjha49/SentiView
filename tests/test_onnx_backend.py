@@ -1,4 +1,5 @@
-"""Stage 5: ONNX transformer serving (src/onnx_model.py) and the predictor's 'auto' mode.
+"""Stage 5: ONNX transformer serving (src/onnx_model.py) and the predictor's main model.
+MuRIL/MiniLM choice, MiniLM on demand and the API's model field: test_models.py.
 
 A tiny ONNX graph and tokenizer are built on the fly, so no model files are needed.
 The real pilot model is tested too when it is present locally (marked slow).
@@ -227,49 +228,47 @@ def test_normalise_emoji_spacing():
 def test_auto_mode_uses_the_transformer(tiny_dir, monkeypatch):
     monkeypatch.setattr(config, 'ONNX_MODEL', str(tiny_dir))
     pred = P.SentimentPredictor()
-    assert pred.load_all() == ['transformer']
-    assert not pred._ml_loaded and not pred._dl_loaded  # old models not loaded at start
+    assert pred.load_main().name == 'tiny'
     proba, used = pred.predict(['good', 'bad'], mode='auto')
     assert used == 'transformer:tiny'
     assert proba.argmax(axis=1).tolist() == [2, 0]
     assert pred.loaded_models() == ['transformer:tiny']
 
 
-def test_auto_mode_falls_back_when_transformer_missing(tmp_path, monkeypatch):
-    from test_predictor import _stub_predictor
-
+def test_missing_transformer_is_unavailable_not_old_models(tmp_path, monkeypatch):
+    """No fallback to the old ML + BiLSTM models: the request fails with ModelUnavailableError."""
     monkeypatch.setattr(config, 'ONNX_MODEL', str(tmp_path / 'nope'))
-    pred, _ = _stub_predictor(monkeypatch)
-    with pytest.raises(RuntimeError):
-        pred.load_onnx()
-    assert 'FileNotFoundError' in pred.onnx_error
-    _, used = pred.predict(['good'], mode='auto')
-    assert used == 'ml+dl_ensemble'
-    with pytest.raises(RuntimeError):
-        pred.predict(['good'], mode='transformer')
+    pred = P.SentimentPredictor()
+    with pytest.raises(P.ModelUnavailableError):
+        pred.load_main()
+    assert 'FileNotFoundError' in pred.main_error
+    for mode in ('auto', 'muril'):
+        with pytest.raises(P.ModelUnavailableError):
+            pred.predict(['good'], mode=mode)
+    assert pred.loaded_models() == []
 
 
 def test_first_model_that_loads_is_used(tiny_dir, tmp_path, monkeypatch):
-    """ONNX_MODEL is an ordered list ('muril,minilm'): a missing first choice falls back to the next."""
+    """ONNX_MODEL is an ordered list ('muril_v4,muril_v2,minilm'): a missing first choice falls back to the next."""
     monkeypatch.setattr(config, 'ONNX_MODEL', f"{tmp_path / 'missing_muril'}, {tiny_dir}")
     pred = P.SentimentPredictor()
-    assert pred.load_all() == ['transformer']
+    pred.load_main()
     assert pred.transformer_name == 'tiny'
-    assert 'missing_muril' in pred.onnx_error  # kept so /api/health can say a fallback is serving
+    assert 'missing_muril' in pred.main_error  # kept so /api/health can say a fallback is serving
 
 
 def test_no_model_in_the_list_loads(tmp_path, monkeypatch):
     monkeypatch.setattr(config, 'ONNX_MODEL', f"{tmp_path / 'a'},{tmp_path / 'b'}")
     pred = P.SentimentPredictor()
-    with pytest.raises(RuntimeError, match='FileNotFoundError'):
-        pred.load_onnx()
-    assert '/a:' in pred.onnx_error and '/b:' in pred.onnx_error
+    with pytest.raises(P.ModelUnavailableError, match='FileNotFoundError'):
+        pred.load_main()
+    assert '/a:' in pred.main_error and '/b:' in pred.main_error
 
 
 def test_analysis_reports_progress_and_comment_fields(tiny_dir, monkeypatch):
     monkeypatch.setattr(config, 'ONNX_MODEL', str(tiny_dir))
     pred = P.SentimentPredictor()
-    pred.load_onnx()
+    pred.load_main()
     comments = [{'text': 'good', 'likes': i, 'published': '2026-01-01T00:00:00Z'} for i in range(150)]
     comments.append({'text': ''})  # skipped
     events = []
@@ -338,7 +337,7 @@ def test_gold_scorer_and_server_give_identical_scores(tmp_path, monkeypatch):
 
     monkeypatch.setattr(config, 'ONNX_MODEL', str(d))
     pred = P.SentimentPredictor()
-    pred.load_onnx()
+    pred.load_main()
     r = pred.analyze_video([{'text': t} for t in texts], {}, mode='auto', page_size=7)
     served = np.array(
         [[cp.scores[lab] for lab in P.SentimentPredictor.LABELS] for cp in r.comment_predictions]

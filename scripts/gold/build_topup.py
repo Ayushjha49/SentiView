@@ -169,9 +169,9 @@ def main():
         if g:
             cands[g].append(c)
 
-    from predictor import SentimentPredictor
+    from legacy_predictor import LegacyPredictor  # the old v1 ML ensemble (not served)
 
-    pred = SentimentPredictor()
+    pred = LegacyPredictor()
     latin = [c for g in ('hi_rom', 'ne_en_mix', 'other') for c in cands[g]]
     if latin:
         proba = pred.predict_ml([c['text'] for c in latin])

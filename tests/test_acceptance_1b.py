@@ -57,7 +57,7 @@ def test_quota_exceeded_mid_fetch(monkeypatch):
 
     before = len(_fetch_threads())
     r = TestClient(A.app, raise_server_exceptions=False).post(
-        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 1000, 'model': 'ml'}
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 1000, 'model': 'muril'}
     )
     assert r.status_code == 503
     assert 'quota' in r.json()['error'].lower()
@@ -88,7 +88,7 @@ def test_model_error_mid_stream_releases_fetcher(monkeypatch):
 
     before = len(_fetch_threads())
     r = TestClient(A.app, raise_server_exceptions=False).post(
-        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 5000, 'model': 'ml'}
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 5000, 'model': 'muril'}
     )
     assert r.status_code == 503 and 'secret' not in r.text
     deadline = time.time() + 3

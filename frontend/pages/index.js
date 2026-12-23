@@ -12,6 +12,7 @@ import ResultsDashboard from '../components/ResultsDashboard'
 import EXAMPLES from '../lib/examples'
 import { checkUrl } from '../lib/youtube.mjs'
 import { followJob, initialProgress, reduceProgress } from '../lib/jobs.mjs'
+import { DEFAULT_MODEL, modelOptions, validModel } from '../lib/models.mjs'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -169,7 +170,7 @@ const presetLabel = (type, n) =>
 const PLAIN_TAGS = ['Free, no sign-up'] // other facts are in the subtitle
 
 /* ─── Search form card ───────────────────────────── */
-function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN, setMaxN }) {
+function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrder, maxN, setMaxN }) {
   const [url, setUrl] = useState('')
   const [touched, setTouched] = useState(false) // show "invalid" only after a pause or blur
   const [showAdv, setShowAdv] = useState(false)
@@ -216,15 +217,6 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
     setTouched(true)
     inputRef.current?.focus()
   }
-
-  // Labels say what each option is, not how good it is: measured accuracy
-  // per model comes with Stage 4 (docs/MODEL_SELECTION.md).
-  const MODELS = [
-    { id: 'auto', label: 'Default', sub: 'Newest model on the server' },
-    { id: 'ensemble', label: 'ML + BiLSTM', sub: 'Older models' },
-    { id: 'dl', label: 'BiLSTM only', sub: 'Older model' },
-    { id: 'ml', label: 'ML only', sub: 'Older model' },
-  ]
 
   return (
     <form
@@ -467,16 +459,20 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
               Model
             </div>
             <div className="model-row" style={{ display: 'flex', gap: 8 }}>
-              {MODELS.map((opt) => (
+              {models.map((opt) => (
                 <button
                   key={opt.id}
                   type="button"
                   aria-pressed={model === opt.id}
                   className="model-btn"
+                  disabled={opt.disabled}
+                  title={opt.note || undefined}
                   onClick={() => setModel(opt.id)}
                   style={{
                     border: `1.5px solid ${model === opt.id ? '#0F172A' : '#E2E8F0'}`,
                     background: model === opt.id ? '#0F172A' : '#FFF',
+                    opacity: opt.disabled ? 0.55 : 1,
+                    cursor: opt.disabled ? 'not-allowed' : undefined,
                   }}
                 >
                   <div
@@ -495,7 +491,7 @@ function SearchForm({ onSubmit, loading, model, setModel, order, setOrder, maxN,
                       color: model === opt.id ? 'rgba(255,255,255,0.5)' : '#94A3B8',
                     }}
                   >
-                    {opt.sub}
+                    {opt.note || opt.sub}
                   </div>
                 </button>
               ))}
@@ -579,7 +575,8 @@ export default function Home() {
   const [state, setState] = useState('idle') // idle | loading | results
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
-  const [model, setModel] = useState('auto') // lifted up — survives error remount
+  const [model, setModel] = useState(DEFAULT_MODEL) // lifted up — survives error remount
+  const [health, setHealth] = useState(null) // GET /api/health: which models the server can run
   const [order, setOrder] = useState('relevance') // 'relevance' = top, 'time' = latest
   const [maxN, setMaxN] = useState(1000) // lifted up — survives error remount
   const [elapsed, setElapsed] = useState(0)
@@ -588,6 +585,24 @@ export default function Home() {
   const timerRef = useRef(null)
   const streamRef = useRef(null) // { close } of the open event stream
   const jobRef = useRef(null) // id of the running job
+
+  // Ask once which models the server can run (MiniLM may be missing). On failure the
+  // picker stays fully enabled and the server answers 503 for a model it cannot run.
+  useEffect(() => {
+    let alive = true
+    fetch(`${API_BASE}/api/health`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((h) => alive && setHealth(h))
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  const models = modelOptions(health)
+  useEffect(() => {
+    const ok = validModel(model, models)
+    if (ok !== model) setModel(ok)
+  }, [health]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Stop the timer and the event stream on unmount
   useEffect(() => {
@@ -694,6 +709,7 @@ export default function Home() {
             onDismissError={() => setError('')}
             model={model}
             setModel={setModel}
+            models={models}
             order={order}
             setOrder={setOrder}
             maxN={maxN}

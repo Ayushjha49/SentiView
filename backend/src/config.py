@@ -29,16 +29,23 @@ COMMENT_ORDER = os.getenv('COMMENT_ORDER', 'relevance')  # 'relevance' or 'time'
 FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '120'))  # 0 = no limit
 
 
-# ── Stage 4 transformer served with onnxruntime (src/onnx_model.py) ─────────
-# ONNX_MODEL: comma-separated folder names under models/stage4/ (or paths), tried
-# in order; the first that loads is served. Default: MuRIL v4 (owner decision
-# 2026-12-22: DAPT on YouTube comments, emoji tokens, 2,000 new YouTube labels;
-# gold-test 0.769 vs v2 0.745, not significant, reports/muril_v4_vs_v2.md;
-# ~50 s per 2,000 comments on the M2), then MuRIL v2, then MiniLM (faster,
-# ~11 s per 2,000). If none loads, the server logs a warning and falls back to
-# the old ML + BiLSTM models. Empty = transformer off.
+# ── Stage 4 transformers served with onnxruntime (src/onnx_model.py) ────────
+# The app is transformer-only. Two models can be served side by side:
+#   ONNX_MODEL   the main model (request model 'auto' or 'muril'), loaded at
+#                startup: comma-separated folder names under models/stage4/ (or
+#                paths), tried in order; the first that loads is served.
+#                Default: MuRIL v4 (owner decision 2026-12-22: gold-test 0.769 vs
+#                v2 0.745, not significant, reports/muril_v4_vs_v2.md; ~50 s per
+#                2,000 comments on the M2), then MuRIL v2, then MiniLM as the
+#                last resort.
+#   MINILM_MODEL the faster model (request model 'minilm', ~11 s per 2,000),
+#                loaded on its first request and then kept in memory.
+# If no ONNX_MODEL choice loads, /api/health reports 'degraded' and analysis
+# returns 503. The old ML + BiLSTM models are not served any more
+# (legacy_predictor.py keeps them for the baseline evaluation only).
 STAGE4_MODELS_DIR = ROOT_DIR / 'models' / 'stage4'
 ONNX_MODEL = os.getenv('ONNX_MODEL', 'muril_v4,muril_v2,minilm')
+MINILM_MODEL = os.getenv('MINILM_MODEL', 'minilm')
 ONNX_THREADS = int(os.getenv('ONNX_THREADS', '2'))  # the deployment target has 2 CPUs
 
 # ── Analysis jobs (progress over Server-Sent Events) ────────────────────────
@@ -127,7 +134,8 @@ class DLConfig:
 
 # ── Inference / Prediction ─────────────────────────────────────────────────
 class InferenceConfig:
-    PRIMARY_MODEL = 'auto'  # transformer if ONNX_MODEL loads, else the ML + DL ensemble
+    PRIMARY_MODEL = 'auto'  # request model when none is given: the ONNX_MODEL model
+    # Old ML + BiLSTM ensemble weights, used only by legacy_predictor.py (baseline evaluation).
     DL_WEIGHT = 0.7
     ML_WEIGHT = 0.3
     CONFIDENCE_THRESHOLD = 0.45

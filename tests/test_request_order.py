@@ -27,7 +27,7 @@ def _capture_order(monkeypatch):
 def test_order_is_passed_to_fetcher(monkeypatch, order):
     seen = _capture_order(monkeypatch)
     TestClient(A.app, raise_server_exceptions=False).post(
-        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'model': 'ml', 'order': order}
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'model': 'muril', 'order': order}
     )
     assert seen['order'] == order
 
@@ -37,13 +37,13 @@ def test_missing_order_uses_server_default(monkeypatch):
 
     seen = _capture_order(monkeypatch)
     TestClient(A.app, raise_server_exceptions=False).post(
-        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'model': 'ml'}
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'model': 'muril'}
     )
     assert seen['order'] == COMMENT_ORDER
 
 
 def test_unknown_order_is_rejected():
     r = TestClient(A.app, raise_server_exceptions=False).post(
-        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'model': 'ml', 'order': 'random'}
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'model': 'muril', 'order': 'random'}
     )
     assert r.status_code == 422

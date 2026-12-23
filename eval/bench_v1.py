@@ -1,5 +1,5 @@
 """
-bench_v1.py: speed and peak RAM of the app's current default (v1 ensemble: ML + BiLSTM)
+bench_v1.py: speed and peak RAM of the old baseline (v1 ensemble: ML + BiLSTM, no longer served)
 on the same 2,000 training-validation comments as eval/onnx_predict.py, in a fresh
 process with 2 threads, so the Stage 4 models and the baseline are measured alike.
 
@@ -32,12 +32,13 @@ def main():
 
     tf.config.threading.set_intra_op_parallelism_threads(args.threads)
     tf.config.threading.set_inter_op_parallelism_threads(1)
+    from legacy_predictor import LegacyPredictor
+
     from eval.onnx_predict import bench_sample
-    from predictor import SentimentPredictor
 
     texts = bench_sample()
     t0 = time.perf_counter()
-    p = SentimentPredictor()
+    p = LegacyPredictor()
     p.load_ml()
     p.load_dl()
     load_s = time.perf_counter() - t0

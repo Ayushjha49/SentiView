@@ -57,8 +57,10 @@ CONFIGS = {
 
 # ── Model runners ────────────────────────────────────────────────────────────
 def _predictor(version):
-    """SentimentPredictor pointed at the v0 or v1 ML artifacts (DL is shared)."""
-    from predictor import SentimentPredictor
+    """LegacyPredictor (the old ML + BiLSTM, no longer served) pointed at the v0 or v1 ML
+    artifacts (DL is shared)."""
+    from legacy_predictor import LegacyPredictor
+
     from src.config import InferenceConfig, ModelFiles
 
     class Files(ModelFiles):
@@ -73,7 +75,7 @@ def _predictor(version):
             ('ML_ENSEMBLE', 'ml_ensemble.pkl'),
         ]:
             setattr(Files, attr, str(d / name))
-    p = SentimentPredictor({'inference': InferenceConfig, 'files': Files})
+    p = LegacyPredictor({'inference': InferenceConfig, 'files': Files})
     p.load_ml()
     p.load_dl()
     if version == 'v0':

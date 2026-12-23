@@ -10,15 +10,17 @@ from pydantic import BaseModel, field_validator
 
 from src.config import MAX_COMMENTS  # single source for the limit (audit BE-06)
 
-MODEL_CHOICES = ('auto', 'transformer', 'ensemble', 'ml', 'dl')  # = predictor.MODES
+MODEL_CHOICES = ('auto', 'muril', 'minilm')  # = predictor.MODES
+# Accepted before the app became transformer-only; now rejected with a clear message.
+RETIRED_MODEL_CHOICES = ('transformer', 'ensemble', 'ml', 'dl')  # = predictor.RETIRED_MODES
 
 
 # ── Request ────────────────────────────────────────────────────────────────
 class AnalyzeRequest(BaseModel):
     url: str
     max_comments: int = 1000
-    # 'auto' = the Stage 4 transformer if loaded, else the ML + DL ensemble.
-    # 'transformer', 'ensemble', 'ml', 'dl' force one model.
+    # 'auto' = 'muril' = the main model (ONNX_MODEL, MuRIL v4 by default);
+    # 'minilm' = the faster MiniLM model. If it cannot run, the answer is 503.
     model: str = 'auto'
     # 'relevance' = top comments (YouTube caps these at roughly 1,200),
     # 'time' = latest comments. None = the server default (config.COMMENT_ORDER).
@@ -32,8 +34,13 @@ class AnalyzeRequest(BaseModel):
     @field_validator('model')
     @classmethod
     def validate_model(cls, v):
+        if v in RETIRED_MODEL_CHOICES:
+            raise ValueError(
+                f"model '{v}' is no longer available: the old ML and BiLSTM models are not served. "
+                f"Use one of: {', '.join(MODEL_CHOICES)}"
+            )
         if v not in MODEL_CHOICES:
-            raise ValueError(f"model must be one of {', '.join(MODEL_CHOICES)}")
+            raise ValueError(f"model must be one of: {', '.join(MODEL_CHOICES)}")
         return v
 
     @field_validator('order')
@@ -71,7 +78,8 @@ class AnalyzeResponse(BaseModel):
     top_positive: List[str]
     top_negative: List[str]
     processing_time_s: float
-    model_used: str
+    model_used: str  # 'transformer:<folder that ran>', e.g. transformer:muril_v4; 'demo' for /api/demo
+    model_label: Optional[str] = None  # display name of model_used, e.g. 'MuRIL v4', 'MiniLM'
     comment_order: str = 'relevance'
     is_demo: bool = False  # True when comments are canned demo data
     partial: bool = False  # fewer comments than requested although the video has more
@@ -79,7 +87,6 @@ class AnalyzeResponse(BaseModel):
         'all_fetched'  # max_reached | all_fetched | relevance_exhausted | fetch_timeout | consumer_timeout | demo
     )
     stop_message: Optional[str] = None  # plain-language explanation when partial
-    ml_model_version: Optional[str] = None
     # Per-comment results: GET /api/jobs/{job_id}/comments (paginated).
     job_id: Optional[str] = None
 
@@ -122,10 +129,19 @@ class ErrorResponse(BaseModel):
     detail: Optional[str] = None
 
 
+class ModelInfo(BaseModel):
+    id: str  # request value: 'muril' or 'minilm'
+    label: str  # display name, e.g. 'MuRIL v4'
+    folder: Optional[str] = None  # model folder under models/stage4/
+    loaded: bool  # in memory now (MiniLM loads on its first request)
+    available: bool  # can run: loaded, or its files are present and it has not failed to load
+    note: Optional[str] = None  # short reason when not available
+
+
 class HealthResponse(BaseModel):
-    status: str
+    status: str  # 'ok' when the main model is loaded, else 'degraded' (analysis returns 503)
     models_loaded: List[str]
-    ml_model_version: Optional[str] = None
+    models: List[ModelInfo] = []  # the choices for the request field "model"; MiniLM is not loaded to check
     default_model: Optional[str] = None  # what model='auto' uses now
     transformer_error: Optional[str] = None  # set when the first ONNX_MODEL choice (or all) did not load
     version: str = '1.0.0'

@@ -22,6 +22,7 @@ class FakeTransformer:
     """Stands in for the ONNX model: keyword rules, so labels vary."""
 
     name = 'fake'
+    model_dir = None
 
     def proba(self, texts):
         out = []
@@ -38,7 +39,7 @@ class FakeTransformer:
 
 def _fake_predictor():
     pred = P.SentimentPredictor()
-    pred._onnx, pred._onnx_loaded = FakeTransformer(), True
+    pred._main = FakeTransformer()
     return pred
 
 

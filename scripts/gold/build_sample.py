@@ -126,9 +126,9 @@ def main():
         cands.append(c)
 
     # v1 ML predictions for Latin-script candidates (used only to oversample negatives).
-    from predictor import SentimentPredictor
+    from legacy_predictor import LegacyPredictor  # the old v1 ML ensemble (not served)
 
-    pred = SentimentPredictor()
+    pred = LegacyPredictor()
     latin = [c for c in cands if c['stratum'] not in ('ne_dev', 'hi_dev')]
     proba = pred.predict_ml([c['text'] for c in latin])
     neg_col = list(pred.LABELS).index('negative') if hasattr(pred, 'LABELS') else 0

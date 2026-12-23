@@ -80,10 +80,11 @@ class FakeJob:
 
 
 class StubPredictor:
-    _ml_loaded = _dl_loaded = True
-
     def __init__(self, exc=None):
         self.exc = exc
+
+    def model_for(self, mode=None):
+        return None  # the model 'loads'; the failure comes from the analysis below
 
     def analyze_video_pipelined(self, *a, **k):
         raise self.exc
@@ -98,7 +99,7 @@ def client(monkeypatch):
 
 def _post(client):
     return client.post(
-        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 50, 'model': 'ml'}
+        '/api/analyze', json={'url': 'https://youtu.be/dQw4w9WgXcQ', 'max_comments': 50, 'model': 'muril'}
     )
 
 
@@ -137,7 +138,7 @@ def test_missing_key_is_503_not_silent_mock(client, monkeypatch):
 
 def test_invalid_url_does_not_echo_input(client, monkeypatch):
     monkeypatch.setattr(A, 'get_predictor', lambda: StubPredictor())
-    r = client.post('/api/analyze', json={'url': 'not a url <script>', 'model': 'ml'})
+    r = client.post('/api/analyze', json={'url': 'not a url <script>', 'model': 'muril'})
     assert r.status_code == 400 and '<script>' not in r.text
 
 

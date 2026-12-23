@@ -1,27 +1,33 @@
 """
 =============================================================================
-predictor.py — Unified inference engine for ML + DL sentiment prediction
+predictor.py — transformer-only inference engine (ONNX, src/onnx_model.py)
 =============================================================================
+
+MODELS (request field "model"):
+  'auto' / 'muril'  the main model: the first folder in ONNX_MODEL that loads
+                    (default muril_v4, then muril_v2, then minilm as the last
+                    resort), loaded at startup.
+  'minilm'          the faster model (MINILM_MODEL, default models/stage4/minilm),
+                    loaded on its first request, then kept in memory.
+  A model that cannot run raises ModelUnavailableError (the API answers 503);
+  another model is never run in its place. model_used always names the folder
+  that really ran. 'muril' is refused when the main model is MiniLM (last
+  resort); 'auto' then runs MiniLM and says so in model_used.
 
 PREDICTION FLOW:
   0. Comments without usable text are skipped and counted (preprocess.skip_reason)
-  Default ('auto'): the Stage 4 transformer (ONNX, src/onnx_model.py): the first
-  folder in ONNX_MODEL that loads (default 'muril_v4,muril_v2,minilm'); otherwise steps 1-3 below.
-  1. Raw comment texts  →  each model's own TextCleaner  →  Cleaned texts
-  2a. ML-cleaned texts  →  TF-IDF  →  ML Ensemble  →  probabilities
-  2b. DL-cleaned texts  →  Tokenize/Pad  →  BiLSTM  →  probabilities
-  3. Weighted blend of ML + DL probabilities  →  Final predictions
-  4. Aggregate per-comment predictions  →  Video-level summary
+  1. Raw texts → the model's own light normalisation → tokenizer → ONNX → probabilities
+  2. Aggregate per-comment predictions → video-level summary
 
-CACHING:
-  Models are loaded once and kept in memory for fast repeated inference.
+The old ML ensemble + BiLSTM are not served; legacy_predictor.py keeps them for
+the baseline evaluation (eval/evaluate.py, eval/bench_v1.py, scripts/gold/).
 """
 
 import logging
 import os
-import pickle
 import re
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -45,8 +51,36 @@ class AnalysisCancelled(Exception):
     """The caller asked to stop (should_stop returned True)."""
 
 
-# Request modes. 'auto' = transformer if loaded, else the ML + DL ensemble.
-MODES = ('auto', 'transformer', 'ensemble', 'ml', 'dl')
+# Request modes (schemas.MODEL_CHOICES). 'auto' = 'muril' = the ONNX_MODEL model.
+MODES = ('auto', 'muril', 'minilm')
+# Values the API accepted before the app became transformer-only (now rejected).
+RETIRED_MODES = ('transformer', 'ensemble', 'ml', 'dl')
+
+
+class ModelUnavailableError(RuntimeError):
+    """The requested model cannot run. The message is safe to show to users (no paths)."""
+
+
+MINILM_UNAVAILABLE = 'The MiniLM model is not available on this server. Choose MuRIL instead.'
+MURIL_UNAVAILABLE = 'The MuRIL model is not available on this server.'
+NO_MODEL = 'No sentiment model could be loaded on this server.'
+
+
+def model_label(folder: Optional[str]) -> Optional[str]:
+    """Display name for a model folder: muril_v4 -> 'MuRIL v4', minilm -> 'MiniLM'."""
+    if not folder:
+        return None
+    low = folder.lower()
+    if 'minilm' in low:
+        return 'MiniLM'
+    m = re.fullmatch(r'muril(?:_v(\d+))?', low)
+    if m:
+        return f'MuRIL v{m.group(1) or 1}'
+    return folder
+
+
+def _is_minilm(folder: Optional[str]) -> bool:
+    return 'minilm' in (folder or '').lower()
 
 
 @lru_cache(maxsize=50_000)
@@ -160,311 +194,204 @@ def summarize_predictions(labels: List[str], proba: np.ndarray, label_order: Lis
 
 class SentimentPredictor:
     """
-    Unified predictor that loads and runs ML and/or DL models.
-
-    Lazy-loads models on first use and caches them.
-    Thread-safe for FastAPI concurrent requests (models are read-only after load).
+    Holds up to two ONNX transformers: the main model (ONNX_MODEL, loaded at
+    startup) and MiniLM (MINILM_MODEL, loaded on first request under a lock,
+    so two jobs starting together load it once). Both stay in memory.
+    onnxruntime sessions are safe to run from several threads.
     """
 
     LABELS = ['negative', 'neutral', 'positive']
 
-    def __init__(self, config=None):
-        if config is None:
-            from src.config import InferenceConfig, ModelFiles
-
-            self.cfg = InferenceConfig
-            self.files = ModelFiles
-        else:
-            self.cfg = config['inference']
-            self.files = config['files']
-
+    def __init__(self):
+        from src.config import InferenceConfig
         from src.preprocess import TextCleaner
 
-        self._ml_model = None
-        self._tfidf = None
-        self._ml_le = None
-        self._dl_model = None
-        self._dl_tokenizer = None
-        self._dl_cleaner = None
-        self._dl_le = None
-        self._ml_cleaner = None
+        self.cfg = InferenceConfig
         # Model-independent cleaner (no stopword removal) used only to decide
         # whether a comment has any usable text (preprocess.skip_reason).
         self._base_cleaner = TextCleaner()
 
-        self._ml_loaded = False
-        self._dl_loaded = False
-        self._onnx = None  # OnnxSentimentModel
-        self._onnx_loaded = False
-        self.onnx_error: Optional[str] = None  # why the configured model did not load
+        self._main = None  # OnnxSentimentModel for 'auto' / 'muril'
+        self.main_error: Optional[str] = None  # why ONNX_MODEL choices failed (for the log/health)
+        self._main_lock = threading.Lock()
+        self._minilm = None  # OnnxSentimentModel for 'minilm' (unless the main model is MiniLM)
+        self.minilm_error: Optional[str] = None  # set once a MiniLM load failed; not retried
+        self._minilm_lock = threading.Lock()
+        self.minilm_loads = 0  # times MiniLM was actually loaded (should stay <= 1)
 
-    # ── Stage 4 transformer (ONNX) ────────────────────────────────────────
-    def load_onnx(self, setting: Optional[str] = None):
-        """Load the first folder in ONNX_MODEL (or `setting`) that loads: a comma-separated
-        list tried in order, e.g. 'muril_v4,muril_v2,minilm'. Raises RuntimeError if none is available."""
-        if self._onnx_loaded:
-            return
+    # ── Loading ───────────────────────────────────────────────────────────
+    @staticmethod
+    def _model_dir(name: str):
         from src import config
-        from src.onnx_model import OnnxSentimentModel, resolve_model_dir
+        from src.onnx_model import resolve_model_dir
 
-        value = config.ONNX_MODEL if setting is None else setting
-        names = [n.strip() for n in (value or '').split(',') if n.strip()]
-        if not names:
-            raise RuntimeError('No transformer configured (ONNX_MODEL is empty).')
-        errors = []
-        for name in names:
-            model_dir = resolve_model_dir(name, config.STAGE4_MODELS_DIR)
+        return resolve_model_dir(name, config.STAGE4_MODELS_DIR)
+
+    def _open(self, name: str):
+        from src import config
+        from src.onnx_model import OnnxSentimentModel
+
+        return OnnxSentimentModel(self._model_dir(name), threads=config.ONNX_THREADS)
+
+    def load_main(self, setting: Optional[str] = None):
+        """Load the first folder in ONNX_MODEL (or `setting`) that loads, e.g.
+        'muril_v4,muril_v2,minilm'. Raises ModelUnavailableError if none does
+        (tried again on the next call)."""
+        if self._main is not None:
+            return self._main
+        from src import config
+
+        with self._main_lock:
+            if self._main is not None:
+                return self._main
+            value = config.ONNX_MODEL if setting is None else setting
+            names = [n.strip() for n in (value or '').split(',') if n.strip()]
+            if not names:
+                self.main_error = 'ONNX_MODEL is empty.'
+                raise ModelUnavailableError(NO_MODEL)
+            errors = []
+            for name in names:
+                try:
+                    model = self._open(name)
+                except Exception as e:  # missing files, bad meta, onnxruntime not installed
+                    errors.append(f'{name}: {type(e).__name__}: {e}')
+                    logger.warning(f'[Predictor] Model {name!r} not loaded ({type(e).__name__}: {e})')
+                    continue
+                self._main = model
+                self.main_error = '; '.join(errors) or None  # earlier choices that failed, if any
+                logger.info(f'[Predictor] Main model {name!r} loaded ({model.file})')
+                return model
+            self.main_error = '; '.join(errors)
+            logger.error(f'[Predictor] No model in ONNX_MODEL loaded ({self.main_error})')
+            kinds = ', '.join(sorted({e.split(': ')[1] for e in errors}))
+            raise ModelUnavailableError(f'{NO_MODEL[:-1]} ({kinds}).')
+
+    def _main_is_minilm_folder(self) -> bool:
+        from src import config
+
+        main_dir = getattr(self._main, 'model_dir', None)
+        if main_dir is None:
+            return False
+        minilm_dir = self._model_dir(config.MINILM_MODEL)
+        return minilm_dir is not None and main_dir.resolve() == minilm_dir.resolve()
+
+    def load_minilm(self):
+        """MiniLM, loaded on first use and kept. Raises ModelUnavailableError if it
+        cannot load; a failed load is remembered and not retried (restart to retry)."""
+        if self._main_is_minilm_folder():
+            return self._main  # the main model already is MiniLM: no second copy
+        if self._minilm is not None:
+            return self._minilm
+        from src import config
+
+        with self._minilm_lock:
+            if self._minilm is not None:
+                return self._minilm
+            if self.minilm_error is not None:
+                raise ModelUnavailableError(MINILM_UNAVAILABLE)
             try:
-                self._onnx = OnnxSentimentModel(model_dir, threads=config.ONNX_THREADS)
-            except Exception as e:  # missing files, bad meta, onnxruntime not installed
-                errors.append(f'{name}: {type(e).__name__}: {e}')
-                logger.warning(f'[Predictor] Transformer {name!r} not loaded ({type(e).__name__}: {e})')
-                continue
-            self._onnx_loaded = True
-            self.onnx_error = '; '.join(errors) or None  # earlier choices that failed, if any
-            logger.info(f'[Predictor] Transformer {name!r} loaded ({self._onnx.file})')
-            return
-        self.onnx_error = '; '.join(errors)
-        logger.error(f'[Predictor] No transformer loaded ({self.onnx_error})')
-        kinds = ', '.join(sorted({e.split(': ')[1] for e in errors}))
-        raise RuntimeError(f'Transformer model unavailable ({kinds}).')
+                model = self._open(config.MINILM_MODEL)
+            except Exception as e:
+                self.minilm_error = f'{config.MINILM_MODEL}: {type(e).__name__}: {e}'
+                logger.error(f'[Predictor] MiniLM not loaded ({self.minilm_error})')
+                raise ModelUnavailableError(MINILM_UNAVAILABLE) from None
+            self.minilm_loads += 1
+            self._minilm = model
+            logger.info(f'[Predictor] MiniLM loaded on first request ({model.name}/{model.file})')
+            return model
 
-    def predict_onnx(self, texts: List[str]) -> np.ndarray:
-        """Stage 4 transformer on raw texts. Returns (N, 3) probabilities."""
-        self.load_onnx()
-        return self._onnx.proba(texts)
+    def model_for(self, mode: Optional[str] = None):
+        """The model a request mode runs on, loading it if needed.
+        Raises ValueError for an unknown mode, ModelUnavailableError if it cannot run."""
+        if mode is None:
+            mode = self.cfg.PRIMARY_MODEL
+        if mode not in MODES:
+            raise ValueError(f"model must be one of {', '.join(MODES)}")
+        if mode == 'minilm':
+            return self.load_minilm()
+        model = self.load_main()
+        if mode == 'muril' and _is_minilm(model.name):
+            raise ModelUnavailableError(MURIL_UNAVAILABLE)
+        return model
 
+    # ── Status (never loads a model) ──────────────────────────────────────
     @property
     def transformer_name(self) -> Optional[str]:
-        return self._onnx.name if self._onnx_loaded else None
+        """Folder of the main model, or None if it is not loaded."""
+        return self._main.name if self._main is not None else None
 
     def loaded_models(self) -> List[str]:
         loaded = []
-        if self._onnx_loaded:
-            loaded.append(f'transformer:{self._onnx.name}')
-        if self._ml_loaded:
-            loaded.append('ml_ensemble')
-        if self._dl_loaded:
-            loaded.append('dl_bilstm')
+        if self._main is not None:
+            loaded.append(f'transformer:{self._main.name}')
+        if self._minilm is not None:
+            loaded.append(f'transformer:{self._minilm.name}')
         return loaded
 
-    # ── Model Loading ─────────────────────────────────────────────────────
-    def load_ml(self):
-        """Load ML ensemble + TF-IDF vectorizers."""
-        if self._ml_loaded:
-            return
-        logger.info('[Predictor] Loading ML ensemble...')
-        try:
-            from src.preprocess import TextCleaner, TFIDFExtractor
-
-            meta = self._read_ml_meta()
-            tfidf_meta = meta.get('tfidf', {})
-            self._tfidf = TFIDFExtractor.load(
-                self.files.TFIDF_WORD,
-                self.files.TFIDF_CHAR,
-                tfidf_meta.get('word_weight'),
-                tfidf_meta.get('char_weight'),
-            )
-            with open(self.files.ML_ENSEMBLE, 'rb') as f:
-                self._ml_model = pickle.load(f)
-            with open(self.files.LABEL_ENCODER, 'rb') as f:
-                self._ml_le = pickle.load(f)
-            # Clean exactly as at training time (stopword list recorded in ml_meta.json).
-            if meta.get('cleaner') == 'legacy_v0':
-                from src.legacy_v0 import V0_STOPWORDS
-
-                stopwords = V0_STOPWORDS
-            else:
-                stopwords = meta.get('stopwords')
-            self._ml_cleaner = TextCleaner(remove_stopwords=True, stopwords=stopwords)
-            self.ml_version = meta.get('version', 'unknown (no ml_meta.json)')
-            self._ml_loaded = True
-            logger.info(f'[Predictor] ML models loaded ✓ (version {self.ml_version})')
-        except FileNotFoundError as e:
-            logger.error(f'[Predictor] ML model file missing: {e}')
-            raise RuntimeError(f'ML models not found. Run training/train_ml.py first. ({e})')
-
-    def _read_ml_meta(self) -> Dict:
-        import json
-
-        path = os.path.join(os.path.dirname(self.files.ML_ENSEMBLE), 'ml_meta.json')
-        if not os.path.exists(path):
-            logger.warning('[Predictor] ml_meta.json not found; using config defaults')
-            return {}
-        with open(path) as f:
-            return json.load(f)
-
-    def load_dl(self):
-        """Load BiLSTM model + tokenizer."""
-        if self._dl_loaded:
-            return
-        logger.info('[Predictor] Loading DL model...')
-        try:
-            from src.dl_model import load_dl_model
-
-            self._dl_model = load_dl_model(self.files.DL_MODEL)
-            with open(self.files.DL_TOKENIZER, 'rb') as f:
-                self._dl_tokenizer = pickle.load(f)
-            with open(self.files.DL_LABEL_ENCODER, 'rb') as f:
-                self._dl_le = pickle.load(f)
-            with open(self.files.DL_TEXT_CLEANER, 'rb') as f:
-                self._dl_cleaner = pickle.load(f)
-            self._dl_loaded = True
-            # The trained model, not config.DLConfig, is the source of truth (audit MC-09).
-            logger.info(
-                f'[Predictor] DL model loaded ✓ (seq_len={self._dl_model.input_shape[1]}, '
-                f'tokenizer num_words={self._dl_tokenizer.num_words})'
-            )
-        except FileNotFoundError as e:
-            logger.error(f'[Predictor] DL model file missing: {e}')
-            raise RuntimeError(f'DL model not found. Run training/train_dl.py first. ({e})')
-
-    def load_all(self):
-        """
-        Load the configured transformer; if it loads, the old ML/DL models are
-        loaded only when a request asks for them (saves ~1 GB of RAM).
-        Otherwise load the old models as the fallback.
-        """
+    def models_info(self) -> List[Dict]:
+        """One entry per choice ('muril', 'minilm'): label, folder, loaded, available, note.
+        MiniLM's availability is checked from its files on disk; it is not loaded here."""
         from src import config
+        from src.onnx_model import find_serve_file
 
-        if config.ONNX_MODEL:
-            try:
-                self.load_onnx()
-                return ['transformer']
-            except RuntimeError as e:
-                logger.warning(f'[Predictor] {e} Falling back to the ML + DL models.')
-
-        loaded = []
-        try:
-            self.load_ml()
-            loaded.append('ml')
-        except RuntimeError as e:
-            logger.warning(f'[Predictor] Could not load ML: {e}')
-
-        try:
-            self.load_dl()
-            loaded.append('dl')
-        except RuntimeError as e:
-            logger.warning(f'[Predictor] Could not load DL: {e}')
-
-        if not loaded:
-            raise RuntimeError('No models available. Please train models first.')
-
-        return loaded
-
-    # ── Individual Model Inference ─────────────────────────────────────────
-    # Each model always cleans raw text with ITS OWN training-time cleaner
-    # (audit MC-01: the ensemble used to feed the BiLSTM ML-cleaned text).
-    def predict_ml(self, texts: List[str]) -> np.ndarray:
-        """Run ML ensemble inference on raw texts. Returns (N, 3) probabilities."""
-        self.load_ml()
-        cleaned = self._ml_cleaner.batch_clean(texts)
-        features = self._tfidf.transform(cleaned)
-        proba = self._ml_model.predict_proba(features)
-        return self._align_proba(proba, self._ml_le.classes_)
-
-    def predict_dl(self, texts: List[str]) -> np.ndarray:
-        """Run BiLSTM inference on raw texts. Returns (N, 3) probabilities."""
-        from tensorflow.keras.preprocessing.sequence import pad_sequences
-
-        from src.config import DLConfig
-
-        self.load_dl()
-        cleaned = self._dl_cleaner.batch_clean(texts)
-        sequences = self._dl_tokenizer.texts_to_sequences(cleaned)
-        # Read sequence length from the model's actual input shape.
-        # Using DLConfig.MAX_SEQ_LEN would break after retraining with
-        # a different sequence length since config and model would diverge.
-        try:
-            model_seq_len = self._dl_model.input_shape[1]
-        except Exception:
-            model_seq_len = DLConfig.MAX_SEQ_LEN
-
-        padded = pad_sequences(
-            sequences,
-            maxlen=model_seq_len,
-            padding='post',
-            truncating='post',
-        )
-        proba = self._dl_model.predict(padded, batch_size=256, verbose=0)
-        return self._align_proba(proba, self._dl_le.classes_)
-
-    def _align_proba(self, proba: np.ndarray, model_classes) -> np.ndarray:
-        """Reorder probability columns to match ['negative', 'neutral', 'positive']."""
-        target_order = self.LABELS  # ['negative', 'neutral', 'positive']
-        class_list = list(model_classes)
-        idx = [class_list.index(c) for c in target_order if c in class_list]
-        if len(idx) == proba.shape[1]:
-            return proba[:, idx]
-        return proba
-
-    # ── Combined Prediction ────────────────────────────────────────────────
-    def predict(
-        self,
-        texts: List[str],
-        mode: Optional[str] = None,
-    ) -> Tuple[np.ndarray, str]:
-        """
-        Predict sentiment probabilities for a list of texts.
-
-        Args:
-            texts : Raw comment texts (NOT pre-cleaned)
-            mode  : one of MODES (None = use config default). 'auto' uses the
-                    transformer if it is loaded, else the ensemble below.
-
-        Returns:
-            proba     : (N, 3) array of [neg, neutral, pos] probabilities
-            model_used: string indicating which model(s) were used
-        """
-        if mode is None:
-            mode = self.cfg.PRIMARY_MODEL
-
-        if mode == 'transformer' or (mode == 'auto' and self._onnx_loaded):
-            return self.predict_onnx(texts), f'transformer:{self._onnx.name}'
-
-        if mode == 'ml':
-            return self.predict_ml(texts), 'ml_ensemble'
-
-        if mode == 'dl':
-            return self.predict_dl(texts), 'dl_bilstm'
-
-        # Ensemble: try both, blend, fall back gracefully
-        ml_ok = self._ml_loaded or self._try_load_ml()
-        dl_ok = self._dl_loaded or self._try_load_dl()
-
-        if ml_ok and dl_ok:
-            from concurrent.futures import ThreadPoolExecutor
-
-            # ML and DL run in parallel threads; each cleans with its own
-            # cleaner. (Speed-up of the threads not re-measured; PF-01, Stage 5.)
-            with ThreadPoolExecutor(max_workers=2) as executor:
-                future_ml = executor.submit(self.predict_ml, texts)
-                future_dl = executor.submit(self.predict_dl, texts)
-                ml_proba = future_ml.result()
-                dl_proba = future_dl.result()
-
-            combined = self.cfg.ML_WEIGHT * ml_proba + self.cfg.DL_WEIGHT * dl_proba
-            return combined, 'ml+dl_ensemble'
-        elif dl_ok:
-            return self.predict_dl(texts), 'dl_bilstm'
-        elif ml_ok:
-            return self.predict_ml(texts), 'ml_ensemble'
+        main = self._main
+        muril_ok = main is not None and not _is_minilm(main.name)
+        if muril_ok:
+            muril_note = None
+        elif main is not None:
+            muril_note = 'MuRIL did not load; the server is running MiniLM instead.'
         else:
-            raise RuntimeError('No models loaded. Train models first.')
+            muril_note = 'No model loaded; see the server log.'
+        muril = {
+            'id': 'muril',
+            'label': model_label(main.name) if muril_ok else 'MuRIL',
+            'folder': main.name if muril_ok else None,
+            'loaded': muril_ok,
+            'available': muril_ok,
+            'note': muril_note,
+        }
 
-    def _try_load_ml(self) -> bool:
-        try:
-            self.load_ml()
-            return True
-        except Exception:
-            return False
+        minilm_dir = self._model_dir(config.MINILM_MODEL)
+        loaded = self._minilm is not None or self._main_is_minilm_folder()
+        note = None
+        if loaded:
+            available = True
+        elif self.minilm_error is not None:
+            available, note = False, 'MiniLM failed to load; see the server log.'
+        else:
+            try:
+                find_serve_file(minilm_dir)
+                available = True
+            except (FileNotFoundError, TypeError, ValueError):
+                available, note = False, 'MiniLM model files are not on this server.'
+        minilm = {
+            'id': 'minilm',
+            'label': 'MiniLM',
+            'folder': minilm_dir.name if minilm_dir is not None else None,
+            'loaded': loaded,
+            'available': available,
+            'note': note,
+        }
+        return [muril, minilm]
 
-    def _try_load_dl(self) -> bool:
-        try:
-            self.load_dl()
-            return True
-        except Exception:
-            return False
+    def is_available(self, mode: Optional[str]) -> bool:
+        """Whether a request mode can run, without loading MiniLM."""
+        mode = mode or self.cfg.PRIMARY_MODEL
+        info = {m['id']: m for m in self.models_info()}
+        if mode == 'minilm':
+            return info['minilm']['available']
+        if mode == 'muril':
+            return info['muril']['available']
+        return self._main is not None  # 'auto': whatever main model loaded
+
+    # ── Prediction ────────────────────────────────────────────────────────
+    def predict(self, texts: List[str], mode: Optional[str] = None) -> Tuple[np.ndarray, str]:
+        """
+        (N, 3) probabilities in LABELS order for raw comment texts, and
+        model_used = 'transformer:<folder that ran>'.
+        """
+        model = self.model_for(mode)
+        return model.proba(texts), f'transformer:{model.name}'
 
     # ── Video-Level Analysis ──────────────────────────────────────────────
     def analyze_video(
@@ -686,12 +613,21 @@ class SentimentPredictor:
 
 # ── Singleton for FastAPI ──────────────────────────────────────────────────
 _predictor_instance: Optional[SentimentPredictor] = None
+_predictor_lock = threading.Lock()
 
 
 def get_predictor() -> SentimentPredictor:
-    """FastAPI dependency injection — returns singleton predictor."""
+    """FastAPI dependency: the shared predictor, with the main model loaded if it can be.
+    Never raises because a model is missing: /api/health then reports 'degraded'
+    and analysis requests get 503 (load_main is tried again on each request)."""
     global _predictor_instance
     if _predictor_instance is None:
-        _predictor_instance = SentimentPredictor()
-        _predictor_instance.load_all()
+        with _predictor_lock:
+            if _predictor_instance is None:
+                pred = SentimentPredictor()
+                try:
+                    pred.load_main()
+                except ModelUnavailableError as e:
+                    logger.error(f'[Predictor] {e} Analysis requests will get 503.')
+                _predictor_instance = pred
     return _predictor_instance

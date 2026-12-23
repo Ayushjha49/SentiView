@@ -15,7 +15,8 @@ Usage (from the repo root):
   venv/bin/python scripts/smoke_test.py --start-server --port 8011 --out baselines/stage0
 
 Each analyze call costs ~1 + ceil(max_comments/100) YouTube quota units
-(defaults: 2 videos × 3 modes × 6 = 36 units).
+(defaults: 2 videos × 2 models × 6 = 24 units). Older runs in baselines/ used the
+retired model values ml, dl and ensemble, which the API now rejects.
 """
 
 import argparse
@@ -244,7 +245,7 @@ def main():
     )
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--server-pid', type=int, help='pid of an already running server (for RSS)')
-    ap.add_argument('--modes', default='ml,dl,ensemble')
+    ap.add_argument('--modes', default='muril,minilm', help='request model values (auto, muril, minilm)')
     ap.add_argument('--videos', help='comma-separated video keys from smoke_videos.json (default: all)')
     ap.add_argument('--max-comments', type=int, default=500)
     ap.add_argument('--timeout', type=float, default=300)
