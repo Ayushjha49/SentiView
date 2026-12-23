@@ -15,7 +15,7 @@ MODELS (request field "model"):
   resort); 'auto' then runs MiniLM and says so in model_used.
 
 PREDICTION FLOW:
-  0. Comments without usable text are skipped and counted (preprocess.skip_reason)
+  0. Comments without usable text are skipped and counted (app_skip_reason)
   1. Raw texts → the model's own light normalisation → tokenizer → ONNX → probabilities
   2. Aggregate per-comment predictions → video-level summary
 
@@ -81,6 +81,21 @@ def model_label(folder: Optional[str]) -> Optional[str]:
 
 def _is_minilm(folder: Optional[str]) -> bool:
     return 'minilm' in (folder or '').lower()
+
+
+def app_skip_reason(text: str, cleaner) -> Optional[str]:
+    """preprocess.skip_reason for the app, plus one exception: an emoji-only comment
+    that the emoji lexicon labels (onnx_model.emoji_only_label, e.g. 🥳 or 👿) is
+    classified, not skipped as 'no_usable_text'. The old text cleaner drops some of
+    these emoji, so skip_reason alone would skip them before the lexicon sees them.
+    skip_reason itself is unchanged: the gold, DAPT and training-pool scripts use it."""
+    from src.onnx_model import emoji_only_label
+    from src.preprocess import skip_reason
+
+    reason = skip_reason(text, cleaner)
+    if reason == 'no_usable_text' and emoji_only_label(text):
+        return None
+    return reason
 
 
 @lru_cache(maxsize=50_000)
@@ -442,7 +457,7 @@ class SentimentPredictor:
         """
         import queue as Q
 
-        from src.preprocess import SKIP_REASONS, skip_reason
+        from src.preprocess import SKIP_REASONS
 
         t0 = time.time()
 
@@ -498,7 +513,7 @@ class SentimentPredictor:
                 page_batch = []
                 for c in item:
                     fetched_count += 1
-                    reason = skip_reason(c.get('text', ''), self._base_cleaner)
+                    reason = app_skip_reason(c.get('text', ''), self._base_cleaner)
                     if reason:
                         skipped[reason] += 1
                     else:

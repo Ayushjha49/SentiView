@@ -1,4 +1,4 @@
-# YouTube Sentiment Analyzer
+# SentiView: YouTube Comment Sentiment Analyzer
 
 Sentiment analysis for YouTube comments — built to handle **English, Romanized Nepali, Romanized Hindi, and code-mixed text**. The default model is MuRIL, a multilingual transformer fine-tuned on ~45k labelled comments and served on CPU with ONNX Runtime. A faster MiniLM model can be chosen instead. The original ML ensemble + BiLSTM is no longer served; it is kept only as the baseline the transformers are measured against.
 
