@@ -12,6 +12,7 @@ import {
   skippedParts,
   skippedTotal,
   summarySentence,
+  verdictDisplay,
 } from './results.mjs'
 
 const result = (positive, neutral, negative, verdict_strength) => ({
@@ -22,22 +23,22 @@ const result = (positive, neutral, negative, verdict_strength) => ({
 test('summary: clear majority above 50 % says "Most"', () => {
   assert.equal(
     summarySentence(result(59.5, 25.0, 15.5, 'clear')),
-    'Most of the analysed comments are positive (59.5%).',
+    'Most of the analyzed comments are positive (59.5%).',
   )
 })
 
 test('summary: lean above 50 % names the runner-up', () => {
   assert.equal(
     summarySentence(result(53.0, 45.0, 2.0, 'lean')),
-    'Most of the analysed comments are positive (53.0%), with neutral (45.0%) close behind.',
+    'Most of the analyzed comments are positive (53.0%), with neutral (45.0%) close behind.',
   )
 })
 
 test('summary: never "Most" at or below 50 %', () => {
   const clear = summarySentence(result(45.0, 30.0, 25.0, 'clear'))
-  assert.equal(clear, 'The largest group of analysed comments is positive (45.0%), ahead of neutral (30.0%).')
+  assert.equal(clear, 'The largest group of analyzed comments is positive (45.0%), ahead of neutral (30.0%).')
   const lean = summarySentence(result(41.0, 35.0, 24.0, 'lean'))
-  assert.equal(lean, 'Slightly more of the analysed comments are positive (41.0%) than neutral (35.0%).')
+  assert.equal(lean, 'Slightly more of the analyzed comments are positive (41.0%) than neutral (35.0%).')
   const half = summarySentence(result(50.0, 38.0, 12.0, 'clear'))
   assert.ok(!half.startsWith('Most'), half)
 })
@@ -53,7 +54,7 @@ test('summary: split says too close to call, even above 50 %', () => {
 test('summary: negative and neutral verdicts, and strength computed when missing', () => {
   assert.equal(
     summarySentence(result(10.0, 20.0, 70.0)),
-    'Most of the analysed comments are negative (70.0%).',
+    'Most of the analyzed comments are negative (70.0%).',
   )
   assert.equal(summarySentence(result(20.0, 44.0, 36.0)).startsWith('Slightly more'), true)
   assert.equal(summarySentence({}), '')
@@ -81,6 +82,9 @@ test('skipped comments in plain words', () => {
     '1 spam',
   ])
   assert.deepEqual(skippedParts({ other_script: 3 }), ['3 in other scripts'])
+  assert.deepEqual(skippedParts({ no_usable_text: 5 }), [
+    '5 with no readable words (only numbers, symbols or very short text)',
+  ])
   assert.equal(skippedTotal(s), 32)
   assert.deepEqual(skippedParts({}), [])
 })
@@ -123,4 +127,16 @@ test('small texts', () => {
   assert.equal(likesText(1), '1 like')
   assert.equal(likesText(12345), '12,345 likes')
   assert.equal(shownText(10, 557), 'Showing 10 of 557')
+})
+
+test('verdictDisplay: split shows Mixed, clear and lean keep the winner', () => {
+  const split = verdictDisplay({ ...result(40, 38, 22, 'split'), overall_sentiment: 'positive' })
+  assert.deepEqual(split, { kind: 'mixed', label: 'Mixed', strengthText: 'Too close to call' })
+  const lean = verdictDisplay({ ...result(53, 45, 2, 'lean'), overall_sentiment: 'positive' })
+  assert.deepEqual(lean, { kind: 'positive', label: 'Positive', strengthText: 'Slight lead' })
+  const clear = verdictDisplay({ ...result(10, 20, 70, 'clear'), overall_sentiment: 'negative' })
+  assert.deepEqual(clear, { kind: 'negative', label: 'Negative', strengthText: 'Clear lead' })
+  // No verdict_strength from the server: worked out from the margin.
+  const noStrength = verdictDisplay({ ...result(41, 39, 20), overall_sentiment: 'positive' })
+  assert.equal(noStrength.label, 'Mixed')
 })

@@ -222,7 +222,7 @@ export default function LoadingAnimation({ progress, elapsed, onCancel, cancelli
             disabled={cancelling}
             style={{ fontSize: 13, fontWeight: 600, color: '#475569', padding: '8px 14px' }}
           >
-            {cancelling ? 'Cancelling…' : 'Cancel'}
+            {cancelling ? 'Canceling…' : 'Cancel'}
           </button>
         )}
       </div>

@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════
    CommentList.jsx
-   Every analysed comment with the model's label, from
+   Every analyzed comment with the model's label, from
    GET /api/jobs/{job_id}/comments (10 at a time).
    Comment text is rendered as plain text only.
    ═══════════════════════════════════════════════════ */
@@ -165,14 +165,14 @@ export default function CommentList({ apiBase, jobId }) {
   return (
     <section className="card anim-u3" style={{ padding: 26 }} aria-labelledby="comments-heading">
       <h2 id="comments-heading" className="section-title">
-        How the model labelled each comment
+        How the model labeled each comment
       </h2>
       <p style={{ margin: '4px 0 18px', fontSize: 13.5, color: 'var(--ink-subtle)', lineHeight: 1.5 }}>
         Labels are automatic and can be wrong, especially for jokes, sarcasm and slang.
       </p>
 
       <div className="comment-controls">
-        <div role="group" aria-label="Show comments labelled" className="filter-row">
+        <div role="group" aria-label="Show comments labeled" className="filter-row">
           {COMMENT_FILTERS.map((f) => {
             const on = filter === f.id
             return (
@@ -218,7 +218,7 @@ export default function CommentList({ apiBase, jobId }) {
           <Message>
             {filter === 'all'
               ? 'No comments to show.'
-              : `No comments were labelled ${filterName.toLowerCase()}.`}
+              : `No comments were labeled ${filterName.toLowerCase()}.`}
           </Message>
         )}
         {ready && items.length > 0 && (

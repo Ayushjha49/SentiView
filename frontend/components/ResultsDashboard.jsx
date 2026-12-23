@@ -7,6 +7,7 @@ import SentimentChart from './SentimentChart'
 import CommentList, { CommentRow } from './CommentList'
 import { modelLabel } from '../lib/models.mjs'
 import {
+  verdictDisplay,
   basedOnText,
   confidenceText,
   formatCount,
@@ -39,11 +40,13 @@ const SC = {
   },
 }
 
-// How far ahead the top label is of the runner-up (backend: verdict_strength).
-const STRENGTH_TEXT = {
-  clear: 'Clear lead',
-  lean: 'Slight lead',
-  split: 'Too close to call',
+// A split verdict names no winner (lib/results.mjs verdictDisplay): neutral grey.
+const MIXED_STYLE = {
+  label: 'Mixed',
+  color: '#374151',
+  bg: '#F3F4F6',
+  border: '#D1D5DB',
+  textDark: '#374151',
 }
 
 /* ── Demo banner ────────────────────────────────── */
@@ -82,15 +85,16 @@ function PartialNotice({ message, analyzed }) {
       }}
     >
       <strong>Partial sample.</strong>{' '}
-      {message || `Only ${analyzed.toLocaleString()} comments could be analysed.`}
+      {message || `Only ${analyzed.toLocaleString()} comments could be analyzed.`}
     </div>
   )
 }
 
 /* ── Video info + verdict hero ──────────────────── */
 function VerdictHero({ result }) {
-  const cfg = SC[result.overall_sentiment] || SC.neutral
-  const strengthText = STRENGTH_TEXT[result.verdict_strength] || ''
+  const verdict = verdictDisplay(result)
+  const cfg = verdict.kind === 'mixed' ? MIXED_STYLE : SC[verdict.kind]
+  const strengthText = verdict.strengthText
   const summary = summarySentence(result)
 
   return (
@@ -224,7 +228,7 @@ function StatsCard({ result }) {
       </p>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 10 }}>
-        <StatTile label="Analysed" value={formatCount(result.analyzed_count)} />
+        <StatTile label="Analyzed" value={formatCount(result.analyzed_count)} />
         <StatTile label="Model" value={modelLabel(result)} />
         <StatTile label="Skipped" value={formatCount(nSkipped)} wide>
           <ul className="stat-note">
@@ -237,7 +241,7 @@ function StatsCard({ result }) {
         <summary>Details</summary>
         <dl>
           <div>
-            <dt>Time taken (fetching and labelling)</dt>
+            <dt>Time taken (fetching and labeling)</dt>
             <dd>{Number(result.processing_time_s || 0).toFixed(1)} s</dd>
           </div>
           <div>
@@ -302,7 +306,7 @@ export default function ResultsDashboard({ result, onReset, apiBase }) {
         <StatsCard result={result} />
       </div>
 
-      {/* Comments: every analysed comment when the server kept them (job_id), else examples */}
+      {/* Comments: every analyzed comment when the server kept them (job_id), else examples */}
       {result.job_id ? (
         <CommentList apiBase={apiBase} jobId={result.job_id} />
       ) : (
@@ -315,7 +319,7 @@ export default function ResultsDashboard({ result, onReset, apiBase }) {
           ← Analyze another video
         </button>
         <p className="font-mono" style={{ fontSize: 11.5, color: 'var(--ink-subtle)', marginTop: 14 }}>
-          Model: {modelLabel(result)} · EN / NE / HI
+          Model: {modelLabel(result)}
         </p>
       </div>
     </div>

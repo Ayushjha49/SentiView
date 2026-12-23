@@ -73,7 +73,7 @@ export default function SentimentChart({ distribution, analyzedCount }) {
         Sentiment distribution
       </h2>
       <p style={{ margin: '3px 0 20px', fontSize: 12.5, color: 'var(--ink-subtle)' }}>
-        Share of analysed comments{analyzedCount ? ` (${formatCount(analyzedCount)})` : ''}
+        Share of analyzed comments{analyzedCount ? ` (${formatCount(analyzedCount)})` : ''}
       </p>
 
       <ul

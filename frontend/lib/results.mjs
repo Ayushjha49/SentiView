@@ -25,6 +25,22 @@ function strengthOf(result, top, second) {
   return margin >= CLEAR_MARGIN_PP ? 'clear' : margin >= LEAN_MARGIN_PP ? 'lean' : 'split'
 }
 
+/* What the verdict box shows. A split verdict names no winner: "Mixed".
+   Clear and lean verdicts keep the top label. */
+export const STRENGTH_TEXT = { clear: 'Clear lead', lean: 'Slight lead', split: 'Too close to call' }
+
+export function verdictDisplay(result = {}) {
+  let strength = result.verdict_strength
+  if (!['clear', 'lean', 'split'].includes(strength)) {
+    const [top, second] = rankLabels(result.distribution)
+    strength = result.distribution ? strengthOf(result, top, second) : undefined
+  }
+  const strengthText = STRENGTH_TEXT[strength] || ''
+  if (strength === 'split') return { kind: 'mixed', label: 'Mixed', strengthText }
+  const kind = LABELS.includes(result.overall_sentiment) ? result.overall_sentiment : 'neutral'
+  return { kind, label: LABEL_NAMES[kind], strengthText }
+}
+
 /* One plain sentence under the verdict, built only from the result.
    "Most" is used only when the top share is above 50 %. */
 export function summarySentence(result) {
@@ -41,12 +57,12 @@ export function summarySentence(result) {
   }
   if (top.share > 50) {
     return strength === 'lean'
-      ? `Most of the analysed comments are ${t}, with ${s} close behind.`
-      : `Most of the analysed comments are ${t}.`
+      ? `Most of the analyzed comments are ${t}, with ${s} close behind.`
+      : `Most of the analyzed comments are ${t}.`
   }
   return strength === 'lean'
-    ? `Slightly more of the analysed comments are ${t} than ${s}.`
-    : `The largest group of analysed comments is ${t}, ahead of ${s}.`
+    ? `Slightly more of the analyzed comments are ${t} than ${s}.`
+    : `The largest group of analyzed comments is ${t}, ahead of ${s}.`
 }
 
 /* "Based on 936 of 397,595 comments" (the video's total only when it is known and larger). */
@@ -67,7 +83,10 @@ export function skippedParts(skipped = {}) {
   if (scripts)
     parts.push(`${formatCount(scripts)} in other scripts${n('devanagari') ? ' (such as Devanagari)' : ''}`)
   if (n('empty_from_api')) parts.push(`${formatCount(n('empty_from_api'))} with no text (stickers or GIFs)`)
-  if (n('no_usable_text')) parts.push(`${formatCount(n('no_usable_text'))} too short to read`)
+  if (n('no_usable_text'))
+    parts.push(
+      `${formatCount(n('no_usable_text'))} with no readable words (only numbers, symbols or very short text)`,
+    )
   if (n('spam')) parts.push(`${formatCount(n('spam'))} spam`)
   return parts
 }

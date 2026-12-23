@@ -49,7 +49,7 @@ export function followJob(eventsUrl, onEvent, EventSourceImpl = globalThis.Event
     })
     es.addEventListener('cancelled', () => {
       es.close()
-      reject(new JobError('Analysis cancelled.', { cancelled: true }))
+      reject(new JobError('Analysis canceled.', { cancelled: true }))
     })
     // Connection-level error. CLOSED = the browser gave up (e.g. the job expired
     // or the server restarted); otherwise it is reconnecting.

@@ -224,7 +224,7 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
       style={{ width: '100%', maxWidth: 630, overflow: 'hidden' }}
       onSubmit={submit}
       noValidate
-      aria-label="Analyse a YouTube video"
+      aria-label="Analyze a YouTube video"
     >
       <div className="form-pad">
         <label htmlFor="video-url" className="field-label">
@@ -720,7 +720,7 @@ export default function Home() {
         {state === 'loading' && (
           <main id="main" aria-busy="true">
             <p className="sr-only" role="status">
-              Analysing comments, please wait.
+              Analyzing comments, please wait.
             </p>
             <LoadingAnimation
               progress={progress}
