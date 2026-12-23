@@ -23,8 +23,34 @@ LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # ── API ────────────────────────────────────────────────────────────────────
+def _int_env(name: str, default: int) -> int:
+    """Integer setting; an empty value means the default."""
+    value = os.getenv(name, '').strip()
+    return int(value) if value else default
+
+
 YOUTUBE_API_KEY = os.getenv('YOUTUBE_API_KEY', '')
 MAX_COMMENTS = int(os.getenv('MAX_COMMENTS', '20000'))  # Latest comments; Top stops near 1,200 (YouTube)
+
+
+# ── Public deployment limits (all off when unset, as on a local machine) ────
+#   PUBLIC_MAX_COMMENTS   lower cap on comments per analysis (e.g. 5000 online);
+#                         the cap in force is COMMENT_LIMIT, shown in /api/health.
+#   RATE_LIMIT_PER_HOUR   analyses each visitor may start per rolling hour.
+#   TRUSTED_PROXY_HOPS    proxies in front of the server that append the visitor's
+#                         address to X-Forwarded-For (1 behind Azure Container Apps
+#                         ingress). 0 = use the TCP peer address and ignore the header.
+#   YOUTUBE_DAILY_QUOTA   YouTube Data API units this server may spend per day
+#                         (YouTube's day starts at midnight Pacific time). Kept
+#                         below YouTube's 10,000: higher values are capped at 9,999.
+#   MAX_CONCURRENT_JOBS   (below) 1 = one analysis at a time.
+# limits.py applies them; the counters are in memory and start again at a restart.
+PUBLIC_MAX_COMMENTS = _int_env('PUBLIC_MAX_COMMENTS', 0)
+COMMENT_LIMIT = min(MAX_COMMENTS, PUBLIC_MAX_COMMENTS) if PUBLIC_MAX_COMMENTS > 0 else MAX_COMMENTS
+RATE_LIMIT_PER_HOUR = _int_env('RATE_LIMIT_PER_HOUR', 0)
+TRUSTED_PROXY_HOPS = _int_env('TRUSTED_PROXY_HOPS', 0)
+YOUTUBE_QUOTA_CEILING = 9_999  # YouTube's free daily quota is 10,000 units
+YOUTUBE_DAILY_QUOTA = min(_int_env('YOUTUBE_DAILY_QUOTA', 0), YOUTUBE_QUOTA_CEILING)
 COMMENT_ORDER = os.getenv('COMMENT_ORDER', 'relevance')  # 'relevance' or 'time'
 FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '300'))  # 0 = no limit
 
@@ -43,7 +69,13 @@ FETCH_TIMEOUT_SECONDS = int(os.getenv('FETCH_TIMEOUT_SECONDS', '300'))  # 0 = no
 # If no ONNX_MODEL choice loads, /api/health reports 'degraded' and analysis
 # returns 503. The old ML + BiLSTM models are not served any more
 # (legacy_predictor.py keeps them for the baseline evaluation only).
-STAGE4_MODELS_DIR = ROOT_DIR / 'models' / 'stage4'
+STAGE4_MODELS_DIR = Path(os.getenv('MODELS_DIR') or ROOT_DIR / 'models' / 'stage4')
+# MODEL_BASE_URL (optional): where src/model_store.py downloads a model folder that is
+# missing at startup: <MODEL_BASE_URL>/<folder>/<file>, e.g. a private storage container
+# URL with a read-only access token in its query string. It is a secret and never logged.
+# Only the files listed in backend/model_manifest.json are fetched, and each is checked
+# against its SHA-256 there. Unset: nothing is downloaded (local behavior).
+MODEL_BASE_URL = os.getenv('MODEL_BASE_URL', '').strip()
 ONNX_MODEL = os.getenv('ONNX_MODEL', 'muril_v4,muril_v2,minilm')
 MINILM_MODEL = os.getenv('MINILM_MODEL', 'minilm')
 ONNX_THREADS = int(os.getenv('ONNX_THREADS', '2'))  # the deployment target has 2 CPUs
@@ -55,6 +87,11 @@ MAX_STORED_JOBS = int(os.getenv('MAX_STORED_JOBS', '50'))  # oldest finished job
 # Total per-comment rows kept across finished jobs (memory cap: five 20,000-comment
 # runs, roughly 100 MB). Oldest finished jobs are dropped first, never the newest.
 MAX_STORED_COMMENTS = int(os.getenv('MAX_STORED_COMMENTS', '100000'))
+# Longest a live-progress stream stays open, in seconds (0 = no limit). Azure Container
+# Apps ends requests after about 4 minutes, so online it is set below that (e.g. 200):
+# the server then closes the stream itself and the browser reconnects at once with
+# Last-Event-ID, getting only the events it has not seen (tests/test_sse_reconnect.py).
+SSE_MAX_STREAM_SECONDS = _int_env('SSE_MAX_STREAM_SECONDS', 0)
 
 
 # ── Text Preprocessing ─────────────────────────────────────────────────────

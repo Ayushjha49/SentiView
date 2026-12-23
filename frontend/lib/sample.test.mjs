@@ -8,6 +8,8 @@ import {
   estimateSeconds,
   estimateText,
   formatDuration,
+  sampleLimits,
+  serverMax,
 } from './sample.mjs'
 
 test('slider limits: Latest 100 to 20,000, Top 100 to 1,200, default 1,000', () => {
@@ -59,4 +61,22 @@ test('MiniLM hint only above 5,000 with MuRIL', () => {
   assert.equal(estimateText(5100, 'muril').hint, 'MiniLM is faster for large samples.')
   assert.equal(estimateText(20000, 'minilm').hint, '')
   assert.match(estimateText(1000, 'muril').time, /^About \d+ (seconds|minutes?)$/)
+})
+
+test('the maximum comes from /api/health: 5,000 online, 20,000 locally', () => {
+  assert.equal(serverMax({ max_comments: 5000 }), 5000)
+  assert.equal(serverMax({ max_comments: 20000 }), 20000)
+  assert.equal(serverMax({ max_comments: 5050 }), 5000) // whole hundreds
+  assert.equal(serverMax(null), 20000) // before health answers, or if it fails
+  assert.equal(serverMax({}), 20000)
+  assert.equal(serverMax({ max_comments: 'x' }), 20000)
+  assert.equal(serverMax({ max_comments: 10 }), 20000)
+
+  const online = sampleLimits(5000)
+  assert.deepEqual(online, { relevance: { min: 100, max: 1200 }, time: { min: 100, max: 5000 } })
+  assert.equal(clampCount('20000', 'time', online), 5000)
+  assert.equal(clampCount('4,500', 'time', online), 4500)
+  assert.equal(countForType(20000, 'time', online), 5000)
+  assert.equal(countForType(1200, 'time', online), 1200)
+  assert.equal(sampleLimits(500).relevance.max, 500) // Top never above the server maximum
 })

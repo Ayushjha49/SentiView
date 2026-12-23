@@ -5,7 +5,6 @@ import pytest
 
 import predictor as P
 from src.legacy_v0 import v0_ml_cleaner
-from src.ml_models import PrefitSoftVoter
 from src.preprocess import TextCleaner
 
 
@@ -25,6 +24,9 @@ class Fixed:
 
 
 def test_prefit_soft_voter_matches_weighted_average():
+    pytest.importorskip('sklearn')  # the old ML ensemble (requirements/baseline.txt)
+    from src.ml_models import PrefitSoftVoter
+
     v = PrefitSoftVoter([('a', Fixed([0.6, 0.3, 0.1])), ('b', Fixed([0.0, 0.2, 0.8]))], weights=[1, 3])
     np.testing.assert_allclose(v.predict_proba([0])[0], [0.15, 0.225, 0.625])
     assert v.predict([0, 0]).tolist() == [2, 2]

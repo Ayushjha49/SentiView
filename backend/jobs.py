@@ -11,12 +11,17 @@ most recently finished job is always kept).
 
 Job ids are random and unguessable: knowing an id is what lets a client read
 that job's results.
+
+max_running counts background jobs and synchronous analyses (POST /api/analyze,
+run inside slot()) together, so MAX_CONCURRENT_JOBS=1 means one analysis at a
+time on the whole server.
 """
 
 import secrets
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 TERMINAL_EVENTS = ('done', 'failed', 'cancelled')
@@ -82,6 +87,7 @@ class JobStore:
         self.ttl_s, self.max_stored = ttl_s, max_stored
         self.max_stored_comments = max_stored_comments
         self._jobs: Dict[str, Job] = {}
+        self._sync_running = 0  # synchronous analyses inside slot()
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=self.max_running, thread_name_prefix='job')
 
@@ -102,6 +108,24 @@ class JobStore:
             total -= len(j.comments)
             del self._jobs[j.id]
 
+    def _busy(self) -> bool:
+        running = sum(not j.finished for j in self._jobs.values()) + self._sync_running
+        return running >= self.max_running
+
+    @contextmanager
+    def slot(self):
+        """Hold a slot while a synchronous analysis runs. Raises JobsBusy if every slot is taken."""
+        with self._lock:
+            self._cleanup()
+            if self._busy():
+                raise JobsBusy()
+            self._sync_running += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._sync_running -= 1
+
     def _new(self) -> Job:
         job = Job(secrets.token_urlsafe(12))
         self._jobs[job.id] = job
@@ -111,7 +135,7 @@ class JobStore:
         """Run work(job) on the pool. Raises JobsBusy if every slot is taken."""
         with self._lock:
             self._cleanup()
-            if sum(not j.finished for j in self._jobs.values()) >= self.max_running:
+            if self._busy():
                 raise JobsBusy()
             job = self._new()
 

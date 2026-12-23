@@ -1,0 +1,23 @@
+# Build context of backend/Dockerfile (docker build -f backend/Dockerfile .). An allowlist:
+# everything is left out except the serving code, the model manifest and serve.txt.
+# So no .env, data, model files, notebooks, frontend or the old baseline's code.
+# tests/test_light_server.py builds this file set and runs the server from it.
+*
+!requirements/serve.txt
+!backend/*.py
+!backend/src/*.py
+!backend/model_manifest.json
+
+# Old ML + BiLSTM baseline and training code (not served; need TensorFlow, scikit-learn)
+backend/legacy_predictor.py
+backend/ml_plots.py
+backend/src/dl_model.py
+backend/src/ml_models.py
+backend/src/legacy_v0.py
+backend/src/splits.py
+
+# Never, wherever they are
+**/.env
+**/.env.*
+**/__pycache__
+**/*.pyc

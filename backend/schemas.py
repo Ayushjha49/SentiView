@@ -8,7 +8,9 @@ from typing import Dict, List, Optional
 
 from pydantic import BaseModel, field_validator
 
-from src.config import MAX_COMMENTS  # single source for the limit (audit BE-06)
+# Single source for the limit (audit BE-06): MAX_COMMENTS, lowered to PUBLIC_MAX_COMMENTS
+# when that is set (config.COMMENT_LIMIT). /api/health reports it as max_comments.
+from src.config import COMMENT_LIMIT as MAX_COMMENTS
 
 MODEL_CHOICES = ('auto', 'muril', 'minilm')  # = predictor.MODES
 # Accepted before the app became transformer-only; now rejected with a clear message.
@@ -144,4 +146,6 @@ class HealthResponse(BaseModel):
     models: List[ModelInfo] = []  # the choices for the request field "model"; MiniLM is not loaded to check
     default_model: Optional[str] = None  # what model='auto' uses now
     transformer_error: Optional[str] = None  # set when the first ONNX_MODEL choice (or all) did not load
+    max_comments: Optional[int] = None  # most comments one analysis may ask for (the page's slider maximum)
+    analyses_per_hour: Optional[int] = None  # per visitor; None = no limit
     version: str = '1.0.0'

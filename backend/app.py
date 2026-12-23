@@ -20,8 +20,13 @@ USAGE:
 
 PRODUCTION:
   uvicorn app:app --host 0.0.0.0 --port 8000
-  (each worker loads its own copy of the models: ~0.75 GB RSS with MuRIL,
-  more once MiniLM has been requested too)
+  One worker: jobs, limits and progress live in this process's memory, and
+  each worker would load its own copy of the models (~0.75 GB RSS with MuRIL,
+  more once MiniLM has been requested too). backend/Dockerfile runs one.
+
+PUBLIC LIMITS (off unless set; src/config.py, limits.py): PUBLIC_MAX_COMMENTS,
+  RATE_LIMIT_PER_HOUR (per visitor, address read with TRUSTED_PROXY_HOPS),
+  YOUTUBE_DAILY_QUOTA, MAX_CONCURRENT_JOBS=1 (one analysis at a time).
 """
 
 import asyncio
@@ -45,6 +50,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'src'))
 
 from jobs import Job, JobsBusy, JobStore
+from limits import DailyQuota, QuotaExhausted, RateLimiter, Reservation, client_ip, units_for
 from predictor import (
     AnalysisCancelled,
     ModelUnavailableError,
@@ -52,6 +58,7 @@ from predictor import (
     get_predictor,
     model_label,
 )
+from schemas import MAX_COMMENTS as COMMENT_LIMIT
 from schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -78,13 +85,20 @@ ALLOWED_ORIGINS = os.getenv('ALLOWED_ORIGINS', 'http://localhost:3000').split(',
 
 
 # ── Secret scrubbing (audit SC-01) ────────────────────────────────────────
-_KEY_PARAM_RE = re.compile(r'(?i)(key=)[^&\s\'"]+')
+_KEY_PARAM_RE = re.compile(r'(?i)((?:key|sig)=)[^&\s\'"]+')
 
 
 def scrub_secrets(text: str) -> str:
-    """Remove the API key (and any `key=` URL parameter) from a string."""
+    """Remove the API key, the model download URL (MODEL_BASE_URL, which may hold a
+    storage token) and any `key=` or `sig=` URL parameter from a string."""
     if not text:
         return text
+    base = _cfg.MODEL_BASE_URL
+    if base:
+        text = text.replace(base, '<model-url>')
+        query = base.partition('?')[2]
+        if query:
+            text = text.replace(query, '<redacted>')
     text = _KEY_PARAM_RE.sub(r'\1<redacted>', text)
     if YOUTUBE_API_KEY:
         text = text.replace(YOUTUBE_API_KEY, '<redacted>')
@@ -131,6 +145,8 @@ install_log_scrubber()
 JOBS = JobStore(
     _cfg.MAX_CONCURRENT_JOBS, _cfg.JOB_TTL_SECONDS, _cfg.MAX_STORED_JOBS, _cfg.MAX_STORED_COMMENTS
 )
+RATE = RateLimiter(_cfg.RATE_LIMIT_PER_HOUR)  # analyses per visitor per hour (0 = off)
+QUOTA = DailyQuota(_cfg.YOUTUBE_DAILY_QUOTA)  # YouTube units per day (0 = off)
 
 
 # ── App lifecycle ─────────────────────────────────────────────────────────
@@ -138,6 +154,22 @@ JOBS = JobStore(
 async def lifespan(app: FastAPI):
     """Pre-load models when server starts."""
     install_log_scrubber()  # uvicorn may have added handlers after import
+    t0 = time.time()
+    if _cfg.MODEL_BASE_URL:
+        # Deployments: fetch a missing model folder before loading (src/model_store.py).
+        from src.model_store import prepare_models
+
+        logger.info('Checking model files (MODEL_BASE_URL is set)...')
+        try:
+            await asyncio.to_thread(
+                prepare_models,
+                _cfg.ONNX_MODEL,
+                _cfg.MINILM_MODEL,
+                _cfg.STAGE4_MODELS_DIR,
+                _cfg.MODEL_BASE_URL,
+            )
+        except Exception as e:
+            logger.error(f'Model download step failed ({type(e).__name__}); loading what is on disk.')
     logger.info('🚀 Server starting — loading the sentiment model...')
     if DEMO_MODE:
         logger.warning('DEMO_MODE=true — /api/analyze returns canned demo comments.')
@@ -154,9 +186,24 @@ async def lifespan(app: FastAPI):
             )
     except Exception as e:
         logger.warning(f'⚠️  Predictor not ready at startup: {e}')
+    logger.info(f'Startup took {time.time() - t0:.1f}s')
+    _log_limits()
 
     yield
     logger.info('Server shutting down.')
+
+
+def _log_limits() -> None:
+    on = []
+    if _cfg.PUBLIC_MAX_COMMENTS > 0:
+        on.append(f'max {COMMENT_LIMIT:,} comments')
+    if RATE.enabled:
+        on.append(f'{RATE.limit} analyses per visitor per hour (proxy hops {_cfg.TRUSTED_PROXY_HOPS})')
+    if QUOTA.enabled:
+        on.append(f'YouTube budget {QUOTA.budget:,} units a day')
+    if JOBS.max_running == 1:
+        on.append('one analysis at a time')
+    logger.info('Public limits: ' + ('; '.join(on) if on else 'none'))
 
 
 # ── FastAPI app ───────────────────────────────────────────────────────────
@@ -199,6 +246,8 @@ async def health_check():
         models=models,
         default_model=f'transformer:{name}' if name else None,
         transformer_error=error,
+        max_comments=COMMENT_LIMIT,
+        analyses_per_hour=RATE.limit if RATE.enabled else None,
     )
 
 
@@ -233,6 +282,7 @@ def run_analysis(
     on_started: Optional[Callable[[Dict], None]] = None,
     on_progress: Optional[Callable[[str, Dict], None]] = None,
     should_stop: Optional[Callable[[], bool]] = None,
+    quota: Optional[Reservation] = None,
 ) -> Tuple[AnalyzeResponse, List[Dict]]:
     """
     Fetch comments and classify them; shared by POST /api/analyze and jobs.
@@ -241,6 +291,8 @@ def run_analysis(
     on_progress(event, counts): 'fetched' / 'classified' after each page, with
         fetched, classified, skipped, target and total_on_video.
     should_stop(): True to cancel (raises predictor.AnalysisCancelled).
+    quota: the daily YouTube budget reserved for this analysis (limits.py); every
+        YouTube request is counted against it.
     Errors are raised as HTTPException with safe messages.
     """
     from src.config import COMMENT_ORDER, FETCH_TIMEOUT_SECONDS
@@ -259,7 +311,7 @@ def run_analysis(
     if not video_id:
         raise HTTPException(status_code=400, detail='Invalid YouTube URL.')
 
-    max_n = request.max_comments  # already clamped to config.MAX_COMMENTS
+    max_n = request.max_comments  # already clamped to config.COMMENT_LIMIT (schemas.py)
     order = request.order or COMMENT_ORDER  # 'relevance' (top) or 'time' (latest)
     predictor = get_predictor()
     stop_reason, stop_msg = 'demo', None
@@ -307,6 +359,7 @@ def run_analysis(
                 max_comments=max_n,
                 fetch_timeout=FETCH_TIMEOUT_SECONDS,  # 0 = no limit
                 order=order,
+                on_request=quota.spend if quota is not None else None,
             )
             job.metadata['video_id'] = video_id
             started(job.metadata)
@@ -388,31 +441,85 @@ NO_KEY_MESSAGE = (
 )
 
 
+def busy_message() -> str:
+    if JOBS.max_running == 1:
+        return 'Another analysis is running. This server runs one at a time, so please try again in a minute.'
+    return 'The server is busy with other analyses. Please try again in a minute.'
+
+
+def _too_many_message(wait_s: int) -> str:
+    minutes = max(1, -(-wait_s // 60))
+    when = 'about a minute' if minutes == 1 else f'about {minutes} minutes'
+    return (
+        f'You have started {RATE.limit} analyses in the last hour, the most this server allows. '
+        f'Please try again in {when}.'
+    )
+
+
+def _visitor(http_request: Request) -> str:
+    peer = http_request.client.host if http_request.client else None
+    return client_ip(peer, http_request.headers.get('x-forwarded-for'), _cfg.TRUSTED_PROXY_HOPS)
+
+
+def _admit(http_request: Request, request: AnalyzeRequest) -> Tuple[str, Optional[Reservation]]:
+    """Public limits checked before an analysis starts: the visitor's hourly limit, then
+    the day's YouTube budget (not needed for demo data). Returns (visitor, reservation).
+    The caller releases the reservation when the analysis ends, or if it does not start."""
+    visitor = _visitor(http_request)
+    wait = RATE.retry_after(visitor)
+    if wait:
+        raise HTTPException(
+            status_code=429, detail=_too_many_message(wait), headers={'Retry-After': str(wait)}
+        )
+    if DEMO_MODE:
+        return visitor, None
+    try:
+        return visitor, QUOTA.reserve(units_for(request.max_comments))
+    except QuotaExhausted:
+        from src.youtube_fetcher import DAILY_BUDGET_MESSAGE
+
+        raise HTTPException(status_code=503, detail=DAILY_BUDGET_MESSAGE)
+
+
+def _busy_error() -> HTTPException:
+    return HTTPException(status_code=429, detail=busy_message(), headers={'Retry-After': '30'})
+
+
 # NOTE: a plain `def` on purpose (audit BE-01). FastAPI runs sync endpoints
 # in a worker thread, so a long analysis does not block the event loop
 # (and /api/health keeps answering).
 @app.post('/api/analyze', response_model=AnalyzeResponse)
-def analyze_video(request: AnalyzeRequest):
+def analyze_video(request: AnalyzeRequest, http_request: Request):
     """
     Fetch YouTube comments and predict sentiment; answers when done.
     The browser UI uses POST /api/jobs instead, for live progress.
 
     Body: {"url": "https://youtube.com/watch?v=...", "max_comments": 500, "model": "auto"}
     """
-    response, comments = run_analysis(request)
+    visitor, quota = _admit(http_request, request)
+    try:
+        with JOBS.slot():  # counts toward MAX_CONCURRENT_JOBS like a background job
+            RATE.record(visitor)
+            response, comments = run_analysis(request, quota=quota)
+    except JobsBusy:
+        raise _busy_error()
+    finally:
+        if quota is not None:
+            quota.release()
     job = JOBS.add_finished(response.model_dump(), comments)  # for /api/jobs/{id}/comments
     job.result['job_id'] = response.job_id = job.id
     return response
 
 
 # ── Jobs: live progress over Server-Sent Events ───────────────────────────
-def _run_job(job: Job, request: AnalyzeRequest) -> None:
+def _run_job(job: Job, request: AnalyzeRequest, quota: Optional[Reservation] = None) -> None:
     try:
         response, comments = run_analysis(
             request,
             on_started=lambda info: job.emit('started', info),
             on_progress=job.emit,
             should_stop=job.cancel_event.is_set,
+            quota=quota,
         )
     except AnalysisCancelled:
         logger.info(f'[Job {job.id[:6]}] cancelled')
@@ -426,6 +533,9 @@ def _run_job(job: Job, request: AnalyzeRequest) -> None:
         logger.exception(f'Unhandled exception in job [request_id={request_id}]')
         job.fail(500, f'Internal server error (request_id={request_id})')
         return
+    finally:
+        if quota is not None:
+            quota.release()  # units reserved but not sent go back to the day's budget
     result = response.model_dump()
     result['job_id'] = job.id
     job.finish(result, comments)
@@ -439,7 +549,7 @@ def _get_job(job_id: str) -> Job:
 
 
 @app.post('/api/jobs', response_model=JobCreated, status_code=202)
-def create_job(request: AnalyzeRequest):
+def create_job(request: AnalyzeRequest, http_request: Request):
     """Start an analysis in the background; follow it at events_url."""
     from src.youtube_fetcher import extract_video_id
 
@@ -451,12 +561,14 @@ def create_job(request: AnalyzeRequest):
     predictor = get_predictor()
     if not predictor.is_available(request.model):  # checked from files; does not load MiniLM
         raise HTTPException(status_code=503, detail=_unavailable_message(predictor, request.model))
+    visitor, quota = _admit(http_request, request)
     try:
-        job = JOBS.submit(lambda job: _run_job(job, request))
+        job = JOBS.submit(lambda job: _run_job(job, request, quota))
     except JobsBusy:
-        raise HTTPException(
-            status_code=429, detail='The server is busy with other analyses. Please try again in a minute.'
-        )
+        if quota is not None:
+            quota.release()
+        raise _busy_error()
+    RATE.record(visitor)  # only analyses that started count toward the hourly limit
     return JobCreated(
         job_id=job.id,
         events_url=f'/api/jobs/{job.id}/events',
@@ -475,6 +587,10 @@ async def job_events(job_id: str, request: Request):
     counts), then one of done (the full result), failed ({status, error}) or
     cancelled. Each event has an id; a reconnecting client sends Last-Event-ID
     and gets only the events after it.
+
+    With SSE_MAX_STREAM_SECONDS set (online, below the proxy's ~4 minute request
+    limit), a stream that has been open that long ends after a complete event,
+    and the browser reconnects with Last-Event-ID.
     """
     job = _get_job(job_id)
     try:
@@ -482,8 +598,11 @@ async def job_events(job_id: str, request: Request):
     except ValueError:
         first = 0
 
+    max_open = _cfg.SSE_MAX_STREAM_SECONDS
+
     async def stream():
         nxt, last_sent = first, time.monotonic()
+        opened = last_sent
         yield 'retry: 3000\n\n'
         while True:
             events = job.events_since(nxt)
@@ -499,6 +618,8 @@ async def job_events(job_id: str, request: Request):
                 last_sent = time.monotonic()
             if await request.is_disconnected():
                 return
+            if max_open > 0 and time.monotonic() - opened >= max_open and not job.finished:
+                return  # the client reconnects and resumes after the last event it got
             if not events:
                 await asyncio.sleep(SSE_POLL_S)
 
@@ -629,6 +750,7 @@ async def http_exception_handler(request, exc):
             success=False,
             error=scrub_secrets(str(exc.detail)),
         ).model_dump(),
+        headers=getattr(exc, 'headers', None),  # e.g. Retry-After on 429
     )
 
 

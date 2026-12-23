@@ -1,4 +1,5 @@
-# Full development install (serve + training). Versions are pinned in requirements/.
-#   Backend only:  pip install -r requirements/serve.txt
-#   Everything:    pip install -r requirements.txt
+# Full development install (server + old baseline + training). Versions are pinned in requirements/.
+#   Server only:         pip install -r requirements/serve.txt
+#   Plus old baseline:   pip install -r requirements/baseline.txt
+#   Everything:          pip install -r requirements.txt
 -r requirements/train.txt

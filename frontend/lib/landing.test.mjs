@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { GOLD_TEST_SIZE, LIMITATIONS, SCORES, SCORE_NOTE, scoreWidth } from './landing.mjs'
+import { GOLD_TEST_SIZE, LIMITATIONS, SCORES, SCORE_NOTE, STEPS, scoreWidth, stepsFor } from './landing.mjs'
 
 const README = readFileSync(new URL('../../README.md', import.meta.url), 'utf8')
 
@@ -44,4 +44,10 @@ test('bars use a 0 to 1 scale', () => {
   assert.equal(scoreWidth(0.769), '76.9%')
   assert.equal(scoreWidth(0), '0%')
   assert.equal(scoreWidth(1.4), '100%')
+})
+
+test('the collect step names the server maximum', () => {
+  assert.match(stepsFor(5000)[1].text, /up to 5,000 of the latest/)
+  assert.match(stepsFor()[1].text, /up to 20,000 of the latest/)
+  assert.deepEqual(STEPS, stepsFor(20000))
 })

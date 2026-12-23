@@ -1,5 +1,5 @@
-# Training / analysis dependencies (includes everything needed to serve).
--r serve.txt
+# Training / analysis dependencies (includes the server and the old baseline).
+-r baseline.txt
 
 pandas==3.0.1
 matplotlib==3.10.8

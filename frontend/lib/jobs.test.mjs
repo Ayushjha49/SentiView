@@ -61,6 +61,27 @@ test('a dropped connection only rejects once the browser gives up', async () => 
   await assert.rejects(promise, /Lost the connection/)
 })
 
+test('cut connections mid-run: the stream reconnects and still finishes with the result', async () => {
+  // A proxy ending requests after ~4 minutes: the browser fires 'error' while it reconnects
+  // (readyState 0), then the server replays only the events after Last-Event-ID.
+  let p = initialProgress(5000)
+  const { promise } = followJob('/e', (n, d) => (p = reduceProgress(p, n, d)), FakeEventSource)
+  const es = FakeEventSource.last
+  es.fire('started', { target: 5000, total_comments_video: 9000 })
+  for (let page = 1; page <= 50; page++) {
+    es.fire('classified', { fetched: page * 100, classified: page * 98, skipped: page * 2, target: 5000 })
+    if (page % 10 === 0) {
+      es.readyState = 0
+      es.fire('error')
+      es.readyState = 1
+    }
+  }
+  es.fire('done', { success: true, analyzed_count: 4900 })
+  assert.deepEqual(await promise, { success: true, analyzed_count: 4900 })
+  assert.equal(p.classified, 4900)
+  assert.equal(p.skipped, 100)
+})
+
 test('progress view: percent grows and steps advance', () => {
   let p = initialProgress(500)
   assert.equal(progressView(p).percent, 2)

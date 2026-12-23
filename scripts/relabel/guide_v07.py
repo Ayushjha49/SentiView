@@ -117,7 +117,11 @@ def all_rows():
         rows[('v3pool', ref)] = {'label': r['sentiment'], 'origin': 'v3pool', 'text': v3_text[ref]}
     v5_text = v5_comments()
     for r in read_jsonl(V5_LABELS):
-        rows[('v5pool', r['ref'])] = {'label': r['sentiment'], 'origin': 'v5pool', 'text': v5_text[r['ref']]['text']}
+        rows[('v5pool', r['ref'])] = {
+            'label': r['sentiment'],
+            'origin': 'v5pool',
+            'text': v5_text[r['ref']]['text'],
+        }
     for k in owner_checked():
         rows.pop(k, None)
     return rows
@@ -145,7 +149,9 @@ def cmd_candidates(_):
     rows = all_rows()
     out, auto = [], []
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')
-    latest = {(r['source'], str(r['ref'])): r['new'] for r in read_jsonl(GUIDE_V07)} if GUIDE_V07.exists() else {}
+    latest = (
+        {(r['source'], str(r['ref'])): r['new'] for r in read_jsonl(GUIDE_V07)} if GUIDE_V07.exists() else {}
+    )
     for (src, ref), r in sorted(rows.items()):
         if r['label'] not in LABELS:
             continue
@@ -169,7 +175,15 @@ def cmd_candidates(_):
             continue
         rules = matched_rules(r['text'], r['label'], src)
         if rules:
-            out.append({'source': src, 'ref': ref, 'origin': r['origin'], 'label': r['label'], 'rules': ' '.join(rules)})
+            out.append(
+                {
+                    'source': src,
+                    'ref': ref,
+                    'origin': r['origin'],
+                    'label': r['label'],
+                    'rules': ' '.join(rules),
+                }
+            )
     with CANDIDATES.open('w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=['source', 'ref', 'origin', 'label', 'rules'])
         w.writeheader()

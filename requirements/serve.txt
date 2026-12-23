@@ -1,17 +1,10 @@
-# Runtime dependencies for the FastAPI backend.
-# Pinned to the exact versions the current models were verified with (Stage 0, 2026-12-10).
-# Note: backend/saved_dl_models/dl_label_encoder.pkl was pickled with scikit-learn 1.6.1 (Colab);
-# it loads under 1.8.0 with an InconsistentVersionWarning (audit MC-10).
+# Runtime dependencies for the FastAPI backend: the server and its Docker image.
+# No TensorFlow, Keras, XGBoost, scikit-learn or SciPy: the served models run with
+# onnxruntime (src/onnx_model.py). tests/test_light_server.py checks the server never
+# imports them. The old ML + BiLSTM baseline needs requirements/baseline.txt.
+# Pinned to the versions the current models were verified with.
 
-# ── Core numeric / ML ─────────────────────────────────────────────────────
 numpy==2.4.3
-scipy==1.17.1
-scikit-learn==1.8.0
-xgboost==3.2.0          # needed to unpickle the ML ensemble
-
-# ── Deep learning ─────────────────────────────────────────────────────────
-tensorflow==2.21.0
-keras==3.13.2
 
 # ── API ───────────────────────────────────────────────────────────────────
 fastapi==0.135.1
@@ -20,8 +13,6 @@ pydantic==2.12.5
 python-dotenv==1.2.2
 requests==2.32.5
 
-# ── Stage 4 transformer served with ONNX (src/onnx_model.py; no torch) ──
+# ── Transformers served with ONNX (src/onnx_model.py; no torch) ───────────
 onnxruntime==1.32.0
 tokenizers==0.23.3
-
-# ── Text ──────────────────────────────────────────────────────────────────

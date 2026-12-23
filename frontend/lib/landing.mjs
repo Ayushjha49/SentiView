@@ -6,17 +6,20 @@
 export const REPO_URL = 'https://github.com/Ayushjha49/SentiView'
 export const README_URL = `${REPO_URL}#readme`
 
-export const STEPS = [
+/* The three steps. maxLatest is the server's comment maximum (/api/health
+   max_comments; 20,000 on a local server). */
+export const stepsFor = (maxLatest = 20000) => [
   { title: 'Paste a link', text: 'Any YouTube video, Short or live stream with public comments.' },
   {
     title: 'SentiView collects the comments',
-    text: 'The top comments, or up to 20,000 of the latest ones, straight from YouTube.',
+    text: `The top comments, or up to ${maxLatest.toLocaleString('en-US')} of the latest ones, straight from YouTube.`,
   },
   {
     title: 'The model labels each one',
     text: 'Positive, negative or neutral. You see the overall mood and every comment with its label.',
   },
 ]
+export const STEPS = stepsFor()
 
 export const SCORES = [
   { name: 'Original version', score: 0.585 },

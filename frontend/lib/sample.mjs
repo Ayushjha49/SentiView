@@ -5,18 +5,36 @@ export const STEP = 100
 export const DEFAULT_COUNT = 1000
 
 // Top comments: YouTube shares only about 1,200 per video. Latest: up to the
-// backend's MAX_COMMENTS (20,000).
-export const SAMPLE_LIMITS = {
-  relevance: { min: 100, max: 1200 },
-  time: { min: 100, max: 20000 },
+// server's maximum, which /api/health reports as max_comments (20,000 on a local
+// server, lower online). Until health answers, the local maximum is assumed; the
+// server clamps a larger request anyway.
+export const TOP_MAX = 1200
+export const LOCAL_MAX = 20000
+
+/* The server's maximum from a /api/health answer, in whole hundreds; LOCAL_MAX
+   if there is no answer (yet) or it has no usable number. */
+export function serverMax(health) {
+  const n = Number(health?.max_comments)
+  if (!Number.isFinite(n) || n < STEP) return LOCAL_MAX
+  return Math.floor(n / STEP) * STEP
 }
 
-const limitsFor = (order) => SAMPLE_LIMITS[order] || SAMPLE_LIMITS.relevance
+/* Slider limits per sample type for a server maximum. */
+export function sampleLimits(max = LOCAL_MAX) {
+  return {
+    relevance: { min: STEP, max: Math.min(TOP_MAX, max) },
+    time: { min: STEP, max },
+  }
+}
+
+export const SAMPLE_LIMITS = sampleLimits(LOCAL_MAX)
+
+const limitsFor = (order, limits) => limits[order] || limits.relevance
 
 /* A typed or slider value made valid for the sample type: whole hundreds,
    inside the limits. Anything that is not a number gives the default. */
-export function clampCount(value, order) {
-  const { min, max } = limitsFor(order)
+export function clampCount(value, order, limits = SAMPLE_LIMITS) {
+  const { min, max } = limitsFor(order, limits)
   const n = typeof value === 'number' ? value : Number(String(value ?? '').replace(/[\s,]/g, ''))
   if (!Number.isFinite(n) || String(value ?? '').trim() === '') return Math.min(DEFAULT_COUNT, max)
   return Math.min(max, Math.max(min, Math.round(n / STEP) * STEP))
@@ -24,8 +42,8 @@ export function clampCount(value, order) {
 
 /* Switching sample type keeps the number if the new type allows it, else its maximum.
    (Top -> Latest therefore always keeps the number: every Top count is allowed.) */
-export function countForType(count, order) {
-  const { min, max } = limitsFor(order)
+export function countForType(count, order, limits = SAMPLE_LIMITS) {
+  const { min, max } = limitsFor(order, limits)
   if (count > max) return max
   if (count < min) return min
   return count

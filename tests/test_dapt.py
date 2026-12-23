@@ -43,6 +43,7 @@ def test_mix_trims_english_first_over_the_line_cap(monkeypatch):
 
 
 def test_time_budget_stops_training():
+    pytest.importorskip('transformers')  # training stack (requirements/train.txt), not in CI
     from dapt import TimeBudget
     from transformers import TrainerControl
 
@@ -93,6 +94,9 @@ print('ok')
 
 def test_masked_only_loss_equals_full_mlm_loss_and_handles_no_masks():
     import subprocess
+
+    pytest.importorskip('torch')  # training stack (requirements/train.txt), not in CI
+    pytest.importorskip('transformers')
 
     r = subprocess.run(
         [sys.executable, '-c', MASKED_LOSS_CHECK, str(ROOT / 'scripts' / 'train')],

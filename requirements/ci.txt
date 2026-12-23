@@ -1,5 +1,6 @@
-# CI: tests + lint. Serving deps (TensorFlow is needed by two predictor tests),
-# no training stack (torch/transformers) and no model files.
+# CI test tools on top of the serving dependencies only, so the tests run against the
+# light server. The workflow's baseline job adds requirements/baseline.txt for the
+# old-model tests (they are skipped without TensorFlow). No model files.
 -r serve.txt
 
 pytest==8.4.2

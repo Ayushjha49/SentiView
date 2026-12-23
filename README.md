@@ -71,6 +71,7 @@ The original comment dataset was put together by the team: some rows were labele
 │   │   ├── preprocess.py       # text cleaning for romanized Nepali/Hindi
 │   │   ├── youtube_fetcher.py  # YouTube API integration
 │   │   ├── onnx_model.py       # serves a transformer folder with onnxruntime
+│   │   ├── model_store.py      # downloads missing model files at startup (deployments)
 │   │   ├── ml_models.py        # old baseline: 5 ML models + soft-voting ensemble
 │   │   ├── dl_model.py         # old baseline: BiLSTM + Attention model
 │   │   └── config.py           # settings, hyperparameters and paths
@@ -80,6 +81,9 @@ The original comment dataset was put together by the team: some rows were labele
 │   ├── saved_ml_models/        # gitignored (old baseline)
 │   ├── saved_dl_models/        # gitignored (old baseline)
 │   ├── app.py
+│   ├── limits.py               # public limits: per-visitor hourly limit, daily YouTube budget
+│   ├── model_manifest.json     # the model files to serve, with sizes and SHA-256
+│   ├── Dockerfile              # code-only server image (built from the repo root)
 │   ├── predictor.py            # MuRIL / MiniLM inference
 │   ├── legacy_predictor.py     # old ML + BiLSTM, for the baseline evaluation only
 │   └── schemas.py
@@ -89,7 +93,8 @@ The original comment dataset was put together by the team: some rows were labele
 │   └── styles/
 ├── models/stage4/              # gitignored: transformer folders (muril_v4, minilm, …)
 ├── data/                       # gitignored
-├── requirements.txt          # → requirements/serve.txt + requirements/train.txt (pinned)
+├── requirements/             # serve.txt (server), baseline.txt (old models), train.txt, ci.txt
+├── requirements.txt          # everything: → requirements/train.txt (pinned)
 └── backend/.env.example
 ```
 
@@ -105,9 +110,15 @@ cd SentiView
 python -m venv venv
 source venv/bin/activate
 
-pip install -r requirements.txt
+pip install -r requirements.txt   # everything; see below for smaller installs
 cd frontend && npm install
 ```
+
+| Install | For |
+|---|---|
+| `pip install -r requirements/serve.txt` | the server only (FastAPI, onnxruntime, tokenizers; no TensorFlow, Keras, XGBoost, scikit-learn or SciPy) |
+| `pip install -r requirements/baseline.txt` | plus the old ML + BiLSTM baseline (`eval/evaluate.py`, `backend/training/`) |
+| `pip install -r requirements.txt` | plus training and analysis (PyTorch, transformers, pandas) |
 
 **2. Environment**
 ```bash
@@ -215,13 +226,53 @@ This is the format of the **original dataset** from the college project: 125,519
   "model": "muril"
 }
 ```
-`max_comments` is clamped to 10 to `MAX_COMMENTS` (default 20,000). `order` is `"relevance"` (top comments; YouTube shares only about 1,200) or `"time"` (latest comments, up to 20,000). On an M2, 20,000 latest comments take about 1.5 minutes with MiniLM and about 5.5 minutes with MuRIL.
+`max_comments` is clamped to 10 to `MAX_COMMENTS` (default 20,000), or to `PUBLIC_MAX_COMMENTS` when that is lower. `order` is `"relevance"` (top comments; YouTube shares only about 1,200) or `"time"` (latest comments, up to 20,000). On an M2, 20,000 latest comments take about 1.5 minutes with MiniLM and about 5.5 minutes with MuRIL.
 
 `model` is `"muril"` (default; `"auto"` means the same) or `"minilm"`. The old values `ml`, `dl`, `ensemble` and `transformer` are rejected with HTTP 422. The response's `model_used` and `model_label` (e.g. `MuRIL v4`) name the model that ran.
 
-`GET /api/health` — status (`ok` or `degraded`), and which models are available and loaded (it does not load MiniLM to check)
+`GET /api/health` — status (`ok` or `degraded`), which models are available and loaded (it does not load MiniLM to check), `max_comments` (the page's slider maximum) and `analyses_per_hour` (`null` = no limit)
+
+`POST /api/jobs` starts an analysis and returns its `events_url` (live progress over Server-Sent Events; a reconnecting client sends `Last-Event-ID` and gets only the events it missed) and `comments_url`. With the public limits on, a busy server or a visitor over the hourly limit gets HTTP 429 with `Retry-After`, and a spent daily YouTube budget gets 503; each has a plain message that the page shows.
 
 `GET /api/demo` — test without an API key
+
+---
+
+## Deploying
+
+Free plan: the frontend on Vercel, the backend container on Azure Container Apps with one replica. Nothing here creates cloud resources; these are the pieces to do it with.
+
+**Image.** `backend/Dockerfile` builds a code-only image: Python 3.11 slim, the serving requirements, a non-root user, one uvicorn worker on `$PORT` (default 8000). The build context is the repo root, and `/.dockerignore` is an allowlist, so no `.env`, data, model files, frontend or old-baseline code goes in. The **Backend image** workflow (`.github/workflows/backend-image.yml`, started by hand from the Actions tab) builds it for linux/amd64 and pushes it to `ghcr.io/<owner>/sentiview-backend`.
+
+**Model files.** They stay out of the image and out of the repo. Upload these six files to private storage, keeping the folder names, and set `MODEL_BASE_URL` to the container's URL with a read-only token in its query string:
+
+| File | Size |
+|---|---|
+| `muril_v4/model.w8_a8_e8.onnx` | 252,660,141 bytes (241 MB) |
+| `muril_v4/tokenizer.json` | 6,434,931 bytes |
+| `muril_v4/onnx_meta.json` | 128 bytes |
+| `minilm/model.int8_pc.onnx` | 118,506,979 bytes (113 MB) |
+| `minilm/tokenizer.json` | 17,098,241 bytes |
+| `minilm/onnx_meta.json` | 127 bytes |
+
+At startup, a model folder that is missing is downloaded from `<MODEL_BASE_URL>/<folder>/<file>` and each file is checked against its SHA-256 in `backend/model_manifest.json` (`scripts/deploy/write_model_manifest.py` rewrites it after a model change). The URL is never logged. Without `MODEL_BASE_URL`, or with the files already on disk, nothing is downloaded.
+
+**Public limits.** All are set with environment variables and are off when unset, so a local server keeps 20,000 comments and no limits:
+
+| Setting | Online | What it does |
+|---|---|---|
+| `PUBLIC_MAX_COMMENTS` | `5000` | most comments per analysis; the page reads it from `/api/health` and adjusts the slider and its text |
+| `RATE_LIMIT_PER_HOUR` | e.g. `5` | analyses each visitor may start per rolling hour |
+| `TRUSTED_PROXY_HOPS` | `1` | read the visitor's address from the entry the platform's proxy appends to `X-Forwarded-For` (a value the visitor sends themselves is ignored) |
+| `YOUTUBE_DAILY_QUOTA` | e.g. `9000` | YouTube API units per day (capped at 9,999, below YouTube's free 10,000); every request is counted, and none is sent past the budget |
+| `MAX_CONCURRENT_JOBS` | `1` | one analysis at a time; others get "busy, try again in a minute" |
+| `SSE_MAX_STREAM_SECONDS` | `200` | Azure ends requests after about 4 minutes, so the server closes the progress stream first and the browser resumes it without losing events (`tests/test_sse_reconnect.py`) |
+
+The counters live in memory: a restart or a new replica starts them again.
+
+**Measured on the M2** (light install, both models downloaded from a local server): startup with the download about 3 s, of which the download of 378 MB took 0.8 s on the local network; memory about 0.78 GB with MuRIL loaded and about 1.0 GB once MiniLM has run too; 5,000 comments in about 76 s with MuRIL and 20 s with MiniLM.
+
+**CI** (`.github/workflows/ci.yml`) runs the backend tests twice: with the serving requirements only, which also checks that none of the heavy libraries is installed, and with the old baseline's libraries added.
 
 ---
 

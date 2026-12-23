@@ -1,5 +1,8 @@
 # Lint + tests on every push and pull request (Stage 8.3).
 # No model files are downloaded: the tests use stub models.
+# The python job installs the serving dependencies only (requirements/ci.txt -> serve.txt),
+# so the suite runs against the light server, as in the Docker image. The baseline job
+# adds the old ML + BiLSTM libraries (requirements/baseline.txt) for their tests.
 name: CI
 
 on:
@@ -15,7 +18,7 @@ concurrency:
 
 jobs:
   python:
-    name: Python (ruff, black, pytest)
+    name: Python, light server (ruff, black, pytest)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -33,6 +36,35 @@ jobs:
         run: ruff check .
       - name: Format check
         run: black --check .
+      - name: Tests
+        run: pytest -q
+        env:
+          YOUTUBE_API_KEY: ''
+          DEMO_MODE: 'false'
+      - name: No heavy libraries installed
+        run: |
+          python - <<'PY'
+          import importlib.util, sys
+          heavy = [m for m in ('tensorflow', 'keras', 'xgboost', 'sklearn', 'scipy') if importlib.util.find_spec(m)]
+          sys.exit(f'serving install pulled in: {heavy}' if heavy else 0)
+          PY
+
+  baseline:
+    name: Python, old baseline (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            requirements/ci.txt
+            requirements/serve.txt
+            requirements/baseline.txt
+      - name: Install
+        run: pip install -r requirements/ci.txt -r requirements/baseline.txt
       - name: Tests
         run: pytest -q
         env:

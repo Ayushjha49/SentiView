@@ -385,9 +385,10 @@ class TextCleaner:
             return pickle.load(f)
 
 
-# ── TF-IDF Feature Extraction ──────────────────────────────────────────────
-import scipy.sparse as sp
-from sklearn.feature_extraction.text import TfidfVectorizer
+# ── TF-IDF Feature Extraction (old baseline only) ─────────────────────────
+# SciPy and scikit-learn are imported inside TFIDFExtractor, not here: the server
+# imports this module for TextCleaner and skip_reason and must run without them
+# (requirements/serve.txt; the old baseline's libraries are in requirements/baseline.txt).
 
 
 class TFIDFExtractor:
@@ -401,6 +402,8 @@ class TFIDFExtractor:
     """
 
     def __init__(self, config=None):
+        from sklearn.feature_extraction.text import TfidfVectorizer
+
         if config is None:
             from config import TFIDFConfig
 
@@ -441,7 +444,9 @@ class TFIDFExtractor:
         self.fitted = True
         return self
 
-    def transform(self, texts: List[str]) -> sp.csr_matrix:
+    def transform(self, texts: List[str]) -> 'sp.csr_matrix':  # noqa: F821
+        import scipy.sparse as sp
+
         if not self.fitted:
             raise RuntimeError('TFIDFExtractor must be fitted before transform.')
 
@@ -457,7 +462,7 @@ class TFIDFExtractor:
         )
         return combined
 
-    def fit_transform(self, texts: List[str]) -> sp.csr_matrix:
+    def fit_transform(self, texts: List[str]) -> 'sp.csr_matrix':  # noqa: F821
         self.fit(texts)
         return self.transform(texts)
 

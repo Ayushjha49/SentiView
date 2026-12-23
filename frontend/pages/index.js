@@ -10,10 +10,26 @@ import LoadingAnimation from '../components/LoadingAnimation'
 import ResultsDashboard from '../components/ResultsDashboard'
 import EXAMPLES from '../lib/examples'
 import { checkUrl, submitProblem } from '../lib/youtube.mjs'
-import { LIMITATIONS, README_URL, REPO_URL, SCORES, SCORE_NOTE, STEPS, scoreWidth } from '../lib/landing.mjs'
+import {
+  LIMITATIONS,
+  README_URL,
+  REPO_URL,
+  SCORES,
+  SCORE_NOTE,
+  scoreWidth,
+  stepsFor,
+} from '../lib/landing.mjs'
 import { followJob, initialProgress, reduceProgress } from '../lib/jobs.mjs'
 import { DEFAULT_MODEL, modelHelp, modelOptions, validModel } from '../lib/models.mjs'
-import { DEFAULT_COUNT, SAMPLE_LIMITS, STEP, clampCount, countForType, estimateText } from '../lib/sample.mjs'
+import {
+  DEFAULT_COUNT,
+  STEP,
+  clampCount,
+  countForType,
+  estimateText,
+  sampleLimits,
+  serverMax,
+} from '../lib/sample.mjs'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
 
@@ -133,7 +149,8 @@ function ErrorBanner({ message, onDismiss }) {
 
 /* ─── Sample options ─────────────────────────────── */
 // Two sample types (PLAN decision BE-15, option B). YouTube only returns about
-// 1,200 "most relevant" comments; Latest goes up to 20,000. Limits and the time
+// 1,200 "most relevant" comments; Latest goes up to the server's maximum
+// (/api/health max_comments: 20,000 locally, lower online). Limits and the time
 // estimate live in lib/sample.mjs. Default 1,000 comments.
 const SAMPLE_TYPES = [
   { id: 'relevance', title: 'Top', help: 'The comments YouTube shows first.' },
@@ -188,7 +205,18 @@ function Choice({ legend, name, options, value, onChange, help }) {
 }
 
 /* ─── Search form card ───────────────────────────── */
-function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrder, maxN, setMaxN }) {
+function SearchForm({
+  onSubmit,
+  loading,
+  model,
+  setModel,
+  models,
+  order,
+  setOrder,
+  maxN,
+  setMaxN,
+  limitsTable,
+}) {
   const [url, setUrl] = useState('')
   const [touched, setTouched] = useState(false) // show "invalid" only after a pause or blur
   const [problem, setProblem] = useState('') // shown after clicking Analyze with a bad link
@@ -213,7 +241,7 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
   }, [url])
 
   const check = checkUrl(url)
-  const limits = SAMPLE_LIMITS[order] || SAMPLE_LIMITS.relevance
+  const limits = limitsTable[order] || limitsTable.relevance
   const estimate = estimateText(maxN, model)
   const modelOpt = models.find((m) => m.id === model)
   const sampleOpt = SAMPLE_TYPES.find((t) => t.id === order) || SAMPLE_TYPES[0]
@@ -226,10 +254,10 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
   const onType = (text) => {
     setTyped(text)
     const n = Number(text)
-    if (text.trim() !== '' && clampCount(n, order) === n) setMaxN(n)
+    if (text.trim() !== '' && clampCount(n, order, limitsTable) === n) setMaxN(n)
   }
   const commitTyped = () => {
-    const n = clampCount(typed, order)
+    const n = clampCount(typed, order, limitsTable)
     setMaxN(n)
     setTyped(String(n))
     return n
@@ -250,7 +278,7 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
 
   const pickSample = (id) => {
     setOrder(id)
-    setMaxN(countForType(clampCount(typed, order), id))
+    setMaxN(countForType(clampCount(typed, order, limitsTable), id, limitsTable))
   }
 
   // Only on request: Top -> Latest, same number, focus on the slider.
@@ -436,10 +464,15 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
           </p>
           {order === 'relevance' ? (
             <p className="count-note">
-              YouTube only shares about 1,200 top comments.{' '}
-              <button type="button" className="link-btn" onClick={switchToLatest}>
-                Switch to Latest for up to 20,000
-              </button>
+              YouTube only shares about 1,200 top comments.
+              {limitsTable.time.max > limitsTable.relevance.max && (
+                <>
+                  {' '}
+                  <button type="button" className="link-btn" onClick={switchToLatest}>
+                    Switch to Latest for up to {fmt(limitsTable.time.max)}
+                  </button>
+                </>
+              )}
             </p>
           ) : (
             <p className="count-note">
@@ -454,14 +487,14 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
 }
 
 /* ─── How it works (below the form) ──────────────── */
-function HowItWorks() {
+function HowItWorks({ maxLatest }) {
   return (
     <section id="how-it-works" className="how" aria-labelledby="how-heading">
       <h2 id="how-heading" className="how-title">
         How it works
       </h2>
       <ol className="how-steps">
-        {STEPS.map((step, i) => (
+        {stepsFor(maxLatest).map((step, i) => (
           <li key={step.title}>
             <span className="how-num" aria-hidden="true">
               {i + 1}
@@ -529,7 +562,7 @@ function HeroPage({ onSubmit, loading, error, onDismissError, ...formProps }) {
 
         <SearchForm onSubmit={onSubmit} loading={loading} {...formProps} />
       </div>
-      <HowItWorks />
+      <HowItWorks maxLatest={formProps.limitsTable.time.max} />
     </main>
   )
 }
@@ -570,9 +603,12 @@ export default function Home() {
     }
   }, [])
   const models = modelOptions(health)
+  // The server's comment maximum (lower online): slider, number box and texts follow it.
+  const limitsTable = sampleLimits(serverMax(health))
   useEffect(() => {
     const ok = validModel(model, models)
     if (ok !== model) setModel(ok)
+    setMaxN((n) => countForType(n, order, limitsTable))
   }, [health]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Stop the timer and the event stream on unmount
@@ -685,6 +721,7 @@ export default function Home() {
             setOrder={setOrder}
             maxN={maxN}
             setMaxN={setMaxN}
+            limitsTable={limitsTable}
           />
         )}
 

@@ -34,7 +34,7 @@ import queue
 import re
 import threading
 import time
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 import requests
@@ -58,6 +58,19 @@ class YouTubeAPIError(RuntimeError):
     def __init__(self, message: str, status_code: int = 502):
         super().__init__(message)
         self.status_code = status_code
+
+
+# Shown when the server's own daily YouTube budget (YOUTUBE_DAILY_QUOTA, limits.py) is spent.
+DAILY_BUDGET_MESSAGE = (
+    'This server has used its YouTube allowance for today. Please try again tomorrow '
+    '(it resets at midnight Pacific time).'
+)
+
+
+def _count_request(on_request: Optional[Callable[[], bool]]) -> None:
+    """Ask the quota budget before every YouTube request (each one costs a unit)."""
+    if on_request is not None and not on_request():
+        raise YouTubeAPIError(DAILY_BUDGET_MESSAGE, 503)
 
 
 def _auth_headers(api_key: str) -> Dict[str, str]:
@@ -228,11 +241,18 @@ def _handle_error_response(resp: requests.Response, video_id: str) -> None:
 
 
 def _get_with_retries(
-    session, url: str, params: Dict, deadline: Optional[float], stop_event: Optional[threading.Event] = None
+    session,
+    url: str,
+    params: Dict,
+    deadline: Optional[float],
+    stop_event: Optional[threading.Event] = None,
+    on_request: Optional[Callable[[], bool]] = None,
 ) -> requests.Response:
-    """GET with up to MAX_RETRIES retries (exponential backoff) on transient errors."""
+    """GET with up to MAX_RETRIES retries (exponential backoff) on transient errors.
+    on_request() is asked before every attempt (each one costs quota)."""
     for attempt in range(MAX_RETRIES + 1):
         last_exc = None
+        _count_request(on_request)
         try:
             resp = session.get(url, params=params, timeout=15)
             if resp.status_code not in _RETRY_STATUS:
@@ -339,6 +359,7 @@ def fetch_comments_pipelined(
     order: str = 'relevance',
     fetch_timeout: int = 0,
     queue_maxsize: Optional[int] = None,
+    on_request: Optional[Callable[[], bool]] = None,
 ) -> FetchJob:
     """
     Fetch video metadata (synchronously), then start fetching comment pages in
@@ -352,10 +373,14 @@ def fetch_comments_pipelined(
                    never waits for the model and fetch time does not depend
                    on model speed. A 20,000-comment run is 200 pages, about
                    10 MB of comment dicts.
+    on_request:    called before every YouTube request (the video's details and
+                   each page attempt); returning False stops the fetch with
+                   DAILY_BUDGET_MESSAGE (the server's daily budget, limits.py).
     """
     if not api_key:
         raise YouTubeAPIError('YouTube API key not set.', 503)
 
+    _count_request(on_request)  # the video's details cost a unit too
     metadata = get_video_metadata(video_id, api_key)
     logger.info(
         f'[YT-Pipeline] Fetching: "{metadata["title"]}" | '
@@ -396,7 +421,12 @@ def fetch_comments_pipelined(
                         params['pageToken'] = page_token
 
                     resp = _get_with_retries(
-                        session, f'{YOUTUBE_API_BASE}/commentThreads', params, deadline, job.stop_event
+                        session,
+                        f'{YOUTUBE_API_BASE}/commentThreads',
+                        params,
+                        deadline,
+                        job.stop_event,
+                        on_request,
                     )
                     _handle_error_response(resp, video_id)
                     data = resp.json()

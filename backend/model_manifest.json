@@ -1,0 +1,39 @@
+{
+  "about": "Files each model folder needs to be served; written by scripts/deploy/write_model_manifest.py.",
+  "models": {
+    "muril_v4": {
+      "serve_file": "model.w8_a8_e8.onnx",
+      "files": {
+        "onnx_meta.json": {
+          "bytes": 128,
+          "sha256": "4a7fa8066c8e41bcf0ad8de33db311aef17351e19c4de743b4d7dd11768c48f0"
+        },
+        "tokenizer.json": {
+          "bytes": 6434931,
+          "sha256": "2d891d6328747d6e319e5db0ae8d23c823fc0b47c544dce4dfffc2a43caa6860"
+        },
+        "model.w8_a8_e8.onnx": {
+          "bytes": 252660141,
+          "sha256": "17b176800d093c8288ddf84b3394785274db78c8f3472b9d918974cb3022dff5"
+        }
+      }
+    },
+    "minilm": {
+      "serve_file": "model.int8_pc.onnx",
+      "files": {
+        "onnx_meta.json": {
+          "bytes": 127,
+          "sha256": "d6706648be7552112ec15631b7858f711e2ab3e7f46bd208ced000c6f5aaf764"
+        },
+        "tokenizer.json": {
+          "bytes": 17098241,
+          "sha256": "1039eb383a85ef2884538e9926eabc97db50f2f56c914e9ca39b2cf927a0f790"
+        },
+        "model.int8_pc.onnx": {
+          "bytes": 118506979,
+          "sha256": "362c7dd616bb83b5d8a070aaaa413e0214362fe528f4615a4719e8ee1ba958c8"
+        }
+      }
+    }
+  }
+}
