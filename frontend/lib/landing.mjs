@@ -1,6 +1,7 @@
 /* Facts shown on the landing page ("How it works"). Scores are gold-test
-   primary macro-F1 from README.md (437 hand-checked comments no model was
-   trained or tuned on); the test checks they still match the README. */
+   primary macro-F1 from README.md: 437 comments no model was trained or tuned
+   on, labeled in two automated passes with every disagreement settled by a
+   person (docs/DATA_CARD.md). The test checks they still match the README. */
 
 export const REPO_URL = 'https://github.com/Ayushjha49/SentiView'
 export const README_URL = `${REPO_URL}#readme`
@@ -26,7 +27,8 @@ export const GOLD_TEST_SIZE = 437
 
 export const SCORE_NOTE =
   'Scores are macro-F1 (0 to 1, higher is better), which counts positive, negative and neutral ' +
-  `equally. Tested on ${GOLD_TEST_SIZE} hand-checked comments the models never trained on.`
+  `equally. Tested on ${GOLD_TEST_SIZE} comments the models never trained on. They were labeled in ` +
+  'two automated passes, and a person settled every disagreement.'
 
 export const LIMITATIONS = [
   'Jokes, sarcasm and slang can be labeled wrong.',

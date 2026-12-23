@@ -33,8 +33,8 @@ It is built for comments like *"ekdam ramro video thiyo yaar"* or *"kasto bakwas
 
 ## My part
 
-Started as a college team project. I later rebuilt and maintain it. The later work:
-- **A labeled test set:** 662 YouTube comments, labeled in two independent passes, with every disagreement resolved by hand. The model scores are measured on its 437 Latin-script test comments.
+This started as a college team project. I later rebuilt it and now maintain it. The later work:
+- **A labeled test set:** 662 YouTube comments, labeled in two automated passes. I settled every disagreement by hand and spot-checked a sample of the rest. The model scores are measured on its 437 Latin-script test comments.
 - **The MuRIL and MiniLM models:** fine-tuned for sentiment, compressed to 8-bit, and served on CPU. They replaced the original machine-learning ensemble and BiLSTM.
 - **Live progress:** each analysis runs as a background job that streams its progress to the page and can be canceled.
 - **The new interface:** the current landing and results pages.
@@ -150,7 +150,7 @@ Open http://localhost:3000
 
 The default model is MuRIL v4, a multilingual transformer fine-tuned on about 50,000 labeled comments (50,408 training rows, including about 7,800 Hinglish tweets from SemEval-2020; `reports/trainset_stage4_new_include_semeval_v3_f1.json`) and served on CPU with ONNX Runtime. A faster MiniLM model can be chosen instead. The original ML ensemble + BiLSTM is no longer served; it is kept only as the baseline the transformers are measured against.
 
-Scored on the **gold-test** split of the gold set (two independent labeling passes, every disagreement resolved by hand): 437 Latin-script YouTube comments that no model was trained or tuned on. Every model is scored as served, with the current text cleaning and gold labels (`python -m eval.muril_v2_gold --old muril_v2 --new muril_v4 …`, `python -m eval.evaluate`; full results in `reports/muril_v4_vs_v2.md`). Primary metric = macro-F1 averaged over Romanized Nepali, Nepali-English mix, Romanized Hindi and English, with a 95% bootstrap CI. Speed and memory: 2,000 comments, one at a time, 2 CPU threads, Apple M2.
+Scored on the **gold-test** split of the gold set: 437 Latin-script YouTube comments that no model was trained or tuned on. The gold set's 662 comments were labeled in two independent automated passes by a language model, following `docs/LABELING_GUIDE.md`. A person settled all 97 disagreements by hand and spot-checked 30 agreed labels from the first 500 comments: 3 of the 30 were wrong. Details: [docs/DATA_CARD.md](docs/DATA_CARD.md). Every model is scored as served, with the current text cleaning and gold labels (`python -m eval.muril_v2_gold --old muril_v2 --new muril_v4 …`, `python -m eval.evaluate`; full results in `reports/muril_v4_vs_v2.md`). Primary metric = macro-F1 averaged over Romanized Nepali, Nepali-English mix, Romanized Hindi and English, with a 95% bootstrap CI. Speed and memory: 2,000 comments, one at a time, 2 CPU threads, Apple M2.
 
 | Model | Primary macro-F1 [95% CI] | Romanized Nepali | Nepali-English mix | Romanized Hindi | English | Time per 2,000 comments | RAM |
 |-------|---------------------------|------|------|------|------|------|------|
@@ -173,7 +173,7 @@ The page offers two models: **MuRIL v4** (most accurate, the default) and **Mini
 - **If a model can't run**, the server answers 503 and never runs a different model in its place. Each result names the model that really ran.
 - **If no transformer loads**, `/api/health` says `degraded` and analysis returns 503. The old models are not a fallback any more.
 
-The comment-count picker defaults to 1,000 comments, which takes about 24 s with MuRIL.
+The comment-count picker defaults to 1,000 comments, which takes about 20 seconds with MuRIL.
 
 ### What I tried
 
@@ -197,7 +197,9 @@ comment_text,sentiment
 "okay ho not bad",neutral
 ```
 
-125k+ comments across English, Romanized Nepali, Romanized Hindi, and code-mixed text.
+This is the format of the **original dataset** from the college project: 125,519 labeled rows (123,929 after removing duplicates), mostly English (about 78 %), plus Romanized Nepali, Romanized Hindi and code-mixed text (`docs/DATA_CARD.md`, `docs/RELABEL_PLAN.md`). The old baseline was trained on it.
+
+**MuRIL v4 was not trained on all of it.** Its training set has 50,408 rows: rows relabeled from a sample of this dataset, about 7,800 SemEval-2020 Hinglish tweets, and about 1,800 newly labeled YouTube comments (`reports/trainset_stage4_new_include_semeval_v3_f1.json`).
 
 ---
 
