@@ -793,7 +793,7 @@ body {
 .score-name {
   font-size: 13px;
   font-weight: 600;
-  color: var(--ink-soft);
+  color: var(--ink);
 }
 .score-track {
   height: 12px;
@@ -805,7 +805,10 @@ body {
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: var(--ink);
+  background: #74849b; /* lighter slate: 3.2:1 on the track, clearly lighter than navy */
+}
+.score-fill.is-main {
+  background: var(--ink); /* MuRIL v4, the served model */
 }
 .score-value {
   font-size: 13.5px;

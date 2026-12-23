@@ -12,7 +12,7 @@ import EXAMPLES from '../lib/examples'
 import { checkUrl, submitProblem } from '../lib/youtube.mjs'
 import { LIMITATIONS, README_URL, REPO_URL, SCORES, SCORE_NOTE, STEPS, scoreWidth } from '../lib/landing.mjs'
 import { followJob, initialProgress, reduceProgress } from '../lib/jobs.mjs'
-import { DEFAULT_MODEL, modelOptions, validModel } from '../lib/models.mjs'
+import { DEFAULT_MODEL, modelHelp, modelOptions, validModel } from '../lib/models.mjs'
 import { DEFAULT_COUNT, SAMPLE_LIMITS, STEP, clampCount, countForType, estimateText } from '../lib/sample.mjs'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
@@ -386,7 +386,7 @@ function SearchForm({ onSubmit, loading, model, setModel, models, order, setOrde
             options={models.map((m) => ({ ...m, title: m.label }))}
             value={model}
             onChange={setModel}
-            help={modelOpt?.note || modelOpt?.sub || ''}
+            help={modelHelp(models)}
           />
         </div>
 
@@ -480,7 +480,10 @@ function HowItWorks() {
               <li key={s.name}>
                 <span className="score-name">{s.name}</span>
                 <span className="score-track" aria-hidden="true">
-                  <span className="score-fill" style={{ width: scoreWidth(s.score) }} />
+                  <span
+                    className={`score-fill${s.main ? ' is-main' : ''}`}
+                    style={{ width: scoreWidth(s.score) }}
+                  />
                 </span>
                 <span className="score-value tabular">{s.score.toFixed(3)}</span>
               </li>

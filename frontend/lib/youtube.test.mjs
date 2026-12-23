@@ -25,9 +25,9 @@ test('checkUrl gives a plain-language state', () => {
 test('submitProblem: empty or wrong links get a clear message, valid ones none', () => {
   assert.equal(submitProblem(''), 'Paste a YouTube link first.')
   assert.equal(submitProblem('   '), 'Paste a YouTube link first.')
-  assert.match(
-    submitProblem('hello'),
-    /^Paste a YouTube link first\. This doesn’t look like a YouTube video link/,
-  )
+  // A wrong link: only the specific reason, without "Paste a YouTube link first."
+  assert.equal(submitProblem('hello'), checkUrl('hello').message)
+  assert.match(submitProblem('hello'), /^This doesn’t look like a YouTube video link/)
+  assert.doesNotMatch(submitProblem('hello'), /Paste a YouTube link first/)
   assert.equal(submitProblem('https://youtu.be/dQw4w9WgXcQ'), null)
 })

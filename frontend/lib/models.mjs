@@ -55,3 +55,14 @@ export function validModel(selected, options) {
   if (ok.some((o) => o.id === selected)) return selected
   return ok[0]?.id || selected
 }
+
+/* One line under the model choice describing both options, whichever is
+   selected: "MuRIL v4 is most accurate. MiniLM is faster." An option the server
+   cannot run says so instead of being described. */
+export function modelHelp(options) {
+  return options
+    .map((o) =>
+      o.disabled ? `${o.label} is not available on this server.` : `${o.label} is ${o.sub.toLowerCase()}.`,
+    )
+    .join(' ')
+}

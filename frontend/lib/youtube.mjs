@@ -55,5 +55,5 @@ export function submitProblem(input) {
   const check = checkUrl(input)
   if (check.state === 'valid') return null
   if (check.state === 'empty') return EMPTY_LINK_MESSAGE
-  return `${EMPTY_LINK_MESSAGE} ${check.message}`
+  return check.message // a wrong link: only the specific reason
 }

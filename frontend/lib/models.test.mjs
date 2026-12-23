@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_MODEL, folderLabel, modelLabel, modelOptions, validModel } from './models.mjs'
+import { DEFAULT_MODEL, folderLabel, modelHelp, modelLabel, modelOptions, validModel } from './models.mjs'
 
 const health = (minilmAvailable, murilLabel = 'MuRIL v4') => ({
   status: 'ok',
@@ -56,4 +56,17 @@ test('picker: the MuRIL label follows the model the server actually serves', () 
 test('a disabled selection falls back to an available model', () => {
   assert.equal(validModel('minilm', modelOptions(health(false))), 'muril')
   assert.equal(validModel('minilm', modelOptions(health(true))), 'minilm')
+})
+
+test('model help describes both options, using the label the server reports', () => {
+  assert.equal(modelHelp(modelOptions(health(true))), 'MuRIL v4 is most accurate. MiniLM is faster.')
+  assert.equal(modelHelp(modelOptions(null)), 'MuRIL v4 is most accurate. MiniLM is faster.')
+  assert.equal(
+    modelHelp(modelOptions(health(true, 'MuRIL v2'))),
+    'MuRIL v2 is most accurate. MiniLM is faster.',
+  )
+  assert.equal(
+    modelHelp(modelOptions(health(false))),
+    'MuRIL v4 is most accurate. MiniLM is not available on this server.',
+  )
 })

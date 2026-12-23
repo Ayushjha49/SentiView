@@ -20,7 +20,7 @@ export const STEPS = [
 export const SCORES = [
   { name: 'Original version', score: 0.585 },
   { name: 'MiniLM', score: 0.706 },
-  { name: 'MuRIL v4', score: 0.769 },
+  { name: 'MuRIL v4', score: 0.769, main: true }, // the served model: the dark bar
 ]
 export const GOLD_TEST_SIZE = 437
 

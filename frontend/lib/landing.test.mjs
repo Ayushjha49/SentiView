@@ -22,6 +22,13 @@ test('score text says macro-F1, never "% accurate"', () => {
   assert.doesNotMatch(SCORE_NOTE + LIMITATIONS.join(' '), /accura/i)
 })
 
+test('only MuRIL v4 is the dark main bar', () => {
+  assert.deepEqual(
+    SCORES.filter((s) => s.main).map((s) => s.name),
+    ['MuRIL v4'],
+  )
+})
+
 test('bars use a 0 to 1 scale', () => {
   assert.equal(scoreWidth(0.769), '76.9%')
   assert.equal(scoreWidth(0), '0%')
