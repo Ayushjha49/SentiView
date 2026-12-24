@@ -2,6 +2,10 @@
 
 SentiView reads the comments on a YouTube video and labels each one positive, negative or neutral, including comments written in Roman Nepali and Hinglish.
 
+**Live demo:** https://sentiview-lilac.vercel.app
+
+The backend sleeps when unused, so the first analysis can take longer, and the online version analyzes up to 5,000 comments.
+
 ![SentiView results page: overall verdict, sentiment chart, analysis stats and labeled comments](docs/images/results.png)
 *Example data, not a real video*
 
